@@ -573,6 +573,19 @@ function fbQuotaBlocked(){
   if(o.day&&o.day===todayIso()&&(Number(o.count)||0)>=2) return true;
   return !!(o.at&&(Date.now()-Number(o.at))<2*60*60*1000);
 }
+function ensureOldWallets(fwBal){
+  if(!fwBal) return 0;
+  J.wallets=J.wallets||[];
+  var have={}, added=0;
+  J.wallets.forEach(function(w){ have[fbDigits(w.number)]=1; });
+  Object.keys(fwBal).forEach(function(n){
+    if(!n||have[n]) return;
+    var id='wo'+n.slice(-6)+String(Date.now()).slice(-3)+String(Math.floor(Math.random()*90+10));
+    J.wallets.push({id:id,name:n,number:n,archived:false,fromOld:true});
+    have[n]=1; added++;
+  });
+  return added;
+}
 function importOldApp(silent){
   if(FB_BUSY) return Promise.resolve(null);
   if(typeof navigator!=='undefined'&&navigator.onLine===false){ if(!silent) oldMsg('مفيش نت دلوقتي.'); return Promise.resolve(null); }
@@ -616,18 +629,7 @@ function importOldApp(silent){
       balMerged++;
     });
     var prev=(J.oldApp&&J.oldApp.wallets)?J.oldApp:null;
-    var addedW=0;
-    if(fwBal){
-      J.wallets=J.wallets||[];
-      var have={};
-      J.wallets.forEach(function(w){ have[fbDigits(w.number)]=1; });
-      Object.keys(fwBal).forEach(function(n){
-        if(have[n]) return;
-        var id='wo'+n.slice(-6)+String(Date.now()).slice(-3)+String(Math.floor(Math.random()*90+10));
-        J.wallets.push({id:id,name:n,number:n,archived:false,fromOld:true});
-        addedW++;
-      });
-    }
+    var addedW=ensureOldWallets(fwBal);
     var ownAt={};
     (J.wallets||[]).forEach(function(w){ ownAt[wKey(w.id)]=ownEffect(d,wKey(w.id)); });
     if(fwBal){
