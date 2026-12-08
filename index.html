@@ -1130,7 +1130,7 @@ function paintOps(iso){
       }
       return '<div class="ym-mv"><div class="ym-mv-main">'+
         '<span class="ym-mv-amt">'+(o.kind==='withdraw'?'سحب':'إيداع')+
-        (o.label?'<span class="ym-tag">'+esc(o.label)+'</span>':'')+
+        (o.label&&o.label!=='سحب'&&o.label!=='إيداع'&&o.label!=='ايداع'?'<span class="ym-tag">'+esc(o.label)+'</span>':'')+
         '<span class="ym-tag">'+tag+'</span></span>'+
         '<span class="ym-mv-note">محول '+fmt(o.transferred)+' · مدفوع '+fmt(o.paid)+' · ربح <b class="'+cls+'">'+fmt(prof)+'</b></span>'+
         pick+
