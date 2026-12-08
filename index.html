@@ -874,15 +874,15 @@ function migrateJournal(){
     });
     changed=true;
   }
-  if(!J.balFix){
-    var tIso=todayIso(), td=J.days&&J.days[tIso];
-    if(td&&td.opening){
-      Object.keys(td.opening).forEach(function(ch){
-        var adj=sumMovesIn(td,ch)-sumMovesOut(td,ch)+opsEffect(td,ch);
-        if(adj) td.opening[ch]=(Number(td.opening[ch])||0)-adj;
-      });
-    }
-    J.balFix=1; changed=true;
+  var tIso=todayIso(), td=J.days&&J.days[tIso];
+  if(td&&td.opening){
+    td.rule=td.rule||{};
+    Object.keys(td.opening).forEach(function(ch){
+      if(td.rule[ch]===2) return;
+      var adj=sumMovesIn(td,ch)-sumMovesOut(td,ch)+opsEffect(td,ch);
+      if(adj) td.opening[ch]=(Number(td.opening[ch])||0)-adj;
+      td.rule[ch]=2; changed=true;
+    });
   }
   if(changed){ saveJournal(); }
 }
@@ -897,6 +897,8 @@ function setBalance(ch,val){
     var net=sumOf(d,'in',ch)-sumOf(d,'out',ch)+sumMovesIn(d,ch)-sumMovesOut(d,ch)+opsEffect(d,ch);
     d.opening=d.opening||{};
     d.opening[ch]=val-net;
+    d.rule=d.rule||{};
+    d.rule[ch]=2;
   }
   return saveJournal().then(function(){ paintDay(); });
 }
