@@ -187,7 +187,6 @@ html,body{margin:0;min-height:100%;background:#0f1722}
           <button class="ym-chip" type="button" data-note="تحصيل أجل">تحصيل أجل</button>
           <button class="ym-chip" type="button" data-note="مشتريات">مشتريات</button>
           <button class="ym-chip" type="button" data-note="مصاريف">مصاريف</button>
-          <button class="ym-chip" type="button" data-note="عمولة">عمولة</button>
           <button class="ym-chip" type="button" data-move="1">تحويل بين مكانين</button>
           <button class="ym-chip" type="button" data-note="شحن رصيد المكنة">شحن رصيد مكنة</button>
           <button class="ym-chip" type="button" data-note="سحب رصيد من المكنة">سحب رصيد مكنة</button>
@@ -195,13 +194,23 @@ html,body{margin:0;min-height:100%;background:#0f1722}
         <button id="ymAdd" class="ym-btn-ghost" type="button">ضيف الحركة</button>
         <div class="ym-note-line" id="ymAddMsg"></div>
         <div id="ymMoveBox" hidden>
-          <div class="ym-note-line">التحويل مش دخل ولا مصروف: بيمشي من مكان لمكان، والرصيدين بيتظبطوا مع بعض. سجّله وقت ما تعمله، مش آخر اليوم.</div>
+          <div class="ym-seg">
+            <button id="ymModeMove" class="on" type="button">تحويل</button>
+            <button id="ymModeWdr" type="button">سحب بعمولة</button>
+          </div>
+          <div class="ym-note-line" id="ymMoveHint">التحويل مش دخل ولا مصروف: بيمشي من مكان لمكان، والرصيدين بيتظبطوا مع بعض. سجّله وقت ما تعمله، مش آخر اليوم.</div>
           <div class="ym-row sub"><span>من</span><b></b></div>
           <div class="ym-chips" id="ymFromChips"></div>
           <div class="ym-row sub"><span>إلى</span><b></b></div>
           <div class="ym-chips" id="ymToChips"></div>
           <div class="ym-add">
             <input id="ymMoveAmt" class="ym-input" inputmode="numeric" placeholder="المبلغ">
+          </div>
+          <div id="ymCommWrap" hidden>
+            <div class="ym-row sub"><span>العمولة اللي بتاخدها</span><b></b></div>
+            <div class="ym-add">
+              <input id="ymCommAmt" class="ym-input" inputmode="numeric" placeholder="العمولة">
+            </div>
           </div>
           <div class="ym-note-line" id="ymMovePreview"></div>
           <button id="ymMoveAdd" class="ym-btn-ghost" type="button">سجّل التحويل</button>
@@ -310,7 +319,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', LEDGER=null;
+var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', LEDGER=null;
 
 function blankJournal(){
   var chs={}; CHANNELS.forEach(function(c){ chs[c.id]=!!c.def; });
@@ -756,22 +765,70 @@ function paintMovePreview(){
   var iso=DAY||todayIso();
   if(!(amt>0)||MOV_FROM===MOV_TO){ el.textContent=''; el.style.color=''; return; }
   var from=expectedAt(iso,MOV_FROM), to=expectedAt(iso,MOV_TO);
+  if(MOV_MODE==='wdr'){
+    var commEl=document.getElementById('ymCommAmt');
+    var comm=num(commEl?commEl.value:'');
+    var net=amt-comm;
+    if(net<=0){ el.textContent='العمولة أكبر من المبلغ أو مساوية له. اتأكد من الأرقام.'; el.style.color='#ff9b9b'; return; }
+    var t=chLabel(MOV_FROM)+' '+fmt(from)+' ← '+fmt(from-net)+' · '+chLabel(MOV_TO)+' '+fmt(to)+' ← '+fmt(to+amt);
+    if(comm>0){ t+=' · عمولتك '+money(comm)+' تفضل جوه '+chLabel(MOV_TO); }
+    var short=(from-net)<0;
+    el.textContent=t+(short?' · الرصيد في '+chLabel(MOV_FROM)+' مش كفاية':'');
+    el.style.color=short?'#e8b04b':'#c7d4e0';
+    return;
+  }
   var txt=chLabel(MOV_FROM)+' '+fmt(from)+' ← '+fmt(from-amt)+' و'+chLabel(MOV_TO)+' '+fmt(to)+' ← '+fmt(to+amt);
-  var short=(from-amt)<0;
-  el.textContent=txt+(short?' · الرصيد في '+chLabel(MOV_FROM)+' مش كفاية':'');
-  el.style.color=short?'#e8b04b':'#c7d4e0';
+  var short2=(from-amt)<0;
+  el.textContent=txt+(short2?' · الرصيد في '+chLabel(MOV_FROM)+' مش كفاية':'');
+  el.style.color=short2?'#e8b04b':'#c7d4e0';
+}
+function setMoveMode(m){
+  MOV_MODE=m;
+  var mv=document.getElementById('ymModeMove'), wd=document.getElementById('ymModeWdr');
+  if(mv){ mv.className=(m==='move'?'on':''); }
+  if(wd){ wd.className=(m==='wdr'?'on out':''); }
+  var cw=document.getElementById('ymCommWrap');
+  if(cw){ cw.hidden=(m!=='wdr'); }
+  var hint=document.getElementById('ymMoveHint');
+  if(hint){
+    hint.textContent=(m==='wdr'
+      ? 'السحب: العميل بياخد كاش وبيحوّل رصيد. اكتب المبلغ اللي طلبه والعمولة اللي خدتها، والاتنين بيتسجلوا مع بعض.'
+      : 'التحويل مش دخل ولا مصروف: بيمشي من مكان لمكان، والرصيدين بيتظبطوا مع بعض. سجّله وقت ما تعمله، مش آخر اليوم.');
+  }
+  var amtEl=document.getElementById('ymMoveAmt');
+  if(amtEl){ amtEl.placeholder=(m==='wdr'?'المبلغ اللي طلبه':'المبلغ'); }
+  var addBtn=document.getElementById('ymMoveAdd');
+  if(addBtn){ addBtn.textContent=(m==='wdr'?'سجّل السحب':'سجّل التحويل'); }
+  paintMovePreview();
 }
 function addTransfer(){
   var amtEl=document.getElementById('ymMoveAmt'), msg=document.getElementById('ymMoveMsg');
   var amt=num(amtEl.value);
-  msg.textContent='';
+  msg.textContent=''; msg.style.color='';
   if(!(amt>0)){ msg.textContent='اكتب مبلغ أكبر من صفر'; amtEl.focus(); return; }
   if(MOV_FROM===MOV_TO){ msg.textContent='اختار مكانين مختلفين'; return; }
+  var comm=0;
+  if(MOV_MODE==='wdr'){
+    var cEl=document.getElementById('ymCommAmt');
+    comm=num(cEl?cEl.value:'');
+    if(comm<0){ msg.textContent='العمولة مش بالسالب'; return; }
+    if(comm>=amt){ msg.textContent='العمولة أكبر من المبلغ أو مساوية له'; return; }
+  }
   var d=dayRec(DAY||todayIso(),true);
   if(d.closedAt){ msg.textContent='اليوم ده مقفول. افتحه الأول لو عايز تضيف.'; return; }
-  d.entries.push({id:String(Date.now())+'-'+Math.random().toString(36).slice(2,7),type:'move',amount:amt,channel:MOV_FROM,to:MOV_TO,note:'تحويل',ts:Date.now()});
+  var now=Date.now(), base=String(now)+'-'+Math.random().toString(36).slice(2,7);
+  var net=amt-comm;
+  if(MOV_MODE==='wdr'&&comm>0){
+    var pair='p'+base;
+    d.entries.push({id:base+'-m',pair:pair,type:'move',amount:net,channel:MOV_FROM,to:MOV_TO,note:'سحب',ts:now});
+    d.entries.push({id:base+'-c',pair:pair,type:'in',amount:comm,channel:MOV_TO,note:'عمولة',ts:now+1});
+  } else {
+    d.entries.push({id:base+'-m',type:'move',amount:net,channel:MOV_FROM,to:MOV_TO,note:(MOV_MODE==='wdr'?'سحب':'تحويل'),ts:now});
+  }
   amtEl.value='';
-  saveJournal().then(function(){ paintDay(); msg.textContent='اتسجل التحويل'; setTimeout(function(){ msg.textContent=''; },1600); });
+  var c2=document.getElementById('ymCommAmt'); if(c2){ c2.value=''; }
+  var okMsg=(MOV_MODE==='wdr'?(comm>0?'اتسجل السحب والعمولة':'اتسجل السحب'):'اتسجل التحويل');
+  saveJournal().then(function(){ paintDay(); msg.textContent=okMsg; setTimeout(function(){ msg.textContent=''; },1800); });
 }
 function closeDay(){
   var d=dayRec(DAY||todayIso(),true);
@@ -827,6 +884,8 @@ function init(){
   document.getElementById('ymTypeOut').addEventListener('click',function(){ setType('out'); });
   document.getElementById('ymAdd').addEventListener('click',addMove);
   document.getElementById('ymMoveAdd').addEventListener('click',addTransfer);
+  document.getElementById('ymModeMove').addEventListener('click',function(){ setMoveMode('move'); });
+  document.getElementById('ymModeWdr').addEventListener('click',function(){ setMoveMode('wdr'); });
   document.getElementById('ymClose').addEventListener('click',closeDay);
   document.getElementById('ymReopen').addEventListener('click',function(){
     var d=dayRec(DAY,true); if(!confirm('تفتح اليوم تاني للتعديل؟')) return;
@@ -895,6 +954,7 @@ function init(){
       var mb=document.getElementById('ymMoveBox');
       mb.hidden=!mb.hidden;
       t.classList.toggle('on', !mb.hidden);
+      if(!mb.hidden){ setMoveMode(MOV_MODE); }
       if(!mb.hidden){ document.getElementById('ymMoveAmt').focus(); }
       return;
     }
@@ -904,8 +964,12 @@ function init(){
     if(tog){ J.channels[tog]=(J.channels[tog]===false); saveJournal().then(paintDay); return; }
     if(t.classList.contains('ym-del')){
       var id=t.getAttribute('data-id'), d=dayRec(DAY||todayIso(),false);
-      if(!d||!confirm('تمسح الحركة دي؟')) return;
-      d.entries=d.entries.filter(function(e){ return e.id!==id; });
+      if(!d) return;
+      var target=null;
+      (d.entries||[]).forEach(function(e){ if(e.id===id) target=e; });
+      var pair=target&&target.pair;
+      if(!confirm(pair?'تمسح السحب ده ومعاه العمولة؟':'تمسح الحركة دي؟')) return;
+      d.entries=d.entries.filter(function(e){ return e.id!==id&&(!pair||e.pair!==pair); });
       saveJournal().then(paintDay); return;
     }
   });
@@ -913,7 +977,7 @@ function init(){
     var t=ev.target;
     if(!t||!t.classList) return;
     if(t.classList.contains('ym-count')){ diffPreview(); }
-    if(t.id==='ymMoveAmt'){ paintMovePreview(); }
+    if(t.id==='ymMoveAmt'||t.id==='ymCommAmt'){ paintMovePreview(); }
     if(t.classList.contains('ym-open')){
       var d=dayRec(DAY||todayIso(),true);
       d.opening=d.opening||{};
