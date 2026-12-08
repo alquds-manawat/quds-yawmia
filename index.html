@@ -477,6 +477,11 @@ function fbBaseFor(ch){
 function expectedAt(iso,ch){
   if(ch==='wallets') return walletTotal(iso);
   var d=dayRec(iso,false);
+  var base=fbBaseFor(ch);
+  if(base!=null&&d){
+    var ownAt=(J.oldApp&&J.oldApp.ownAt&&Number(J.oldApp.ownAt[ch]))||0;
+    return base+(ownEffect(d,ch)-ownAt);
+  }
   if(!d) return openingOf(iso,ch);
   return openingOf(iso,ch)+sumOf(d,'in',ch)-sumOf(d,'out',ch)+sumMovesIn(d,ch)-sumMovesOut(d,ch)+opsEffect(d,ch);
 }
@@ -826,11 +831,6 @@ function currentCash(ch){
   var iso=todayIso();
   var d=dayRec(iso,false);
   if(d&&d.closedAt&&d.counted&&d.counted[ch]!=null) return Number(d.counted[ch])||0;
-  var base=fbBaseFor(ch);
-  if(base!=null&&d){
-    var ownAt=(J.oldApp&&J.oldApp.ownAt&&Number(J.oldApp.ownAt[ch]))||0;
-    return base+(ownEffect(d,ch)-ownAt);
-  }
   var typed=!!(d&&d.opening&&d.opening[ch]!=null);
   var p=prevDay(todayIso()), v;
   if(p&&!d){
