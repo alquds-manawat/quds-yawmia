@@ -255,6 +255,7 @@ html,body{margin:0;min-height:100%;background:#0f1722}
         <div class="ym-add">
           <input id="ymWName" class="ym-input wide" type="text" placeholder="اسم المحفظة (فودافون كاش)">
           <input id="ymWNum" class="ym-input" inputmode="numeric" placeholder="الرقم">
+          <input id="ymWBal" class="ym-input" inputmode="numeric" placeholder="الرصيد">
         </div>
         <button id="ymWAdd" class="ym-btn-ghost" type="button">ضيف المحفظة</button>
         <div class="ym-note-line" id="ymWMsg"></div>
@@ -826,17 +827,23 @@ function paintWallets(){
   el.innerHTML=rows.join('');
 }
 function addWallet(){
-  var nEl=document.getElementById('ymWName'), uEl=document.getElementById('ymWNum'), msg=document.getElementById('ymWMsg');
+  var nEl=document.getElementById('ymWName'), uEl=document.getElementById('ymWNum'), bEl=document.getElementById('ymWBal'), msg=document.getElementById('ymWMsg');
   if(msg){ msg.textContent=''; msg.style.color=''; }
   var name=(nEl&&nEl.value||'').trim(), number=(uEl&&uEl.value||'').trim();
+  var bal=num(bEl&&bEl.value||'');
   if(!name&&!number){ if(msg){ msg.textContent='اكتب اسم المحفظة أو رقمها'; } return; }
   if(!Array.isArray(J.wallets)) J.wallets=[];
-  J.wallets.push({id:'w'+String(Date.now()).slice(-6),name:name||number,number:number,archived:false});
+  var id='w'+String(Date.now()).slice(-6);
+  J.wallets.push({id:id,name:name||number,number:number,archived:false});
   if(nEl) nEl.value='';
   if(uEl) uEl.value='';
+  if(bEl) bEl.value='';
   saveJournal().then(function(){
+    if(bal>0){ return setBalance(wKey(id),bal); }
     paintDay();
-    if(msg){ msg.style.color='#7fe0a3'; msg.textContent='اتضافت المحفظة'; setTimeout(function(){ if(msg) msg.textContent=''; },1600); }
+  }).then(function(){
+    paintDay();
+    if(msg){ msg.style.color='#7fe0a3'; msg.textContent=(bal>0?'اتضافت المحفظة برصيد '+money(bal):'اتضافت المحفظة، واكتب رصيدها من رأس المال'); setTimeout(function(){ if(msg) msg.textContent=''; },2200); }
   });
 }
 function paintChannelToggles(){
