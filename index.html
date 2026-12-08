@@ -133,6 +133,7 @@ html,body{margin:0;min-height:100%;background:#0f1722}
       <div class="ym-card">
         <div class="ym-card-title">مكوّنات رأس المال</div>
         <div id="ymCapRows"></div>
+        <div class="ym-note-line">اكتب في الخانة اللي معاك دلوقتي في كل مكان. الرقم ده هو نفسه اللي اليومية بتبدأ بيه يومها.</div>
         <div class="ym-note-line" id="ymCreditNote"></div>
       </div>
       <div class="ym-card">
@@ -187,6 +188,8 @@ html,body{margin:0;min-height:100%;background:#0f1722}
           <button class="ym-chip" type="button" data-note="مشتريات">مشتريات</button>
           <button class="ym-chip" type="button" data-note="مصاريف">مصاريف</button>
           <button class="ym-chip" type="button" data-note="تحويل بين المحافظ">تحويل</button>
+          <button class="ym-chip" type="button" data-note="شحن رصيد المكنة">شحن رصيد مكنة</button>
+          <button class="ym-chip" type="button" data-note="سحب رصيد من المكنة">سحب رصيد مكنة</button>
         </div>
         <button id="ymAdd" class="ym-btn-ghost" type="button">ضيف الحركة</button>
         <div class="ym-note-line" id="ymAddMsg"></div>
@@ -218,7 +221,7 @@ html,body{margin:0;min-height:100%;background:#0f1722}
       <div class="ym-card">
         <div class="ym-card-title">المحافظ والحسابات</div>
         <div id="ymChannelToggles"></div>
-        <div class="ym-note-line">شيل علامة أي حاجة مش بتستخدمها، وهتختفي من اليومية ومن رأس المال.</div>
+        <div class="ym-note-line">المحافظ الإلكترونية صف واحد فيه فودافون كاش واتصالات كاش وأكسس باي، وانستاباي لوحده. لو عايز أي محفظة تبان لوحدها، قول وأنا أفصلها.</div>
       </div>
 
       <div class="ym-card">
@@ -242,12 +245,15 @@ var LS_AUTH='ym_auth_v1', LS_J='ym_journal_v1', LS_PIN='ym_pin', LS_OWED='ym_owe
 var LS_LEDGER='df_ledger_summary';
 
 var CHANNELS=[
-  {id:'cash',label:'كاش',def:true},
-  {id:'vf',label:'فودافون كاش',def:true},
-  {id:'et',label:'اتصالات كاش',def:true},
-  {id:'ip',label:'انستا باي',def:true},
-  {id:'ax',label:'أكسس باي',def:true}
+  {id:'cash',label:'النقدية',def:true},
+  {id:'wallets',label:'المحافظ الإلكترونية',def:true},
+  {id:'insta',label:'انستاباي',def:true},
+  {id:'fawry',label:'رصيد مكنة فوري',def:true},
+  {id:'obay',label:'رصيد مكنة أوباي',def:true}
 ];
+/* الصفوف القديمة بتتجمّع في صف واحد، وأرصدتها بتتحوّل مش بتضيع */
+var OLD_WALLETS=['vf','et','ax','wal','orange'];
+var OLD_INSTA=['ip'];
 function chLabel(id){ for(var i=0;i<CHANNELS.length;i++){ if(CHANNELS[i].id===id) return CHANNELS[i].label; } return id; }
 
 function fmt(n){ try{ return new Intl.NumberFormat('en-US').format(Math.round(Number(n)||0)); }catch(e){ return String(n); } }
@@ -418,6 +424,7 @@ function unlockWith(pin,fresh){
       d._saltB64=saltB64;
       J=d;
       if(!J.channels){ J.channels=blankJournal().channels; }
+      migrateJournal();
     },function(){
       J=null; KEY=null;
       throw new Error('decrypt');
@@ -461,7 +468,8 @@ function paintCap(){
   activeChannels().forEach(function(c){
     var v=currentCash(c.id);
     total+=v;
-    rows.push('<div class="ym-row"><span>'+esc(c.label)+'</span><b>'+money(v)+'</b></div>');
+    rows.push('<div class="ym-row"><span>'+esc(c.label)+'</span>'+
+      '<input class="ym-input ym-bal" data-ch="'+c.id+'" inputmode="numeric" value="'+fmt(v)+'" aria-label="رصيد '+esc(c.label)+'"></div>');
   });
   var credit=LEDGER&&typeof LEDGER.remaining==='number'?Number(LEDGER.remaining):null;
   if(credit!==null){
@@ -489,6 +497,54 @@ function paintCap(){
     netCard.hidden=false;
     document.getElementById('ymNet').textContent=money(total-owed);
   } else { netCard.hidden=true; }
+}
+
+function migrateJournal(){
+  if(!J) return;
+  var changed=false, chs=J.channels||null;
+  if(chs){
+    var keep={};
+    CHANNELS.forEach(function(c){ keep[c.id]=(chs[c.id]!==false); });
+    OLD_WALLETS.forEach(function(id){ if(chs[id]!==undefined) changed=true; });
+    J.channels=keep;
+  } else { J.channels=blankJournal().channels; changed=true; }
+  Object.keys(J.days||{}).forEach(function(k){
+    var d=J.days[k];
+    if(!d) return;
+    ['opening','counted'].forEach(function(bag){
+      var b=d[bag];
+      if(!b) return;
+      var moved=0, had=false, movedI=0, hadI=false;
+      OLD_WALLETS.forEach(function(id){
+        if(b[id]!=null){ moved+=Number(b[id])||0; delete b[id]; had=true; }
+      });
+      OLD_INSTA.forEach(function(id){
+        if(b[id]!=null){ movedI+=Number(b[id])||0; delete b[id]; hadI=true; }
+      });
+      if(had){ b.wallets=(Number(b.wallets)||0)+moved; changed=true; }
+      if(hadI){ b.insta=(Number(b.insta)||0)+movedI; changed=true; }
+      if(had||hadI){ d[bag]=b; }
+    });
+    (d.entries||[]).forEach(function(e){
+      if(OLD_WALLETS.indexOf(e.channel)>=0){ e.channel='wallets'; changed=true; }
+      else if(OLD_INSTA.indexOf(e.channel)>=0){ e.channel='insta'; changed=true; }
+    });
+  });
+  if(changed){ saveJournal(); }
+}
+
+function setBalance(ch,val){
+  var iso=todayIso();
+  var d=dayRec(iso,true);
+  if(d.closedAt){
+    d.counted=d.counted||{};
+    d.counted[ch]=val;
+  } else {
+    var net=sumOf(d,'in',ch)-sumOf(d,'out',ch);
+    d.opening=d.opening||{};
+    d.opening[ch]=val-net;
+  }
+  return saveJournal().then(function(){ paintDay(); });
 }
 
 /* ---------- اليومية ---------- */
@@ -720,6 +776,11 @@ function init(){
     }
   });
   document.body.addEventListener('change',function(ev){
+    var tb=ev.target;
+    if(tb&&tb.classList&&tb.classList.contains('ym-bal')){
+      setBalance(tb.getAttribute('data-ch'), num(tb.value));
+      return;
+    }
     var t=ev.target;
     if(t&&t.classList&&(t.classList.contains('ym-open')||t.classList.contains('ym-count'))){
       if(t.classList.contains('ym-count')){
