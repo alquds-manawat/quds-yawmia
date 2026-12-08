@@ -242,7 +242,8 @@ html,body{margin:0;min-height:100%;background:#0f1722}
         <button id="ymExport" class="ym-btn-ghost" type="button">نزّل نسخة من اليومية</button>
         <button id="ymImportBtn" class="ym-btn-ghost" type="button">استرجع من نسخة</button>
         <input id="ymImportFile" type="file" accept="application/json,.json" hidden>
-        <div class="ym-note-line">اليومية متخزنة مشفّرة على التليفون بكلمة السر، والنسخة الاحتياطية ملف مشفّر برضه.</div>
+        <div class="ym-note-line">اليومية متخزنة مشفّرة على التليفون بكلمة السر، والنسخة الاحتياطية ملف مشفّر برضه، وفيها اليومية والأرصدة واللي عليك.</div>
+        <div class="ym-note-line" id="ymBackupMsg"></div>
       </div>
     </div>
 
@@ -293,12 +294,13 @@ function dayLabel(iso){ var p=iso.split('-'); return Number(p[2])+' '+AR_MONTHS[
 function b64(u8){ var s='',i; for(i=0;i<u8.length;i++){ s+=String.fromCharCode(u8[i]); } return btoa(s); }
 function unb64(str){ var bin=atob(String(str||'')),i,u=new Uint8Array(bin.length); for(i=0;i<bin.length;i++){ u[i]=bin.charCodeAt(i); } return u; }
 function rnd(n){ return crypto.getRandomValues(new Uint8Array(n)); }
-function derive(pin,salt){
+function deriveIter(pin,salt,iter){
   var enc=new TextEncoder();
   return crypto.subtle.importKey('raw',enc.encode(String(pin)),'PBKDF2',false,['deriveKey']).then(function(km){
-    return crypto.subtle.deriveKey({name:'PBKDF2',salt:salt,iterations:ITER,hash:'SHA-256'},km,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+    return crypto.subtle.deriveKey({name:'PBKDF2',salt:salt,iterations:iter,hash:'SHA-256'},km,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
   });
 }
+function derive(pin,salt){ return deriveIter(pin,salt,ITER); }
 function checkOf(pin,salt){
   var s=unb64(salt), msg=new TextEncoder().encode(String(pin));
   var buf=new Uint8Array(s.length+msg.length); buf.set(s,0); buf.set(msg,s.length);
@@ -369,7 +371,7 @@ function expectedAt(iso,ch){
 function saveJournal(){
   if(!KEY||!J) return Promise.resolve(false);
   var iv=rnd(12);
-  var plain=new TextEncoder().encode(JSON.stringify({v:J.v,channels:J.channels,days:J.days}));
+  var plain=new TextEncoder().encode(JSON.stringify({v:J.v,channels:J.channels,days:J.days,owed:(OWED||{amount:0,note:''})}));
   return crypto.subtle.encrypt({name:'AES-GCM',iv:iv},KEY,plain).then(function(ct){
     var rec={v:1,iter:ITER,salt:J._saltB64,iv:b64(iv),ct:b64(new Uint8Array(ct)),at:Date.now()};
     try{ localStorage.setItem(LS_J,JSON.stringify(rec)); return true; }catch(e){ return false; }
@@ -377,6 +379,7 @@ function saveJournal(){
 }
 function saveOwed(){
   try{ localStorage.setItem(LS_OWED,JSON.stringify(OWED||{amount:0,note:''})); }catch(e){}
+  return saveJournal();
 }
 function readOwed(){
   try{ var o=JSON.parse(localStorage.getItem(LS_OWED)||'null'); if(o&&typeof o.amount==='number') return o; }catch(e){}
@@ -455,7 +458,9 @@ function unlockWith(pin,fresh){
     });
   }).then(function(){
     try{ sessionStorage.setItem(LS_PIN,pin); }catch(e){}
-    OWED=readOwed();
+    OWED=(J&&J.owed&&typeof J.owed.amount==='number')
+      ? {amount:Number(J.owed.amount)||0,note:String(J.owed.note||'')}
+      : readOwed();
     DAY=todayIso();
     showApp();
   }).catch(function(e){
@@ -763,6 +768,39 @@ function closeDay(){
   d.counted=counted; d.closedAt=Date.now();
   saveJournal().then(function(){ paintDay(); });
 }
+function restoreFrom(rec){
+  var msg=document.getElementById('ymBackupMsg');
+  function fail(t){ if(msg){ msg.style.color='#ff9b9b'; msg.textContent=t; } }
+  function ok(t){ if(msg){ msg.style.color='#7fe0a3'; msg.textContent=t; } }
+  if(!rec||typeof rec!=='object'||!rec.ct||!rec.salt||!rec.iv){ fail('الملف ده مش نسخة يومية. اليومية زي ما هي.'); return; }
+  var iter=Number(rec.iter)||ITER, usedKey=null;
+  var keyP=(rec.salt===J._saltB64)?Promise.resolve(KEY):deriveIter(PIN,unb64(rec.salt),iter);
+  keyP.then(function(key){
+    usedKey=key;
+    return crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(rec.iv)},usedKey,unb64(rec.ct));
+  }).then(function(buf){
+    var d=JSON.parse(new TextDecoder().decode(buf));
+    if(!d||typeof d!=='object'||!d.days||typeof d.days!=='object') throw new Error('shape');
+    var hadOwed=!!(d.owed&&typeof d.owed.amount==='number');
+    var prevJ=J, prevKey=KEY, prevOwed=OWED;
+    KEY=usedKey;
+    J={v:d.v||1,channels:d.channels||blankJournal().channels,days:d.days,_saltB64:rec.salt};
+    migrateJournal();
+    if(hadOwed){ OWED={amount:Number(d.owed.amount)||0,note:String(d.owed.note||'')}; }
+    return saveJournal().then(function(saved){
+      if(!saved){
+        J=prevJ; KEY=prevKey; OWED=prevOwed;
+        fail('مش قادر أحفظ النسخة على التليفون. اليومية زي ما هي.');
+        return;
+      }
+      if(hadOwed){ saveOwed(); }
+      paintCap(); paintDay();
+      ok(hadOwed?'اتسترجعت النسخة، ومعاها اللي عليك.':'اتسترجعت النسخة. اللي عليك مش محفوظ في النسخة دي، فسايبه زي ما هو.');
+    });
+  }).catch(function(){
+    fail('النسخة دي مش بتتفتح بكلمة السر دي، أو فيها حاجة ناقصة. مفيش حاجة اتغيرت، واليومية زي ما هي.');
+  });
+}
 function init(){
   document.getElementById('ymTabCap').addEventListener('click',function(){ view('cap'); });
   document.getElementById('ymTabDay').addEventListener('click',function(){ view('day'); });
@@ -784,10 +822,15 @@ function init(){
   });
   document.getElementById('ymExport').addEventListener('click',function(){
     var raw=localStorage.getItem(LS_J);
-    if(!raw){ alert('مفيش يومية متخزنة'); return; }
+    var bmsg=document.getElementById('ymBackupMsg');
+    if(!raw){
+      if(bmsg){ bmsg.style.color='#ff9b9b'; bmsg.textContent='مفيش يومية متخزنة على التليفون.'; }
+      return;
+    }
     var blob=new Blob([raw],{type:'application/json'});
     var a=document.createElement('a');
     a.href=URL.createObjectURL(blob); a.download='quds-yawmia-'+todayIso()+'.json';
+    if(bmsg){ bmsg.style.color='#7fe0a3'; bmsg.textContent='تنزّلت نسخة فيها اليومية والأرصدة واللي عليك، مشفّرة بكلمة السر.'; }
     document.body.appendChild(a); a.click();
     setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); },1500);
   });
@@ -796,12 +839,14 @@ function init(){
     var f=ev.target.files&&ev.target.files[0]; if(!f) return;
     var fr=new FileReader();
     fr.onload=function(){
-      try{
-        var rec=JSON.parse(String(fr.result));
-        if(!rec||!rec.ct||!rec.salt||!rec.iv) throw new Error('bad');
-        localStorage.setItem(LS_J,JSON.stringify(rec));
-        unlockWith(PIN,false).then(function(){ alert('اتسترجعت'); });
-      }catch(e){ alert('الملف ده مش نسخة يومية.'); }
+      var rec=null;
+      try{ rec=JSON.parse(String(fr.result)); }catch(e){ rec=null; }
+      ev.target.value='';
+      restoreFrom(rec);
+    };
+    fr.onerror=function(){
+      var msg=document.getElementById('ymBackupMsg');
+      if(msg){ msg.style.color='#ff9b9b'; msg.textContent='مش قادر أقرا الملف. اليومية زي ما هي.'; }
     };
     fr.readAsText(f);
   });
