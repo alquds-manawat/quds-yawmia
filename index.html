@@ -480,17 +480,6 @@ function fmt2(n){
   var v=Math.round((Number(n)||0)*100)/100;
   try{ return new Intl.NumberFormat('en-US',{maximumFractionDigits:2}).format(v); }catch(e){ return String(v); }
 }
-function fbWallets(){
-  return fetch(FB_BASE+'/wallet?pageSize=100&key='+FB_KEY,{cache:'no-store'}).then(function(r){
-    if(!r.ok) throw new Error('wallet '+r.status);
-    return r.json();
-  }).then(function(j){
-    return ((j&&j.documents)||[]).map(function(d){
-      var f=d.fields||{};
-      return {number:fbDigits(fbVal(f.phoneNumber)), balance:r2(fbVal(f.walletAmount))};
-    }).filter(function(w){ return w.number.length>=8; });
-  });
-}
 function fbDayRows(iso){
   var base=new Date(iso+'T12:00:00');
   var nxt=isoOf(new Date(base.getTime()+86400000));
@@ -499,7 +488,7 @@ function fbDayRows(iso){
       {fieldFilter:{field:{fieldPath:'dateOfSale'},op:'GREATER_THAN_OR_EQUAL',value:{stringValue:iso+'T00:00:00'}}},
       {fieldFilter:{field:{fieldPath:'dateOfSale'},op:'LESS_THAN',value:{stringValue:nxt+'T00:00:00'}}}
     ]}},
-    orderBy:[{field:{fieldPath:'dateOfSale'},direction:'ASCENDING'}]}};
+    orderBy:[{field:{fieldPath:'dateOfSale'},direction:'ASCENDING'}],limit:200}};
   return fetch(FB_BASE+':runQuery?key='+FB_KEY,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(q),cache:'no-store'}).then(function(r){
     if(!r.ok) throw new Error('day '+r.status);
     return r.json();
@@ -519,7 +508,7 @@ function fbServiceRows(iso){
       {fieldFilter:{field:{fieldPath:'serviceDate'},op:'GREATER_THAN_OR_EQUAL',value:{stringValue:iso+'T00:00:00'}}},
       {fieldFilter:{field:{fieldPath:'serviceDate'},op:'LESS_THAN',value:{stringValue:nxt+'T00:00:00'}}}
     ]}},
-    orderBy:[{field:{fieldPath:'serviceDate'},direction:'ASCENDING'}]}};
+    orderBy:[{field:{fieldPath:'serviceDate'},direction:'ASCENDING'}],limit:200}};
   return fetch(FB_BASE+':runQuery?key='+FB_KEY,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(q),cache:'no-store'}).then(function(r){
     if(!r.ok) throw new Error('service '+r.status);
     return r.json();
@@ -538,15 +527,22 @@ function fbKind(type,profit){
   return profit<0?'deposit':'withdraw';
 }
 function oldMsg(t){ var el=document.getElementById('ymOldMsg'); if(el) el.textContent=t||''; }
+var FB_QUOTA_MSG='التطبيق القديم مش متاح دلوقتي — الحد اليومي للقراءة خلص. مش هنجيب عملياته، والأرصدة مش هتتحرك منه، لحد ما يرجع.';
+function fbQuotaBlocked(){
+  var o=(J&&J.oldApp)||{};
+  if(o.q429Day&&o.q429Day===todayIso()&&(Number(o.q429Count)||0)>=2) return true;
+  return !!(o.q429At&&(Date.now()-Number(o.q429At))<2*60*60*1000);
+}
 function importOldApp(silent){
   if(FB_BUSY) return Promise.resolve(null);
   if(typeof navigator!=='undefined'&&navigator.onLine===false){ if(!silent) oldMsg('مفيش نت دلوقتي.'); return Promise.resolve(null); }
   if(!J||!KEY){ return Promise.resolve(null); }
+  if(fbQuotaBlocked()){ if(!silent) oldMsg(FB_QUOTA_MSG); return Promise.resolve(null); }
   FB_BUSY=true;
   var iso=DAY||todayIso();
   if(!silent) oldMsg('بقرأ من التطبيق القديم…');
-  return Promise.all([fbDayRows(iso),fbServiceRows(iso),fbWallets()]).then(function(res){
-    var balRows=res[0], svcRows=res[1], fws=res[2];
+  return Promise.all([fbDayRows(iso),fbServiceRows(iso)]).then(function(res){
+    var balRows=res[0], svcRows=res[1];
     var d=dayRec(iso,true);
     if(!d.ops) d.ops=[];
     var added=0, changed=0, svcMerged=0, balMerged=0;
@@ -578,14 +574,8 @@ function importOldApp(silent){
       applyOp('fb:'+r.docId, fbKind(r.type, r.profit), r.cost, r.price, r.type, 'bal', null, r.at);
       balMerged++;
     });
-    var byNumber={}, extra=[];
-    fws.forEach(function(fw){
-      byNumber[fw.number]=fw.balance;
-      var hit=null, ws=J.wallets||[];
-      for(var i=0;i<ws.length;i++){ if(!ws[i].archived&&fbDigits(ws[i].number)===fw.number){ hit=ws[i]; break; } }
-      if(!hit) extra.push(fw);
-    });
-    J.oldApp={at:Date.now(),day:iso,byNumber:byNumber,extra:extra.slice(0,40)};
+    var extra=[];
+    J.oldApp={at:Date.now(),day:iso,byNumber:{},extra:[]};
     return saveJournal().then(function(){
       try{ paintCap(); }catch(e){}
       paintDay();
@@ -596,14 +586,27 @@ function importOldApp(silent){
       oldMsg(msg);
       return {added:added,changed:changed,svc:svcMerged,bal:balMerged,extra:extra.length};
     });
-  }).catch(function(){
-    oldMsg('مش قادر أقرأ من التطبيق القديم دلوقتي. جرّب تاني بعد شوية.');
+  }).catch(function(e){
+    var msg=String((e&&e.message)||'');
+    if(msg.indexOf('429')>=0){
+      var o=J.oldApp||{};
+      o.q429At=Date.now();
+      if(o.q429Day===iso){ o.q429Count=(Number(o.q429Count)||0)+1; }
+      else { o.q429Day=iso; o.q429Count=1; }
+      J.oldApp=o;
+      saveJournal();
+      oldMsg(FB_QUOTA_MSG);
+    } else {
+      oldMsg('مش قادر أقرأ من التطبيق القديم دلوقتي. جرّب تاني بعد شوية.');
+    }
     return null;
   }).then(function(x){ FB_BUSY=false; return x; });
 }
 function tryAutoOld(){
+  if(!J) return;
+  if(fbQuotaBlocked()) return;
   var last=(J&&J.oldApp&&J.oldApp.at)||0;
-  if(Date.now()-last<10*60*1000) return;
+  if(Date.now()-last<30*60*1000) return;
   importOldApp(true);
 }
 
