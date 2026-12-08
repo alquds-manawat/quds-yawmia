@@ -485,9 +485,15 @@ function paintCap(){
   line.push(activeChannels().map(function(c){return c.label;}).join(' + '));
   if(credit!==null) line.push('+ الأجل');
   document.getElementById('ymCapLine').textContent=line.join(' ');
-  document.getElementById('ymCreditNote').textContent = credit!==null
-    ? ('رقم الأجل جاي من دفتر الأواجل، آخر تحديث '+(LEDGER.date?dayLabel(LEDGER.date):'—')+'.')
-    : 'رقم الأجل مش ظاهر. افتح دفتر الأواجل مرة على التليفون ده وهيتحدّث لوحده.';
+  var creditNote=document.getElementById('ymCreditNote');
+  if(credit!==null){
+    var stale = !!(LEDGER.date && LEDGER.date < todayIso());
+    creditNote.textContent = (stale?'رقم الأجل قديم — من دفتر يوم '+(LEDGER.date?dayLabel(LEDGER.date):'—')+'. افتح دفتر الأواجل عشان يتحدّث.':'رقم الأجل جاي من دفتر الأواجل، آخر تحديث '+(LEDGER.date?dayLabel(LEDGER.date):'—')+'.');
+    creditNote.style.color = stale ? '#e8b04b' : '';
+  } else {
+    creditNote.textContent='رقم الأجل مش ظاهر. افتح دفتر الأواجل مرة على التليفون ده وهيتحدّث لوحده.';
+    creditNote.style.color='';
+  }
 
   var owed=OWED&&OWED.amount?Number(OWED.amount):0;
   var oi=document.getElementById('ymOwed');
