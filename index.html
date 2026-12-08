@@ -187,6 +187,7 @@ html,body{margin:0;min-height:100%;background:#0f1722}
           <button class="ym-chip" type="button" data-note="تحصيل أجل">تحصيل أجل</button>
           <button class="ym-chip" type="button" data-note="مشتريات">مشتريات</button>
           <button class="ym-chip" type="button" data-note="مصاريف">مصاريف</button>
+          <button class="ym-chip" type="button" data-note="عمولة">عمولة</button>
           <button class="ym-chip" type="button" data-move="1">تحويل بين مكانين</button>
           <button class="ym-chip" type="button" data-note="شحن رصيد المكنة">شحن رصيد مكنة</button>
           <button class="ym-chip" type="button" data-note="سحب رصيد من المكنة">سحب رصيد مكنة</button>
@@ -202,6 +203,7 @@ html,body{margin:0;min-height:100%;background:#0f1722}
           <div class="ym-add">
             <input id="ymMoveAmt" class="ym-input" inputmode="numeric" placeholder="المبلغ">
           </div>
+          <div class="ym-note-line" id="ymMovePreview"></div>
           <button id="ymMoveAdd" class="ym-btn-ghost" type="button">سجّل التحويل</button>
           <div class="ym-note-line" id="ymMoveMsg"></div>
         </div>
@@ -642,6 +644,7 @@ function paintDay(){
   document.getElementById('ymToChips').innerHTML=act.map(function(c){
     return '<button class="ym-chip'+(c.id===MOV_TO?' on':'')+'" type="button" data-to="'+c.id+'">'+esc(c.label)+'</button>';
   }).join('');
+  paintMovePreview();
 
   document.getElementById('ymCloseCard').hidden=closed;
   document.getElementById('ymClosedCard').hidden=!closed;
@@ -744,6 +747,19 @@ function addMove(){
   d.entries.push({id:String(Date.now())+'-'+Math.random().toString(36).slice(2,7),type:ADD_TYPE,amount:amt,channel:ADD_CH,note:(noteEl.value||'').trim(),ts:Date.now()});
   amtEl.value=''; noteEl.value='';
   saveJournal().then(function(){ paintDay(); msg.textContent='اتسجلت'; setTimeout(function(){ msg.textContent=''; },1600); });
+}
+function paintMovePreview(){
+  var el=document.getElementById('ymMovePreview');
+  if(!el) return;
+  var amtEl=document.getElementById('ymMoveAmt');
+  var amt=num(amtEl?amtEl.value:'');
+  var iso=DAY||todayIso();
+  if(!(amt>0)||MOV_FROM===MOV_TO){ el.textContent=''; el.style.color=''; return; }
+  var from=expectedAt(iso,MOV_FROM), to=expectedAt(iso,MOV_TO);
+  var txt=chLabel(MOV_FROM)+' '+fmt(from)+' ← '+fmt(from-amt)+' و'+chLabel(MOV_TO)+' '+fmt(to)+' ← '+fmt(to+amt);
+  var short=(from-amt)<0;
+  el.textContent=txt+(short?' · الرصيد في '+chLabel(MOV_FROM)+' مش كفاية':'');
+  el.style.color=short?'#e8b04b':'#c7d4e0';
 }
 function addTransfer(){
   var amtEl=document.getElementById('ymMoveAmt'), msg=document.getElementById('ymMoveMsg');
@@ -865,12 +881,14 @@ function init(){
     if(from&&t.classList.contains('ym-chip')){
       MOV_FROM=from;
       document.querySelectorAll('#ymFromChips .ym-chip').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-from')===from); });
+      paintMovePreview();
       return;
     }
     var to=t.getAttribute('data-to');
     if(to&&t.classList.contains('ym-chip')){
       MOV_TO=to;
       document.querySelectorAll('#ymToChips .ym-chip').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-to')===to); });
+      paintMovePreview();
       return;
     }
     if(t.getAttribute('data-move')){
@@ -895,6 +913,7 @@ function init(){
     var t=ev.target;
     if(!t||!t.classList) return;
     if(t.classList.contains('ym-count')){ diffPreview(); }
+    if(t.id==='ymMoveAmt'){ paintMovePreview(); }
     if(t.classList.contains('ym-open')){
       var d=dayRec(DAY||todayIso(),true);
       d.opening=d.opening||{};
