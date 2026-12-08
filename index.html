@@ -219,6 +219,25 @@ html,body{margin:0;min-height:100%;background:#0f1722}
       </div>
 
       <div class="ym-card">
+        <div class="ym-card-title">عمليات المحل (من تقرير اليوم)</div>
+        <div class="ym-row sub"><span>المحفظة</span><b></b></div>
+        <div class="ym-chips" id="ymOpWalletChips"></div>
+        <div class="ym-seg">
+          <button id="ymOpWithdraw" class="on" type="button">سحب</button>
+          <button id="ymOpDeposit" type="button">إيداع</button>
+        </div>
+        <div class="ym-add">
+          <input id="ymOpT" class="ym-input" inputmode="numeric" placeholder="المبلغ المحول">
+          <input id="ymOpP" class="ym-input" inputmode="numeric" placeholder="المبلغ المدفوع">
+        </div>
+        <div class="ym-note-line" id="ymOpPreview"></div>
+        <button id="ymOpAdd" class="ym-btn-ghost" type="button">ضيف العملية</button>
+        <div class="ym-note-line" id="ymOpMsg"></div>
+        <div id="ymOpList"></div>
+        <div class="ym-row strong"><span>مجموع أرباح اليوم</span><b id="ymOpProfit">0</b></div>
+      </div>
+
+      <div class="ym-card">
         <div class="ym-card-title">حركات اليوم</div>
         <div id="ymMoves"></div>
       </div>
@@ -280,7 +299,7 @@ html,body{margin:0;min-height:100%;background:#0f1722}
 var AR_MONTHS=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
 var AR_DAYS=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
 var ITER=210000;
-var LS_AUTH='ym_auth_v1', LS_J='ym_journal_v1', LS_PIN='ym_pin', LS_OWED='ym_owed_v1';
+var LS_AUTH='ym_auth_v1', LS_J='ym_journal_v1', LS_PIN='ym_pin', LS_OWED='ym_owed_v1', LS_PREV='ym_journal_prev_v1';
 var LS_LEDGER='df_ledger_summary';
 
 var CHANNELS=[
@@ -356,7 +375,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', LEDGER=null;
+var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, SERVER_SRC=false, LEDGER=null;
 
 function blankJournal(){
   var chs={}; CHANNELS.forEach(function(c){ chs[c.id]=!!c.def; });
@@ -409,11 +428,25 @@ function sumMovesOut(d,ch){
   ((d&&d.entries)||[]).forEach(function(e){ if(e.type==='move'&&e.channel===ch) t+=Number(e.amount)||0; });
   return t;
 }
+function opsEffect(d,ch){
+  var t=0;
+  ((d&&d.ops)||[]).forEach(function(o){
+    var T=Number(o.transferred)||0, P=Number(o.paid)||0;
+    if(o.kind==='withdraw'){ if(ch==='cash') t+=P; else if(ch===o.wallet) t-=T; }
+    else { if(ch==='cash') t-=P; else if(ch===o.wallet) t+=T; }
+  });
+  return t;
+}
+function dayProfit(iso){
+  var d=dayRec(iso,false), t=0;
+  ((d&&d.ops)||[]).forEach(function(o){ t+=(Number(o.paid)||0)-(Number(o.transferred)||0); });
+  return t;
+}
 function expectedAt(iso,ch){
   if(ch==='wallets') return walletTotal(iso);
   var d=dayRec(iso,false);
   if(!d) return openingOf(iso,ch);
-  return openingOf(iso,ch)+sumOf(d,'in',ch)-sumOf(d,'out',ch)+sumMovesIn(d,ch)-sumMovesOut(d,ch);
+  return openingOf(iso,ch)+sumOf(d,'in',ch)-sumOf(d,'out',ch)+sumMovesIn(d,ch)-sumMovesOut(d,ch)+opsEffect(d,ch);
 }
 
 /* ---------- تخزين ---------- */
@@ -487,8 +520,29 @@ function openWithPin(){
     unlockWith(pin,false);
   });
 }
-function unlockWith(pin,fresh){
-  PIN=pin;
+function loadServerJournal(pin){
+  return fetch('yawmia.json?t='+Date.now(),{cache:'no-store'}).then(function(r){
+    if(!r||!r.ok) throw new Error('none');
+    return r.json();
+  }).then(function(rec){
+    if(!rec||!rec.ct||!rec.salt||!rec.iv) throw new Error('bad');
+    var iter=Number(rec.iter)||ITER;
+    return deriveIter(pin,unb64(rec.salt),iter).then(function(key){
+      return crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(rec.iv)},key,unb64(rec.ct)).then(function(buf){
+        return {rec:rec,key:key,payload:JSON.parse(new TextDecoder().decode(buf))};
+      });
+    });
+  });
+}
+function afterOpen(pin){
+  try{ sessionStorage.setItem(LS_PIN,pin); }catch(e){}
+  OWED=(J&&J.owed&&typeof J.owed.amount==='number')
+    ? {amount:Number(J.owed.amount)||0,note:String(J.owed.note||'')}
+    : readOwed();
+  DAY=todayIso();
+  showApp();
+}
+function openLocal(pin){
   var jrec=null;
   try{ jrec=JSON.parse(localStorage.getItem(LS_J)||'null'); }catch(e){}
   var saltB64=jrec&&jrec.salt?jrec.salt:b64(rnd(16));
@@ -506,21 +560,34 @@ function unlockWith(pin,fresh){
       throw new Error('decrypt');
     });
   }).then(function(){
-    try{ sessionStorage.setItem(LS_PIN,pin); }catch(e){}
-    OWED=(J&&J.owed&&typeof J.owed.amount==='number')
-      ? {amount:Number(J.owed.amount)||0,note:String(J.owed.note||'')}
-      : readOwed();
-    DAY=todayIso();
-    showApp();
+    SERVER_SRC=false;
+    afterOpen(pin);
   }).catch(function(e){
     var err=document.getElementById('ymLockErr');
     if(err) err.textContent='مش قادر أفتح اليومية. جرّب تاني.';
   });
 }
+function unlockWith(pin,fresh){
+  PIN=pin;
+  return loadServerJournal(pin).then(function(srv){
+    var prev=null;
+    try{ prev=localStorage.getItem(LS_J); }catch(e){}
+    if(prev){ try{ localStorage.setItem(LS_PREV, prev); }catch(e){} }
+    KEY=srv.key;
+    J={v:srv.payload.v||1,
+       channels:srv.payload.channels||blankJournal().channels,
+       wallets:(srv.payload.wallets||[]),
+       days:(srv.payload.days||{}),
+       _saltB64:srv.rec.salt};
+    migrateJournal();
+    SERVER_SRC=true;
+    afterOpen(pin);
+  },function(){ return openLocal(pin); });
+}
 function showApp(){
   document.getElementById('ymLock').hidden=true;
   document.getElementById('ymApp').hidden=false;
-  document.getElementById('ymDate').textContent=dayLabel(todayIso());
+  document.getElementById('ymDate').textContent=dayLabel(todayIso())+(SERVER_SRC?' · من السيرفر':'');
   LEDGER=readLedgerSummary();
   paintCap();
   paintDay();
@@ -759,6 +826,7 @@ function paintDay(){
     document.getElementById('ymCountRows').innerHTML=inputs;
     diffPreview();
   }
+  paintOps(iso);
   paintHistory();
   paintChannelToggles();
   paintWallets();
@@ -924,6 +992,67 @@ function setMoveMode(m){
   if(addBtn){ addBtn.textContent=(m==='wdr'?'سجّل السحب':'سجّل التحويل'); }
   paintMovePreview();
 }
+function paintOps(iso){
+  var d=dayRec(iso,false);
+  var ws=activeWallets();
+  if(!OP_WALLET||!ws.some(function(w){ return wKey(w.id)===OP_WALLET; })){ OP_WALLET=ws.length?wKey(ws[0].id):null; }
+  var chips=document.getElementById('ymOpWalletChips');
+  if(chips){
+    chips.innerHTML=ws.length?ws.map(function(w){
+      return '<button class="ym-chip'+(wKey(w.id)===OP_WALLET?' on':'')+'" type="button" data-opw="'+wKey(w.id)+'">'+esc(walletLabel(w))+'</button>';
+    }).join(''):'<span class="ym-empty">ضيف محفظة الأول من كارت محافظ المحل تحت</span>';
+  }
+  var list=document.getElementById('ymOpList');
+  if(list){
+    var ops=(d&&d.ops)||[];
+    list.innerHTML=ops.length?ops.map(function(o){
+      var prof=(Number(o.paid)||0)-(Number(o.transferred)||0);
+      var cls=prof>0?'plus':(prof<0?'minus':'');
+      return '<div class="ym-mv"><div class="ym-mv-main">'+
+        '<span class="ym-mv-amt">'+(o.kind==='withdraw'?'سحب':'إيداع')+
+        '<span class="ym-tag">'+esc(chLabel(o.wallet))+'</span></span>'+
+        '<span class="ym-mv-note">محول '+fmt(o.transferred)+' · مدفوع '+fmt(o.paid)+' · ربح <b class="'+cls+'">'+fmt(prof)+'</b></span>'+
+        '</div><button class="ym-del" type="button" data-opdel="'+esc(o.id)+'" aria-label="امسح">✕</button></div>';
+    }).join(''):'<div class="ym-empty">مفيش عمليات النهارده</div>';
+  }
+  var pr=document.getElementById('ymOpProfit');
+  if(pr){ pr.textContent=money(dayProfit(iso)); }
+  var wd=document.getElementById('ymOpWithdraw'), dp=document.getElementById('ymOpDeposit');
+  if(wd){ wd.className=(OP_KIND==='withdraw'?'on':''); }
+  if(dp){ dp.className=(OP_KIND==='deposit'?'on out':''); }
+  paintOpPreview();
+}
+function paintOpPreview(){
+  var el=document.getElementById('ymOpPreview');
+  if(!el) return;
+  var T=num(document.getElementById('ymOpT')&&document.getElementById('ymOpT').value);
+  var P=num(document.getElementById('ymOpP')&&document.getElementById('ymOpP').value);
+  if(!(T>0)){ el.textContent=''; el.style.color=''; return; }
+  var prof=P-T;
+  var wl=OP_WALLET?chLabel(OP_WALLET):'—';
+  var txt=(OP_KIND==='withdraw'
+    ? wl+' ينقص '+fmt(T)+' · النقدية تزيد '+fmt(P)
+    : wl+' يزيد '+fmt(T)+' · النقدية تنقص '+fmt(P));
+  el.textContent=txt+' · الربح '+fmt(prof);
+  el.style.color=prof<0?'#e8b04b':'#c7d4e0';
+}
+function addOp(){
+  var tEl=document.getElementById('ymOpT'), pEl=document.getElementById('ymOpP'), msg=document.getElementById('ymOpMsg');
+  if(msg){ msg.textContent=''; msg.style.color=''; }
+  var T=num(tEl&&tEl.value), P=num(pEl&&pEl.value);
+  if(!OP_WALLET){ if(msg) msg.textContent='اختار المحفظة الأول'; return; }
+  if(!(T>0)){ if(msg) msg.textContent='اكتب المبلغ المحول'; if(tEl) tEl.focus(); return; }
+  var d=dayRec(DAY||todayIso(),true);
+  if(d.closedAt){ if(msg) msg.textContent='اليوم ده مقفول. افتحه الأول لو عايز تضيف.'; return; }
+  if(!d.ops) d.ops=[];
+  d.ops.push({id:'op'+String(Date.now()).slice(-7),wallet:OP_WALLET,kind:OP_KIND,transferred:T,paid:P,ts:Date.now()});
+  if(tEl) tEl.value='';
+  if(pEl) pEl.value='';
+  saveJournal().then(function(){
+    paintDay();
+    if(msg){ msg.style.color='#7fe0a3'; msg.textContent='اتسجلت العملية'; setTimeout(function(){ if(msg) msg.textContent=''; },1600); }
+  });
+}
 function addTransfer(){
   var amtEl=document.getElementById('ymMoveAmt'), msg=document.getElementById('ymMoveMsg');
   var amt=num(amtEl.value);
@@ -1010,6 +1139,9 @@ function init(){
   document.getElementById('ymModeMove').addEventListener('click',function(){ setMoveMode('move'); });
   document.getElementById('ymModeWdr').addEventListener('click',function(){ setMoveMode('wdr'); });
   document.getElementById('ymWAdd').addEventListener('click',addWallet);
+  document.getElementById('ymOpAdd').addEventListener('click',addOp);
+  document.getElementById('ymOpWithdraw').addEventListener('click',function(){ OP_KIND='withdraw'; paintOps(DAY||todayIso()); });
+  document.getElementById('ymOpDeposit').addEventListener('click',function(){ OP_KIND='deposit'; paintOps(DAY||todayIso()); });
   document.getElementById('ymClose').addEventListener('click',closeDay);
   document.getElementById('ymReopen').addEventListener('click',function(){
     var d=dayRec(DAY,true); if(!confirm('تفتح اليوم تاني للتعديل؟')) return;
@@ -1084,6 +1216,16 @@ function init(){
     }
     var note=t.getAttribute('data-note');
     if(note){ document.getElementById('ymNote').value=note; return; }
+    var opw=t.getAttribute('data-opw');
+    if(opw){ OP_WALLET=opw; paintOps(DAY||todayIso()); return; }
+    var opdel=t.getAttribute('data-opdel');
+    if(opdel){
+      var dd=dayRec(DAY||todayIso(),false);
+      if(!dd||!confirm('تمسح العملية دي؟')) return;
+      dd.ops=(dd.ops||[]).filter(function(o){ return o.id!==opdel; });
+      saveJournal().then(paintDay);
+      return;
+    }
     var wdel=t.getAttribute('data-wdel');
     if(wdel){
       var w=walletById(wdel);
@@ -1111,6 +1253,7 @@ function init(){
     if(!t||!t.classList) return;
     if(t.classList.contains('ym-count')){ diffPreview(); }
     if(t.id==='ymMoveAmt'||t.id==='ymCommAmt'){ paintMovePreview(); }
+    if(t.id==='ymOpT'||t.id==='ymOpP'){ paintOpPreview(); }
     if(t.classList.contains('ym-open')){
       var d=dayRec(DAY||todayIso(),true);
       d.opening=d.opening||{};
