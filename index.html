@@ -454,6 +454,24 @@ function dayProfit(iso){
   ((d&&d.ops)||[]).forEach(function(o){ t+=(Number(o.paid)||0)-(Number(o.transferred)||0); });
   return t;
 }
+function ownEffect(d,ch){
+  var t=sumOf(d,'in',ch)-sumOf(d,'out',ch)+sumMovesIn(d,ch)-sumMovesOut(d,ch);
+  ((d&&d.ops)||[]).forEach(function(o){
+    if(o&&o.src==='old') return;
+    var T=Number(o.transferred)||0, P=Number(o.paid)||0;
+    if(o.kind==='withdraw'){ if(ch==='cash') t+=P; else if(ch===o.wallet) t-=T; }
+    else { if(ch==='cash') t-=P; else if(ch===o.wallet) t+=T; }
+  });
+  return t;
+}
+function fbBaseFor(ch){
+  if(!ch||String(ch).indexOf('w:')!==0) return null;
+  var w=walletById(String(ch).slice(2)); if(!w) return null;
+  var oa=J&&J.oldApp; if(!oa||!oa.wallets||oa.day!==todayIso()) return null;
+  if(oa.override&&oa.override[ch]!=null) return null;
+  var n=fbDigits(w.number); if(!n||oa.wallets[n]==null) return null;
+  return Number(oa.wallets[n]);
+}
 function expectedAt(iso,ch){
   if(ch==='wallets') return walletTotal(iso);
   var d=dayRec(iso,false);
@@ -479,6 +497,20 @@ function r2(n){ return Math.round((Number(n)||0)*100)/100; }
 function fmt2(n){
   var v=Math.round((Number(n)||0)*100)/100;
   try{ return new Intl.NumberFormat('en-US',{maximumFractionDigits:2}).format(v); }catch(e){ return String(v); }
+}
+function fbWallets(){
+  return fetch(FB_BASE+'/wallet?pageSize=100&key='+FB_KEY,{cache:'no-store'}).then(function(r){
+    if(!r.ok) throw new Error('wallet '+r.status);
+    return r.json();
+  }).then(function(j){
+    var out={};
+    ((j&&j.documents)||[]).forEach(function(d){
+      var f=d.fields||{};
+      var n=fbDigits(fbVal(f.phoneNumber));
+      if(n&&n.length>=8) out[n]=r2(fbVal(f.walletAmount));
+    });
+    return out;
+  });
 }
 function fbDayRows(iso){
   var base=new Date(iso+'T12:00:00');
@@ -549,8 +581,9 @@ function importOldApp(silent){
   FB_BUSY=true;
   var iso=DAY||todayIso();
   if(!silent) oldMsg('بقرأ من التطبيق القديم…');
-  return Promise.all([fbDayRows(iso),fbServiceRows(iso)]).then(function(res){
-    var balRows=res[0], svcRows=res[1];
+  var wDue=!(J.oldApp&&J.oldApp.wAt&&(Date.now()-Number(J.oldApp.wAt))<2*60*60*1000);
+  return Promise.all([fbDayRows(iso),fbServiceRows(iso),wDue?fbWallets():Promise.resolve(null)]).then(function(res){
+    var balRows=res[0], svcRows=res[1], fwBal=res[2];
     var d=dayRec(iso,true);
     if(!d.ops) d.ops=[];
     var added=0, changed=0, svcMerged=0, balMerged=0;
@@ -582,15 +615,34 @@ function importOldApp(silent){
       applyOp('fb:'+r.docId, fbKind(r.type, r.profit), r.cost, r.price, r.type, 'bal', null, r.at);
       balMerged++;
     });
-    var extra=[];
-    J.oldApp={at:Date.now(),day:iso,byNumber:{},extra:[]};
+    var prev=(J.oldApp&&J.oldApp.wallets)?J.oldApp:null;
+    var addedW=0;
+    if(fwBal){
+      J.wallets=J.wallets||[];
+      var have={};
+      J.wallets.forEach(function(w){ have[fbDigits(w.number)]=1; });
+      Object.keys(fwBal).forEach(function(n){
+        if(have[n]) return;
+        var id='wo'+n.slice(-6)+String(Date.now()).slice(-3)+String(Math.floor(Math.random()*90+10));
+        J.wallets.push({id:id,name:n,number:n,archived:false,fromOld:true});
+        addedW++;
+      });
+    }
+    var ownAt={};
+    (J.wallets||[]).forEach(function(w){ ownAt[wKey(w.id)]=ownEffect(d,wKey(w.id)); });
+    if(fwBal){
+      J.oldApp={at:Date.now(),wAt:Date.now(),day:iso,wallets:fwBal,ownAt:ownAt,override:{}};
+    } else {
+      var keep=(prev||{});
+      J.oldApp={at:Date.now(),wAt:keep.wAt,day:iso,wallets:keep.wallets,ownAt:keep.ownAt,override:keep.override||{}};
+    }
     return saveJournal().then(function(){
       try{ paintCap(); }catch(e){}
       paintDay();
       var msg=added+' جديدة';
       if(changed) msg+=' · '+changed+' اتحدّثت';
       msg+=' · '+svcMerged+' من المحافظ · '+balMerged+' من غير محفظة';
-      if(extra.length) msg+=' · '+extra.length+' محفظة في التطبيق القديم مش مسجلة عندك هنا';
+      if(addedW) msg+=' · '+addedW+' محفظة اتضافت من التطبيق القديم';
       oldMsg(msg);
       return {added:added,changed:changed,svc:svcMerged,bal:balMerged,extra:extra.length};
     });
@@ -617,7 +669,7 @@ function tryAutoOld(){
 function saveJournal(){
   if(!KEY||!J) return Promise.resolve(false);
   var iv=rnd(12);
-  var plain=new TextEncoder().encode(JSON.stringify({v:J.v,channels:J.channels,wallets:(J.wallets||[]),days:J.days,owed:(OWED||{amount:0,note:''})}));
+  var plain=new TextEncoder().encode(JSON.stringify({v:J.v,channels:J.channels,wallets:(J.wallets||[]),days:J.days,owed:(OWED||{amount:0,note:''}),oldApp:(J.oldApp||{})}));
   return crypto.subtle.encrypt({name:'AES-GCM',iv:iv},KEY,plain).then(function(ct){
     var rec={v:1,iter:ITER,salt:J._saltB64,iv:b64(iv),ct:b64(new Uint8Array(ct)),at:Date.now()};
     try{ localStorage.setItem(LS_J,JSON.stringify(rec)); return true; }catch(e){ return false; }
@@ -742,6 +794,7 @@ function unlockWith(pin,fresh){
        channels:srv.payload.channels||blankJournal().channels,
        wallets:(srv.payload.wallets||[]),
        days:(srv.payload.days||{}),
+       oldApp:(srv.payload.oldApp||{}),
        _saltB64:srv.rec.salt};
     migrateJournal();
     SERVER_SRC=true;
@@ -763,6 +816,11 @@ function currentCash(ch){
   var iso=todayIso();
   var d=dayRec(iso,false);
   if(d&&d.closedAt&&d.counted&&d.counted[ch]!=null) return Number(d.counted[ch])||0;
+  var base=fbBaseFor(ch);
+  if(base!=null&&d){
+    var ownAt=(J.oldApp&&J.oldApp.ownAt&&Number(J.oldApp.ownAt[ch]))||0;
+    return base+(ownEffect(d,ch)-ownAt);
+  }
   var typed=!!(d&&d.opening&&d.opening[ch]!=null);
   var p=prevDay(todayIso()), v;
   if(p&&!d){
@@ -790,6 +848,11 @@ function paintCap(){
           '<input class="ym-input ym-bal" data-ch="'+wKey(w.id)+'" inputmode="numeric" value="'+fmt(v)+'" aria-label="رصيد '+esc(walletLabel(w))+'"></div>');
       });
       if(!ws.length) rows.push('<div class="ym-row sub"><span>مفيش محافظ متسجلة</span><b>—</b></div>');
+      if(ws.length&&J.oldApp&&J.oldApp.wallets&&J.oldApp.day===todayIso()){
+        var t=new Date(Number(J.oldApp.wAt||J.oldApp.at)||Date.now());
+        var hh=('0'+t.getHours()).slice(-2)+':'+('0'+t.getMinutes()).slice(-2);
+        rows.push('<div class="ym-note-line">أرصدة المحافظ من التطبيق القديم، آخر قراءة '+hh+'</div>');
+      }
       return;
     }
     var v2=currentCash(c.id);
@@ -913,6 +976,7 @@ function setBalance(ch,val){
     d.opening[ch]=val-net;
     d.rule=d.rule||{};
     d.rule[ch]=2;
+    if(J.oldApp&&J.oldApp.wallets){ J.oldApp.override=J.oldApp.override||{}; J.oldApp.override[ch]=1; }
   }
   return saveJournal().then(function(){ paintDay(); });
 }
