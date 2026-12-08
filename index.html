@@ -487,7 +487,11 @@ function paintCap(){
   document.getElementById('ymCapLine').textContent=line.join(' ');
   var creditNote=document.getElementById('ymCreditNote');
   if(credit!==null){
-    var stale = !!(LEDGER.date && LEDGER.date < todayIso());
+    var stale = false;
+    if(LEDGER.date){
+      var dd = (new Date(todayIso()) - new Date(LEDGER.date)) / 86400000;
+      stale = dd > 1;
+    }
     creditNote.textContent = (stale?'رقم الأجل قديم — من دفتر يوم '+(LEDGER.date?dayLabel(LEDGER.date):'—')+'. افتح دفتر الأواجل عشان يتحدّث.':'رقم الأجل جاي من دفتر الأواجل، آخر تحديث '+(LEDGER.date?dayLabel(LEDGER.date):'—')+'.');
     creditNote.style.color = stale ? '#e8b04b' : '';
   } else {
