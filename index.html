@@ -218,6 +218,13 @@ html,body{margin:0;min-height:100%;background:#0f1722}
         </div>
       </div>
 
+      <div class="ym-card" id="ymOldCard">
+        <div class="ym-card-title">تطبيق الموظف القديم</div>
+        <div class="ym-row sub"><span>قراءة بس — مفيش أي كتابة على التطبيق، ومش محتاج أي تسجيل دخول</span><b></b></div>
+        <button id="ymOldRefresh" class="ym-btn-ghost" type="button">اقرأ عمليات وأرصدة النهارده</button>
+        <div class="ym-note-line" id="ymOldMsg"></div>
+      </div>
+
       <div class="ym-card">
         <div class="ym-card-title">عمليات المحل (من تقرير اليوم)</div>
         <div class="ym-row sub"><span>المحفظة</span><b></b></div>
@@ -449,6 +456,112 @@ function expectedAt(iso,ch){
   return openingOf(iso,ch)+sumOf(d,'in',ch)-sumOf(d,'out',ch)+sumMovesIn(d,ch)-sumMovesOut(d,ch)+opsEffect(d,ch);
 }
 
+/* ---------- التطبيق القديم: قراءة بس من Firebase ---------- */
+var FB_KEY='AIzaSyAXRIhzqLuiEC_nHdl5P91o2a09g1Q-K5Y';
+var FB_BASE='https://firestore.googleapis.com/v1/projects/phone-store-f967b/databases/(default)/documents';
+var FB_BUSY=false;
+function fbDigits(s){
+  return String(s==null?'':s).replace(/[\u0660-\u0669]/g,function(c){ return String(c.charCodeAt(0)-1632); }).replace(/[^0-9]/g,'');
+}
+function fbVal(f){
+  if(!f) return null;
+  if(f.integerValue!=null) return Number(f.integerValue);
+  if(f.doubleValue!=null) return Number(f.doubleValue);
+  if(f.stringValue!=null) return f.stringValue;
+  return null;
+}
+function r2(n){ return Math.round((Number(n)||0)*100)/100; }
+function fbWallets(){
+  return fetch(FB_BASE+'/wallet?pageSize=100&key='+FB_KEY,{cache:'no-store'}).then(function(r){
+    if(!r.ok) throw new Error('wallet '+r.status);
+    return r.json();
+  }).then(function(j){
+    return ((j&&j.documents)||[]).map(function(d){
+      var f=d.fields||{};
+      return {number:fbDigits(fbVal(f.phoneNumber)), balance:r2(fbVal(f.walletAmount))};
+    }).filter(function(w){ return w.number.length>=8; });
+  });
+}
+function fbDayRows(iso){
+  var base=new Date(iso+'T12:00:00');
+  var nxt=isoOf(new Date(base.getTime()+86400000));
+  var q={structuredQuery:{from:[{collectionId:'balance'}],
+    where:{compositeFilter:{op:'AND',filters:[
+      {fieldFilter:{field:{fieldPath:'dateOfSale'},op:'GREATER_THAN_OR_EQUAL',value:{stringValue:iso+'T00:00:00'}}},
+      {fieldFilter:{field:{fieldPath:'dateOfSale'},op:'LESS_THAN',value:{stringValue:nxt+'T00:00:00'}}}
+    ]}},
+    orderBy:[{field:{fieldPath:'dateOfSale'},direction:'ASCENDING'}]}};
+  return fetch(FB_BASE+':runQuery?key='+FB_KEY,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(q),cache:'no-store'}).then(function(r){
+    if(!r.ok) throw new Error('day '+r.status);
+    return r.json();
+  }).then(function(arr){
+    return (arr||[]).filter(function(x){ return x.document; }).map(function(x){
+      var f=x.document.fields||{};
+      var id=(x.document.name||'').split('/').pop();
+      return {docId:fbVal(f.docId)||id, type:String(fbVal(f.type)||''), cost:Number(fbVal(f.cost))||0, price:Number(fbVal(f.price))||0, profit:Number(fbVal(f.profit))||0, at:String(fbVal(f.dateOfSale)||'')};
+    });
+  });
+}
+function fbKind(type,profit){
+  var t=String(type||'');
+  if(t.indexOf('سحب')===0) return 'withdraw';
+  if(t.indexOf('ايداع')===0||t.indexOf('إيداع')===0) return 'deposit';
+  return profit<0?'deposit':'withdraw';
+}
+function oldMsg(t){ var el=document.getElementById('ymOldMsg'); if(el) el.textContent=t||''; }
+function importOldApp(silent){
+  if(FB_BUSY) return Promise.resolve(null);
+  if(typeof navigator!=='undefined'&&navigator.onLine===false){ if(!silent) oldMsg('مفيش نت دلوقتي.'); return Promise.resolve(null); }
+  if(!J||!KEY){ return Promise.resolve(null); }
+  FB_BUSY=true;
+  var iso=DAY||todayIso();
+  if(!silent) oldMsg('بقرأ من التطبيق القديم…');
+  return Promise.all([fbDayRows(iso),fbWallets()]).then(function(res){
+    var rows=res[0], fws=res[1];
+    var d=dayRec(iso,true);
+    if(!d.ops) d.ops=[];
+    var added=0, changed=0;
+    rows.forEach(function(r){
+      var id='fb:'+r.docId, kind=fbKind(r.type,r.profit), cur=null;
+      for(var i=0;i<d.ops.length;i++){ if(d.ops[i].id===id){ cur=d.ops[i]; break; } }
+      if(cur){
+        if(Number(cur.transferred)!==r.cost||Number(cur.paid)!==r.price||cur.kind!==kind||cur.label!==r.type){
+          cur.transferred=r.cost; cur.paid=r.price; cur.kind=kind; cur.label=r.type; changed++;
+        }
+      } else {
+        d.ops.push({id:id,wallet:null,kind:kind,transferred:r.cost,paid:r.price,label:r.type,src:'old',ts:Date.parse(r.at)||Date.now()});
+        added++;
+      }
+    });
+    var balChanged=0, extra=[];
+    fws.forEach(function(fw){
+      var hit=null, ws=J.wallets||[];
+      for(var i=0;i<ws.length;i++){ if(!ws[i].archived&&fbDigits(ws[i].number)===fw.number){ hit=ws[i]; break; } }
+      if(hit){ if(Math.abs((Number(hit.balance)||0)-fw.balance)>0.004){ hit.balance=fw.balance; balChanged++; } }
+      else extra.push(fw);
+    });
+    J.oldApp={at:Date.now(),day:iso,extra:extra.slice(0,40)};
+    return saveJournal().then(function(){
+      try{ paintCap(); }catch(e){}
+      paintDay();
+      var msg=added+' جديدة';
+      if(changed) msg+=' · '+changed+' اتحدّثت';
+      msg+=' · أرصدة '+balChanged+' محفظة اتظبطت';
+      if(extra.length) msg+=' · '+extra.length+' محفظة في التطبيق مش مسجلة عندك هنا';
+      oldMsg(msg);
+      return {added:added,changed:changed,balChanged:balChanged,extra:extra.length,rows:rows.length};
+    });
+  }).catch(function(){
+    oldMsg('مش قادر أقرأ من التطبيق القديم دلوقتي. جرّب تاني بعد شوية.');
+    return null;
+  }).then(function(x){ FB_BUSY=false; return x; });
+}
+function tryAutoOld(){
+  var last=(J&&J.oldApp&&J.oldApp.at)||0;
+  if(Date.now()-last<10*60*1000) return;
+  importOldApp(true);
+}
+
 /* ---------- تخزين ---------- */
 function saveJournal(){
   if(!KEY||!J) return Promise.resolve(false);
@@ -591,6 +704,7 @@ function showApp(){
   LEDGER=readLedgerSummary();
   paintCap();
   paintDay();
+  tryAutoOld();
 }
 
 /* ---------- رأس المال ---------- */
@@ -1008,10 +1122,18 @@ function paintOps(iso){
     list.innerHTML=ops.length?ops.map(function(o){
       var prof=(Number(o.paid)||0)-(Number(o.transferred)||0);
       var cls=prof>0?'plus':(prof<0?'minus':'');
+      var tag=o.wallet?esc(chLabel(o.wallet)):'بدون محفظة';
+      var pick='';
+      if(o.src==='old'&&!o.wallet&&ws.length){
+        pick='<select class="ym-input ym-op-pick" data-opwallet="'+esc(o.id)+'"><option value="">اختار المحفظة (اختياري)</option>'+
+          ws.map(function(w){ return '<option value="'+esc(wKey(w.id))+'">'+esc(walletLabel(w))+'</option>'; }).join('')+'</select>';
+      }
       return '<div class="ym-mv"><div class="ym-mv-main">'+
         '<span class="ym-mv-amt">'+(o.kind==='withdraw'?'سحب':'إيداع')+
-        '<span class="ym-tag">'+esc(chLabel(o.wallet))+'</span></span>'+
+        (o.label?'<span class="ym-tag">'+esc(o.label)+'</span>':'')+
+        '<span class="ym-tag">'+tag+'</span></span>'+
         '<span class="ym-mv-note">محول '+fmt(o.transferred)+' · مدفوع '+fmt(o.paid)+' · ربح <b class="'+cls+'">'+fmt(prof)+'</b></span>'+
+        pick+
         '</div><button class="ym-del" type="button" data-opdel="'+esc(o.id)+'" aria-label="امسح">✕</button></div>';
     }).join(''):'<div class="ym-empty">مفيش عمليات النهارده</div>';
   }
@@ -1142,6 +1264,20 @@ function init(){
   document.getElementById('ymOpAdd').addEventListener('click',addOp);
   document.getElementById('ymOpWithdraw').addEventListener('click',function(){ OP_KIND='withdraw'; paintOps(DAY||todayIso()); });
   document.getElementById('ymOpDeposit').addEventListener('click',function(){ OP_KIND='deposit'; paintOps(DAY||todayIso()); });
+  var oldBtn=document.getElementById('ymOldRefresh');
+  if(oldBtn) oldBtn.addEventListener('click',function(){ importOldApp(false); });
+  document.addEventListener('change',function(e){
+    var t=e.target;
+    if(!t||!t.getAttribute) return;
+    var oid=t.getAttribute('data-opwallet');
+    if(!oid) return;
+    var dd=dayRec(DAY||todayIso(),false);
+    if(!dd) return;
+    var op=(dd.ops||[]).filter(function(o){ return o.id===oid; })[0];
+    if(!op) return;
+    op.wallet=t.value||null;
+    saveJournal().then(function(){ paintDay(); });
+  });
   document.getElementById('ymClose').addEventListener('click',closeDay);
   document.getElementById('ymReopen').addEventListener('click',function(){
     var d=dayRec(DAY,true); if(!confirm('تفتح اليوم تاني للتعديل؟')) return;
