@@ -528,10 +528,18 @@ function fbKind(type,profit){
 }
 function oldMsg(t){ var el=document.getElementById('ymOldMsg'); if(el) el.textContent=t||''; }
 var FB_QUOTA_MSG='التطبيق القديم مش متاح دلوقتي — الحد اليومي للقراءة خلص. مش هنجيب عملياته، والأرصدة مش هتتحرك منه، لحد ما يرجع.';
+var LS_Q429='ym_q429_v1';
+function q429Rec(){ try{ return JSON.parse(localStorage.getItem(LS_Q429)||'null')||{}; }catch(e){ return {}; } }
+function q429Set(iso){
+  var o=q429Rec();
+  o.at=Date.now();
+  if(o.day===iso){ o.count=(Number(o.count)||0)+1; } else { o.day=iso; o.count=1; }
+  try{ localStorage.setItem(LS_Q429,JSON.stringify(o)); }catch(e){}
+}
 function fbQuotaBlocked(){
-  var o=(J&&J.oldApp)||{};
-  if(o.q429Day&&o.q429Day===todayIso()&&(Number(o.q429Count)||0)>=2) return true;
-  return !!(o.q429At&&(Date.now()-Number(o.q429At))<2*60*60*1000);
+  var o=q429Rec();
+  if(o.day&&o.day===todayIso()&&(Number(o.count)||0)>=2) return true;
+  return !!(o.at&&(Date.now()-Number(o.at))<2*60*60*1000);
 }
 function importOldApp(silent){
   if(FB_BUSY) return Promise.resolve(null);
@@ -589,12 +597,7 @@ function importOldApp(silent){
   }).catch(function(e){
     var msg=String((e&&e.message)||'');
     if(msg.indexOf('429')>=0){
-      var o=J.oldApp||{};
-      o.q429At=Date.now();
-      if(o.q429Day===iso){ o.q429Count=(Number(o.q429Count)||0)+1; }
-      else { o.q429Day=iso; o.q429Count=1; }
-      J.oldApp=o;
-      saveJournal();
+      q429Set(iso);
       oldMsg(FB_QUOTA_MSG);
     } else {
       oldMsg('مش قادر أقرأ من التطبيق القديم دلوقتي. جرّب تاني بعد شوية.');
