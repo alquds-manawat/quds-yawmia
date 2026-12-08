@@ -240,6 +240,8 @@ html,body{margin:0;min-height:100%;background:#0f1722}
         <div class="ym-note-line" id="ymOpPreview"></div>
         <button id="ymOpAdd" class="ym-btn-ghost" type="button">ضيف العملية</button>
         <div class="ym-note-line" id="ymOpMsg"></div>
+        <button id="ymOpClear" class="ym-btn-ghost" type="button">امسح عمليات اليوم</button>
+        <div class="ym-note-line" id="ymOpClearMsg"></div>
         <div id="ymOpList"></div>
         <div class="ym-row strong"><span>مجموع أرباح اليوم</span><b id="ymOpProfit">0</b></div>
       </div>
@@ -593,6 +595,12 @@ function importOldApp(silent){
   if(fbQuotaBlocked()){ if(!silent) oldMsg(FB_QUOTA_MSG); return Promise.resolve(null); }
   FB_BUSY=true;
   var iso=DAY||todayIso();
+  var dChk=dayRec(iso,true);
+  if(dChk&&dChk.opsClearedAt){
+    if(silent) return Promise.resolve(null);
+    if(!confirm('عمليات '+dayLabel(iso)+' ممسوحة. ترجع تجيبها من التطبيق القديم؟')) return Promise.resolve(null);
+    delete dChk.opsClearedAt;
+  }
   if(!silent) oldMsg('بقرأ من التطبيق القديم…');
   var wDue=!(J.oldApp&&J.oldApp.wAt&&(Date.now()-Number(J.oldApp.wAt))<2*60*60*1000);
   return Promise.all([fbDayRows(iso),fbServiceRows(iso),wDue?fbWallets():Promise.resolve(null)]).then(function(res){
@@ -1290,6 +1298,34 @@ function paintOpPreview(){
   el.textContent=txt+' · الربح '+fmt(prof);
   el.style.color=prof<0?'#e8b04b':'#c7d4e0';
 }
+function clearDayOps(){
+  var iso=DAY||todayIso();
+  var d=dayRec(iso,false);
+  var msg=document.getElementById('ymOpClearMsg');
+  if(msg){ msg.textContent=''; msg.style.color=''; }
+  var ops=(d&&d.ops)||[];
+  var old=ops.filter(function(o){ return o.src==='old'; });
+  var mine=ops.filter(function(o){ return o.src!=='old'; });
+  if(!old.length&&!mine.length){ if(msg) msg.textContent='مفيش عمليات في اليوم ده.'; return; }
+  if(old.length){
+    if(!confirm('هيمسح '+old.length+' عملية جاية من التطبيق القديم من '+dayLabel(iso)+'. أرصدة المحافظ مش هتتغير. نكمل؟')) return;
+  }
+  if(mine.length){
+    if(!confirm('فيه كمان '+mine.length+' عملية كتبتها انت في اليوم ده. تمسحها هي كمان؟')) {
+      /* keep his own rows */
+    } else {
+      d.ops=mine.slice(0);
+      mine=[];
+    }
+  }
+  d.ops=((d&&d.ops)||[]).filter(function(o){ return o.src!=='old'; });
+  var removed=ops.length-d.ops.length;
+  d.opsClearedAt=Date.now();
+  saveJournal().then(function(){
+    paintDay();
+    if(msg){ msg.style.color='#7fe0a3'; msg.textContent='اتمسحت '+removed+' عملية من '+dayLabel(iso)+' — الأرصدة زي ما هي'; }
+  });
+}
 function addOp(){
   var tEl=document.getElementById('ymOpT'), pEl=document.getElementById('ymOpP'), msg=document.getElementById('ymOpMsg');
   if(msg){ msg.textContent=''; msg.style.color=''; }
@@ -1393,6 +1429,7 @@ function init(){
   document.getElementById('ymModeMove').addEventListener('click',function(){ setMoveMode('move'); });
   document.getElementById('ymModeWdr').addEventListener('click',function(){ setMoveMode('wdr'); });
   document.getElementById('ymWAdd').addEventListener('click',addWallet);
+  var opc=document.getElementById('ymOpClear'); if(opc) opc.addEventListener('click',clearDayOps);
   document.getElementById('ymOpAdd').addEventListener('click',addOp);
   document.getElementById('ymOpWithdraw').addEventListener('click',function(){ OP_KIND='withdraw'; paintOps(DAY||todayIso()); });
   document.getElementById('ymOpDeposit').addEventListener('click',function(){ OP_KIND='deposit'; paintOps(DAY||todayIso()); });
