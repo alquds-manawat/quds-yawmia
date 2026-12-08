@@ -466,10 +466,16 @@ function ownEffect(d,ch){
   });
   return t;
 }
+function fbSnapshotFresh(){
+  var oa=J&&J.oldApp;
+  if(!oa||!oa.wallets) return false;
+  var t=Number(oa.wAt||oa.at)||0;
+  return !!(t&&(Date.now()-t)<12*60*60*1000);
+}
 function fbBaseFor(ch){
   if(!ch||String(ch).indexOf('w:')!==0) return null;
   var w=walletById(String(ch).slice(2)); if(!w) return null;
-  var oa=J&&J.oldApp; if(!oa||!oa.wallets||oa.day!==todayIso()) return null;
+  var oa=J&&J.oldApp; if(!fbSnapshotFresh()) return null;
   if(oa.override&&oa.override[ch]!=null) return null;
   var n=fbDigits(w.number); if(!n||oa.wallets[n]==null) return null;
   return Number(oa.wallets[n]);
@@ -858,7 +864,7 @@ function paintCap(){
           '<input class="ym-input ym-bal" data-ch="'+wKey(w.id)+'" inputmode="numeric" value="'+fmt(v)+'" aria-label="رصيد '+esc(walletLabel(w))+'"></div>');
       });
       if(!ws.length) rows.push('<div class="ym-row sub"><span>مفيش محافظ متسجلة</span><b>—</b></div>');
-      if(ws.length&&J.oldApp&&J.oldApp.wallets&&J.oldApp.day===todayIso()){
+      if(ws.length&&fbSnapshotFresh()){
         var t=new Date(Number(J.oldApp.wAt||J.oldApp.at)||Date.now());
         var hh=('0'+t.getHours()).slice(-2)+':'+('0'+t.getMinutes()).slice(-2);
         rows.push('<div class="ym-note-line">أرصدة المحافظ من التطبيق القديم، آخر قراءة '+hh+'</div>');
