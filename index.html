@@ -245,7 +245,20 @@ html,body{margin:0;min-height:100%;background:#0f1722}
       <div class="ym-card">
         <div class="ym-card-title">المحافظ والحسابات</div>
         <div id="ymChannelToggles"></div>
-        <div class="ym-note-line">المحافظ الإلكترونية صف واحد فيه فودافون كاش واتصالات كاش وأكسس باي، وانستاباي لوحده. لو عايز أي محفظة تبان لوحدها، قول وأنا أفصلها.</div>
+        <div class="ym-note-line">المحافظ الإلكترونية بتجمع محافظك اللي تحت. انستاباي والمكن و ماي فوري كل واحد لوحده.</div>
+      </div>
+
+      <div class="ym-card">
+        <div class="ym-card-title">محافظ المحل</div>
+        <div id="ymWalletList"></div>
+        <div class="ym-row sub"><span>ضيف محفظة</span><b></b></div>
+        <div class="ym-add">
+          <input id="ymWName" class="ym-input wide" type="text" placeholder="اسم المحفظة (فودافون كاش)">
+          <input id="ymWNum" class="ym-input" inputmode="numeric" placeholder="الرقم">
+        </div>
+        <button id="ymWAdd" class="ym-btn-ghost" type="button">ضيف المحفظة</button>
+        <div class="ym-note-line" id="ymWMsg"></div>
+        <div class="ym-note-line">كل محفظة ليها رصيدها وحركاتها لوحدها، والمحافظ الإلكترونية في رأس المال بتجمعهم. المحفظة اللي بتأرشفها بتختفي من اليوم، ورصيدها وتاريخها بيفضلوا.</div>
       </div>
 
       <div class="ym-card">
@@ -280,7 +293,30 @@ var CHANNELS=[
 /* الصفوف القديمة بتتجمّع في صف واحد، وأرصدتها بتتحوّل مش بتضيع */
 var OLD_WALLETS=['vf','et','ax','wal','orange'];
 var OLD_INSTA=['ip'];
-function chLabel(id){ for(var i=0;i<CHANNELS.length;i++){ if(CHANNELS[i].id===id) return CHANNELS[i].label; } return id; }
+function walletById(id){ var ws=(J&&J.wallets)||[]; for(var i=0;i<ws.length;i++){ if(ws[i].id===id) return ws[i]; } return null; }
+function activeWallets(){ return ((J&&J.wallets)||[]).filter(function(w){ return !w.archived; }); }
+function wKey(id){ return 'w:'+id; }
+function walletLabel(w){ return (w&&(w.name||w.number))||'محفظة'; }
+function chLabel(id){
+  if(id&&String(id).indexOf('w:')===0){ var w=walletById(String(id).slice(2)); return w?walletLabel(w):'محفظة'; }
+  for(var i=0;i<CHANNELS.length;i++){ if(CHANNELS[i].id===id) return CHANNELS[i].label; }
+  return id;
+}
+function leafChannels(){
+  var out=[];
+  activeChannels().forEach(function(c){
+    if(c.id==='wallets'){
+      activeWallets().forEach(function(w){ out.push({id:wKey(w.id),label:walletLabel(w),wallet:true}); });
+    } else {
+      out.push({id:c.id,label:c.label});
+    }
+  });
+  return out;
+}
+function walletTotal(iso){
+  var t=0; activeWallets().forEach(function(w){ t+=expectedAt(iso,wKey(w.id)); });
+  return t;
+}
 
 function fmt(n){ try{ return new Intl.NumberFormat('en-US').format(Math.round(Number(n)||0)); }catch(e){ return String(n); } }
 function money(n){ return fmt(n)+' ج.م'; }
@@ -323,7 +359,7 @@ var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash
 
 function blankJournal(){
   var chs={}; CHANNELS.forEach(function(c){ chs[c.id]=!!c.def; });
-  return {v:1, channels:chs, days:{}};
+  return {v:1, channels:chs, wallets:[], days:{}};
 }
 function activeChannels(){
   var chs=(J&&J.channels)||{};
@@ -373,6 +409,7 @@ function sumMovesOut(d,ch){
   return t;
 }
 function expectedAt(iso,ch){
+  if(ch==='wallets') return walletTotal(iso);
   var d=dayRec(iso,false);
   if(!d) return openingOf(iso,ch);
   return openingOf(iso,ch)+sumOf(d,'in',ch)-sumOf(d,'out',ch)+sumMovesIn(d,ch)-sumMovesOut(d,ch);
@@ -382,7 +419,7 @@ function expectedAt(iso,ch){
 function saveJournal(){
   if(!KEY||!J) return Promise.resolve(false);
   var iv=rnd(12);
-  var plain=new TextEncoder().encode(JSON.stringify({v:J.v,channels:J.channels,days:J.days,owed:(OWED||{amount:0,note:''})}));
+  var plain=new TextEncoder().encode(JSON.stringify({v:J.v,channels:J.channels,wallets:(J.wallets||[]),days:J.days,owed:(OWED||{amount:0,note:''})}));
   return crypto.subtle.encrypt({name:'AES-GCM',iv:iv},KEY,plain).then(function(ct){
     var rec={v:1,iter:ITER,salt:J._saltB64,iv:b64(iv),ct:b64(new Uint8Array(ct)),at:Date.now()};
     try{ localStorage.setItem(LS_J,JSON.stringify(rec)); return true; }catch(e){ return false; }
@@ -506,10 +543,23 @@ function paintCap(){
   LEDGER=readLedgerSummary();
   var rows=[], total=0;
   activeChannels().forEach(function(c){
-    var v=currentCash(c.id);
-    total+=v;
+    if(c.id==='wallets'){
+      var ws=activeWallets(), gt=0;
+      ws.forEach(function(w){ gt+=currentCash(wKey(w.id)); });
+      total+=gt;
+      rows.push('<div class="ym-row"><span>'+esc(c.label)+'</span><b>'+money(gt)+'</b></div>');
+      ws.forEach(function(w){
+        var v=currentCash(wKey(w.id));
+        rows.push('<div class="ym-row sub"><span>'+esc(walletLabel(w))+(w.number?' · '+esc(w.number):'')+'</span>'+
+          '<input class="ym-input ym-bal" data-ch="'+wKey(w.id)+'" inputmode="numeric" value="'+fmt(v)+'" aria-label="رصيد '+esc(walletLabel(w))+'"></div>');
+      });
+      if(!ws.length) rows.push('<div class="ym-row sub"><span>مفيش محافظ متسجلة</span><b>—</b></div>');
+      return;
+    }
+    var v2=currentCash(c.id);
+    total+=v2;
     rows.push('<div class="ym-row"><span>'+esc(c.label)+'</span>'+
-      '<input class="ym-input ym-bal" data-ch="'+c.id+'" inputmode="numeric" value="'+fmt(v)+'" aria-label="رصيد '+esc(c.label)+'"></div>');
+      '<input class="ym-input ym-bal" data-ch="'+c.id+'" inputmode="numeric" value="'+fmt(v2)+'" aria-label="رصيد '+esc(c.label)+'"></div>');
   });
   var credit=LEDGER&&typeof LEDGER.remaining==='number'?Number(LEDGER.remaining):null;
   if(credit!==null){
@@ -580,6 +630,28 @@ function migrateJournal(){
       else if(OLD_INSTA.indexOf(e.channel)>=0){ e.channel='insta'; changed=true; }
     });
   });
+  if(!Array.isArray(J.wallets)){ J.wallets=[]; changed=true; }
+  var hasWalletData=false;
+  Object.keys(J.days||{}).forEach(function(k){
+    var d=J.days[k]; if(!d) return;
+    ['opening','counted'].forEach(function(bag){ if(d[bag]&&d[bag].wallets!=null) hasWalletData=true; });
+    (d.entries||[]).forEach(function(e){ if(e.channel==='wallets'||e.to==='wallets') hasWalletData=true; });
+  });
+  if(hasWalletData&&!J.wallets.length){
+    var wid='w1';
+    J.wallets.push({id:wid,name:'المحفظة الأولى',number:'',archived:false});
+    Object.keys(J.days||{}).forEach(function(k){
+      var d=J.days[k]; if(!d) return;
+      ['opening','counted'].forEach(function(bag){
+        if(d[bag]&&d[bag].wallets!=null){ d[bag][wKey(wid)]=Number(d[bag].wallets)||0; delete d[bag].wallets; }
+      });
+      (d.entries||[]).forEach(function(e){
+        if(e.channel==='wallets') e.channel=wKey(wid);
+        if(e.to==='wallets') e.to=wKey(wid);
+      });
+    });
+    changed=true;
+  }
   if(changed){ saveJournal(); }
 }
 
@@ -609,14 +681,24 @@ function paintDay(){
 
   var rows=[], total=0;
   activeChannels().forEach(function(c){
-    var v=expectedAt(iso,c.id);
-    total+=v;
-    rows.push('<div class="ym-row"><span>'+esc(c.label)+'</span><b>'+money(v)+'</b></div>');
+    if(c.id==='wallets'){
+      var ws=activeWallets(), gt=walletTotal(iso);
+      total+=gt;
+      rows.push('<div class="ym-row"><span>'+esc(c.label)+'</span><b>'+money(gt)+'</b></div>');
+      ws.forEach(function(w){
+        var v=expectedAt(iso,wKey(w.id));
+        rows.push('<div class="ym-row sub"><span>'+esc(walletLabel(w))+'</span><b>'+money(v)+'</b></div>');
+      });
+      return;
+    }
+    var v2=expectedAt(iso,c.id);
+    total+=v2;
+    rows.push('<div class="ym-row"><span>'+esc(c.label)+'</span><b>'+money(v2)+'</b></div>');
   });
   document.getElementById('ymExpectedRows').innerHTML=rows.join('');
   document.getElementById('ymExpectedTotal').textContent=money(total);
 
-  var openRows=activeChannels().map(function(c){
+  var openRows=leafChannels().map(function(c){
     var v=openingOf(iso,c.id);
     return '<div class="ym-row"><span>'+esc(c.label)+'</span>'+
       '<input class="ym-input ym-open" data-ch="'+c.id+'" inputmode="numeric" value="'+(v?fmt(v):'')+'" placeholder="0"></div>';
@@ -640,9 +722,9 @@ function paintDay(){
       '</div><button class="ym-del" type="button" data-id="'+esc(e.id)+'" aria-label="امسح">✕</button></div>';
   }).join('') : '<div class="ym-empty">مفيش حركات النهارده</div>';
 
-  var act=activeChannels();
+  var act=leafChannels();
   if(!act.some(function(c){ return c.id===ADD_CH; })){ ADD_CH=act[0].id; }
-  document.getElementById('ymChannelChips').innerHTML=activeChannels().map(function(c){
+  document.getElementById('ymChannelChips').innerHTML=leafChannels().map(function(c){
     return '<button class="ym-chip'+(c.id===ADD_CH?' on':'')+'" type="button" data-ch="'+c.id+'">'+esc(c.label)+'</button>';
   }).join('');
   if(!act.some(function(c){ return c.id===MOV_FROM; })){ MOV_FROM=act[0].id; }
@@ -659,16 +741,16 @@ function paintDay(){
   document.getElementById('ymClosedCard').hidden=!closed;
   if(closed){
     var exp=0, cnt=0, parts=[];
-    activeChannels().forEach(function(c){
+    leafChannels().forEach(function(c){
       var e=expectedAt(iso,c.id), v=Number(d.counted&&d.counted[c.id]||0);
       exp+=e; cnt+=v;
-      parts.push('<div class="ym-row"><span>'+esc(c.label)+'</span><b>'+money(v)+' / '+money(e)+'</b></div>');
+      parts.push('<div class="ym-row'+(c.wallet?' sub':'')+'"><span>'+(c.wallet?'محفظة: ':'')+esc(c.label)+'</span><b>'+money(v)+' / '+money(e)+'</b></div>');
     });
     var diff=cnt-exp;
     parts.push(diffHtml(diff));
     document.getElementById('ymClosedBody').innerHTML=parts.join('');
   } else {
-    var inputs=activeChannels().map(function(c){
+    var inputs=leafChannels().map(function(c){
       var v=(d&&d.counted&&d.counted[c.id]!=null)?d.counted[c.id]:'';
       return '<div class="ym-row"><span>عدّيت '+esc(c.label)+'</span>'+
         '<input class="ym-input ym-count" data-ch="'+c.id+'" inputmode="numeric" value="'+(v===''?'':fmt(v))+'" placeholder="0"></div>';
@@ -678,6 +760,7 @@ function paintDay(){
   }
   paintHistory();
   paintChannelToggles();
+  paintWallets();
   paintCap();
 }
 function diffHtml(diff){
@@ -698,7 +781,7 @@ function diffPreview(){
   inputs.forEach(function(i){ if(String(i.value).trim()!=='') any=true; });
   if(!any){ el.hidden=true; el.textContent=''; return; }
   var counted=readCounted(), exp=0, cnt=0;
-  activeChannels().forEach(function(c){ exp+=expectedAt(DAY,c.id); cnt+=Number(counted[c.id]||0); });
+  leafChannels().forEach(function(c){ exp+=expectedAt(DAY,c.id); cnt+=Number(counted[c.id]||0); });
   var diff=cnt-exp;
   el.hidden=false;
   if(Math.abs(diff)<0.5){ el.className='ym-diff ok'; el.textContent='مطابق تمامًا'; }
@@ -712,7 +795,7 @@ function paintHistory(){
   if(!ks.length){ el.innerHTML='<div class="ym-empty">لسه مفيش يوم مقفول</div>'; return; }
   el.innerHTML=ks.map(function(k){
     var r=days[k], exp=0, cnt=0;
-    activeChannels().forEach(function(c){
+    leafChannels().forEach(function(c){
       exp+=expectedAt(k,c.id);
       cnt+=Number(r.counted&&r.counted[c.id]||0);
     });
@@ -722,6 +805,35 @@ function paintHistory(){
     return '<div class="ym-hist"><span>'+esc(dayName(k))+' '+esc(dayLabel(k))+'</span>'+
       '<span>'+fmt(cnt)+' / '+fmt(exp)+' <b class="'+cls+'">'+txt+'</b></span></div>';
   }).join('');
+}
+function paintWallets(){
+  var el=document.getElementById('ymWalletList');
+  if(!el) return;
+  var ws=(J&&J.wallets)||[];
+  var act=ws.filter(function(w){ return !w.archived; });
+  var arc=ws.filter(function(w){ return w.archived; });
+  var rows=act.map(function(w){
+    var v=currentCash(wKey(w.id));
+    return '<div class="ym-row"><span>'+esc(walletLabel(w))+(w.number?' · '+esc(w.number):'')+' <b>'+money(v)+'</b></span>'+
+      '<button class="ym-del" type="button" data-wdel="'+esc(w.id)+'" aria-label="أرشف">✕</button></div>';
+  });
+  if(!rows.length) rows.push('<div class="ym-empty">مفيش محافظ لسه. ضيف أول محفظة تحت.</div>');
+  if(arc.length) rows.push('<div class="ym-row sub"><span>مؤرشفة: '+arc.map(function(w){ return esc(walletLabel(w)); }).join('، ')+'</span><b></b></div>');
+  el.innerHTML=rows.join('');
+}
+function addWallet(){
+  var nEl=document.getElementById('ymWName'), uEl=document.getElementById('ymWNum'), msg=document.getElementById('ymWMsg');
+  if(msg){ msg.textContent=''; msg.style.color=''; }
+  var name=(nEl&&nEl.value||'').trim(), number=(uEl&&uEl.value||'').trim();
+  if(!name&&!number){ if(msg){ msg.textContent='اكتب اسم المحفظة أو رقمها'; } return; }
+  if(!Array.isArray(J.wallets)) J.wallets=[];
+  J.wallets.push({id:'w'+String(Date.now()).slice(-6),name:name||number,number:number,archived:false});
+  if(nEl) nEl.value='';
+  if(uEl) uEl.value='';
+  saveJournal().then(function(){
+    paintDay();
+    if(msg){ msg.style.color='#7fe0a3'; msg.textContent='اتضافت المحفظة'; setTimeout(function(){ if(msg) msg.textContent=''; },1600); }
+  });
 }
 function paintChannelToggles(){
   var el=document.getElementById('ymChannelToggles');
@@ -857,7 +969,7 @@ function restoreFrom(rec){
     var hadOwed=!!(d.owed&&typeof d.owed.amount==='number');
     var prevJ=J, prevKey=KEY, prevOwed=OWED;
     KEY=usedKey;
-    J={v:d.v||1,channels:d.channels||blankJournal().channels,days:d.days,_saltB64:rec.salt};
+    J={v:d.v||1,channels:d.channels||blankJournal().channels,wallets:(d.wallets||[]),days:d.days,_saltB64:rec.salt};
     migrateJournal();
     if(hadOwed){ OWED={amount:Number(d.owed.amount)||0,note:String(d.owed.note||'')}; }
     return saveJournal().then(function(saved){
@@ -886,6 +998,7 @@ function init(){
   document.getElementById('ymMoveAdd').addEventListener('click',addTransfer);
   document.getElementById('ymModeMove').addEventListener('click',function(){ setMoveMode('move'); });
   document.getElementById('ymModeWdr').addEventListener('click',function(){ setMoveMode('wdr'); });
+  document.getElementById('ymWAdd').addEventListener('click',addWallet);
   document.getElementById('ymClose').addEventListener('click',closeDay);
   document.getElementById('ymReopen').addEventListener('click',function(){
     var d=dayRec(DAY,true); if(!confirm('تفتح اليوم تاني للتعديل؟')) return;
@@ -960,6 +1073,15 @@ function init(){
     }
     var note=t.getAttribute('data-note');
     if(note){ document.getElementById('ymNote').value=note; return; }
+    var wdel=t.getAttribute('data-wdel');
+    if(wdel){
+      var w=walletById(wdel);
+      if(!w) return;
+      if(!confirm('تأرشف '+walletLabel(w)+'؟ بتختفي من اليوم، ورصيدها وتاريخها بيفضلوا.')) return;
+      w.archived=true;
+      saveJournal().then(paintDay);
+      return;
+    }
     var tog=t.getAttribute('data-tog');
     if(tog){ J.channels[tog]=(J.channels[tog]===false); saveJournal().then(paintDay); return; }
     if(t.classList.contains('ym-del')){
