@@ -506,6 +506,26 @@ function fbDayRows(iso){
     });
   });
 }
+function fbServiceRows(iso){
+  var base=new Date(iso+'T12:00:00');
+  var nxt=isoOf(new Date(base.getTime()+86400000));
+  var q={structuredQuery:{from:[{collectionId:'service'}],
+    where:{compositeFilter:{op:'AND',filters:[
+      {fieldFilter:{field:{fieldPath:'serviceDate'},op:'GREATER_THAN_OR_EQUAL',value:{stringValue:iso+'T00:00:00'}}},
+      {fieldFilter:{field:{fieldPath:'serviceDate'},op:'LESS_THAN',value:{stringValue:nxt+'T00:00:00'}}}
+    ]}},
+    orderBy:[{field:{fieldPath:'serviceDate'},direction:'ASCENDING'}]}};
+  return fetch(FB_BASE+':runQuery?key='+FB_KEY,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(q),cache:'no-store'}).then(function(r){
+    if(!r.ok) throw new Error('service '+r.status);
+    return r.json();
+  }).then(function(arr){
+    return (arr||[]).filter(function(x){ return x.document; }).map(function(x){
+      var f=x.document.fields||{};
+      var id=(x.document.name||'').split('/').pop();
+      return {docId:fbVal(f.docId)||id, number:fbDigits(fbVal(f.phoneNumber)), type:String(fbVal(f.serviceType)||''), cost:Number(fbVal(f.cost))||0, money:Number(fbVal(f.money))||0, at:String(fbVal(f.serviceDate)||'')};
+    });
+  });
+}
 function fbKind(type,profit){
   var t=String(type||'');
   if(t.indexOf('سحب')===0) return 'withdraw';
@@ -520,22 +540,38 @@ function importOldApp(silent){
   FB_BUSY=true;
   var iso=DAY||todayIso();
   if(!silent) oldMsg('بقرأ من التطبيق القديم…');
-  return Promise.all([fbDayRows(iso),fbWallets()]).then(function(res){
-    var rows=res[0], fws=res[1];
+  return Promise.all([fbDayRows(iso),fbServiceRows(iso),fbWallets()]).then(function(res){
+    var balRows=res[0], svcRows=res[1], fws=res[2];
     var d=dayRec(iso,true);
     if(!d.ops) d.ops=[];
-    var added=0, changed=0;
-    rows.forEach(function(r){
-      var id='fb:'+r.docId, kind=fbKind(r.type,r.profit), cur=null;
-      for(var i=0;i<d.ops.length;i++){ if(d.ops[i].id===id){ cur=d.ops[i]; break; } }
+    var added=0, changed=0, svcMerged=0, balMerged=0;
+    function findOp(id){ for(var i=0;i<d.ops.length;i++){ if(d.ops[i].id===id) return d.ops[i]; } return null; }
+    function walletForNumber(num){
+      if(!num) return null;
+      var ws=J.wallets||[];
+      for(var i=0;i<ws.length;i++){ if(!ws[i].archived&&fbDigits(ws[i].number)===num) return wKey(ws[i].id); }
+      return null;
+    }
+    function applyOp(id,kind,transferred,paid,label,from,num,at){
+      var cur=findOp(id), w=walletForNumber(num), did=false;
       if(cur){
-        if(Number(cur.transferred)!==r.cost||Number(cur.paid)!==r.price||cur.kind!==kind||cur.label!==r.type){
-          cur.transferred=r.cost; cur.paid=r.price; cur.kind=kind; cur.label=r.type; changed++;
+        if(Number(cur.transferred)!==transferred||Number(cur.paid)!==paid||cur.kind!==kind||cur.label!==label){
+          cur.transferred=transferred; cur.paid=paid; cur.kind=kind; cur.label=label; did=true;
         }
+        if(!cur.wallet&&w){ cur.wallet=w; did=true; }
+        if(did) changed++;
       } else {
-        d.ops.push({id:id,wallet:null,kind:kind,transferred:r.cost,paid:r.price,label:r.type,src:'old',ts:Date.parse(r.at)||Date.now()});
+        d.ops.push({id:id,wallet:w,kind:kind,transferred:transferred,paid:paid,label:label,src:'old',from:from,ts:Date.parse(at)||Date.now()});
         added++;
       }
+    }
+    svcRows.forEach(function(r){
+      applyOp('fb:s:'+r.docId, fbKind(r.type, r.money-r.cost), r.cost, r.money, r.type, 'svc', r.number, r.at);
+      svcMerged++;
+    });
+    balRows.forEach(function(r){
+      applyOp('fb:'+r.docId, fbKind(r.type, r.profit), r.cost, r.price, r.type, 'bal', null, r.at);
+      balMerged++;
     });
     var byNumber={}, extra=[];
     fws.forEach(function(fw){
@@ -550,9 +586,10 @@ function importOldApp(silent){
       paintDay();
       var msg=added+' جديدة';
       if(changed) msg+=' · '+changed+' اتحدّثت';
+      msg+=' · '+svcMerged+' من المحافظ · '+balMerged+' من غير محفظة';
       if(extra.length) msg+=' · '+extra.length+' محفظة في التطبيق القديم مش مسجلة عندك هنا';
       oldMsg(msg);
-      return {added:added,changed:changed,extra:extra.length,rows:rows.length};
+      return {added:added,changed:changed,svc:svcMerged,bal:balMerged,extra:extra.length};
     });
   }).catch(function(){
     oldMsg('مش قادر أقرأ من التطبيق القديم دلوقتي. جرّب تاني بعد شوية.');
