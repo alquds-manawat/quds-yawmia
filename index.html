@@ -814,8 +814,12 @@ function paintWallets(){
   var arc=ws.filter(function(w){ return w.archived; });
   var rows=act.map(function(w){
     var v=currentCash(wKey(w.id));
-    return '<div class="ym-row"><span>'+esc(walletLabel(w))+(w.number?' · '+esc(w.number):'')+' <b>'+money(v)+'</b></span>'+
-      '<button class="ym-del" type="button" data-wdel="'+esc(w.id)+'" aria-label="أرشف">✕</button></div>';
+    return '<div class="ym-row"><span><b>'+money(v)+'</b></span>'+
+      '<button class="ym-del" type="button" data-wdel="'+esc(w.id)+'" aria-label="أرشف">✕</button></div>'+
+      '<div class="ym-add">'+
+      '<input class="ym-input wide ym-wname" data-wid="'+esc(w.id)+'" type="text" value="'+esc(w.name||'')+'" placeholder="اسم المحفظة">'+
+      '<input class="ym-input ym-wnum" data-wid="'+esc(w.id)+'" inputmode="numeric" value="'+esc(w.number||'')+'" placeholder="الرقم">'+
+      '</div>';
   });
   if(!rows.length) rows.push('<div class="ym-empty">مفيش محافظ لسه. ضيف أول محفظة تحت.</div>');
   if(arc.length) rows.push('<div class="ym-row sub"><span>مؤرشفة: '+arc.map(function(w){ return esc(walletLabel(w)); }).join('، ')+'</span><b></b></div>');
@@ -1107,6 +1111,17 @@ function init(){
     }
   });
   document.body.addEventListener('change',function(ev){
+    var wn=ev.target;
+    if(wn&&wn.classList&&(wn.classList.contains('ym-wname')||wn.classList.contains('ym-wnum'))){
+      var ww=walletById(wn.getAttribute('data-wid'));
+      if(ww){
+        if(wn.classList.contains('ym-wname')) ww.name=String(wn.value||'').trim();
+        else ww.number=String(wn.value||'').trim();
+        if(!ww.name) ww.name=ww.number||'محفظة';
+        saveJournal().then(paintDay);
+      }
+      return;
+    }
     var tb=ev.target;
     if(tb&&tb.classList&&tb.classList.contains('ym-bal')){
       setBalance(tb.getAttribute('data-ch'), num(tb.value));
