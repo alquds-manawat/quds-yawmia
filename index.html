@@ -323,7 +323,7 @@ var CHANNELS=[
 var OLD_WALLETS=['vf','et','ax','wal','orange'];
 var OLD_INSTA=['ip'];
 function walletById(id){ var ws=(J&&J.wallets)||[]; for(var i=0;i<ws.length;i++){ if(ws[i].id===id) return ws[i]; } return null; }
-function activeWallets(){ return ((J&&J.wallets)||[]).filter(function(w){ return !w.archived; }); }
+function activeWallets(){ return ((J&&J.wallets)||[]).filter(function(w){ return !w.archived&&!(w.fromOld&&fbGone(w.number)); }); }
 function wKey(id){ return 'w:'+id; }
 function walletLabel(w){
   if(!w) return 'محفظة';
@@ -496,6 +496,16 @@ function expectedAt(iso,ch){
 var FB_KEY='AIzaSyAXRIhzqLuiEC_nHdl5P91o2a09g1Q-K5Y';
 var FB_BASE='https://firestore.googleapis.com/v1/projects/phone-store-f967b/databases/(default)/documents';
 var FB_BUSY=false;
+/* محافظ شالها هو من التطبيق القديم: متتسجلش تاني ومتظهرش */
+var FB_GONE=['01016061259','01028689701'];
+function fbGone(n){ n=fbDigits(n); return !!n&&FB_GONE.indexOf(n)>=0; }
+function dropGoneWallets(){
+  var ws=J&&J.wallets; if(!ws) return 0;
+  var out=[], n=0;
+  ws.forEach(function(w){ if(w&&w.fromOld&&fbGone(w.number)) n++; else out.push(w); });
+  if(n) J.wallets=out;
+  return n;
+}
 function fbDigits(s){
   return String(s==null?'':s).replace(/[\u0660-\u0669]/g,function(c){ return String(c.charCodeAt(0)-1632); }).replace(/[^0-9]/g,'');
 }
@@ -520,7 +530,7 @@ function fbWallets(){
     ((j&&j.documents)||[]).forEach(function(d){
       var f=d.fields||{};
       var n=fbDigits(fbVal(f.phoneNumber));
-      if(n&&n.length>=8) out[n]=r2(fbVal(f.walletAmount));
+      if(n&&n.length>=8&&!fbGone(n)) out[n]=r2(fbVal(f.walletAmount));
     });
     return out;
   });
@@ -592,7 +602,7 @@ function ensureOldWallets(fwBal){
   var have={}, added=0;
   J.wallets.forEach(function(w){ have[fbDigits(w.number)]=1; });
   Object.keys(fwBal).forEach(function(n){
-    if(!n||have[n]) return;
+    if(!n||have[n]||fbGone(n)) return;
     var id='wo'+n.slice(-6)+String(Date.now()).slice(-3)+String(Math.floor(Math.random()*90+10));
     J.wallets.push({id:id,name:n,number:n,archived:false,fromOld:true});
     have[n]=1; added++;
@@ -648,6 +658,7 @@ function importOldApp(silent){
       balMerged++;
     });
     var prev=(J.oldApp&&J.oldApp.wallets)?J.oldApp:null;
+    dropGoneWallets();
     var addedW=ensureOldWallets(fwBal);
     var ownAt={};
     (J.wallets||[]).forEach(function(w){ ownAt[wKey(w.id)]=ownEffect(d,wKey(w.id)); });
