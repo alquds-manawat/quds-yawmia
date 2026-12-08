@@ -471,6 +471,17 @@ function fbVal(f){
   return null;
 }
 function r2(n){ return Math.round((Number(n)||0)*100)/100; }
+function fmt2(n){
+  var v=Math.round((Number(n)||0)*100)/100;
+  try{ return new Intl.NumberFormat('en-US',{maximumFractionDigits:2}).format(v); }catch(e){ return String(v); }
+}
+function oldAppBalance(w){
+  var m=(J&&J.oldApp&&J.oldApp.byNumber)||null;
+  if(!m) return undefined;
+  var k=fbDigits(w&&w.number);
+  if(!k) return null;
+  return (m[k]!=null)?Number(m[k]):null;
+}
 function fbWallets(){
   return fetch(FB_BASE+'/wallet?pageSize=100&key='+FB_KEY,{cache:'no-store'}).then(function(r){
     if(!r.ok) throw new Error('wallet '+r.status);
@@ -533,23 +544,22 @@ function importOldApp(silent){
         added++;
       }
     });
-    var balChanged=0, extra=[];
+    var byNumber={}, extra=[];
     fws.forEach(function(fw){
+      byNumber[fw.number]=fw.balance;
       var hit=null, ws=J.wallets||[];
       for(var i=0;i<ws.length;i++){ if(!ws[i].archived&&fbDigits(ws[i].number)===fw.number){ hit=ws[i]; break; } }
-      if(hit){ if(Math.abs((Number(hit.balance)||0)-fw.balance)>0.004){ hit.balance=fw.balance; balChanged++; } }
-      else extra.push(fw);
+      if(!hit) extra.push(fw);
     });
-    J.oldApp={at:Date.now(),day:iso,extra:extra.slice(0,40)};
+    J.oldApp={at:Date.now(),day:iso,byNumber:byNumber,extra:extra.slice(0,40)};
     return saveJournal().then(function(){
       try{ paintCap(); }catch(e){}
       paintDay();
       var msg=added+' جديدة';
       if(changed) msg+=' · '+changed+' اتحدّثت';
-      msg+=' · أرصدة '+balChanged+' محفظة اتظبطت';
-      if(extra.length) msg+=' · '+extra.length+' محفظة في التطبيق مش مسجلة عندك هنا';
+      if(extra.length) msg+=' · '+extra.length+' محفظة في التطبيق القديم مش مسجلة عندك هنا';
       oldMsg(msg);
-      return {added:added,changed:changed,balChanged:balChanged,extra:extra.length,rows:rows.length};
+      return {added:added,changed:changed,extra:extra.length,rows:rows.length};
     });
   }).catch(function(){
     oldMsg('مش قادر أقرأ من التطبيق القديم دلوقتي. جرّب تاني بعد شوية.');
@@ -734,6 +744,15 @@ function paintCap(){
         var v=currentCash(wKey(w.id));
         rows.push('<div class="ym-row sub"><span>'+esc(walletLabel(w))+(w.number?' · '+esc(w.number):'')+'</span>'+
           '<input class="ym-input ym-bal" data-ch="'+wKey(w.id)+'" inputmode="numeric" value="'+fmt(v)+'" aria-label="رصيد '+esc(walletLabel(w))+'"></div>');
+        var ob=oldAppBalance(w);
+        if(ob===null){
+          rows.push('<div class="ym-row sub ym-old"><span>التطبيق القديم</span><b>مش في التطبيق القديم</b></div>');
+        } else if(ob!==undefined){
+          var diff=r2(ob-v);
+          var same=Math.abs(diff)<0.005;
+          var txt=fmt2(ob)+(same?' · مطابق':' · فرق '+(diff>0?'+':'−')+fmt2(Math.abs(diff)));
+          rows.push('<div class="ym-row sub ym-old"><span>التطبيق القديم</span><b style="'+(same?'color:#7fe0a3;':'color:#e8b04b;')+'">'+esc(txt)+'</b></div>');
+        }
       });
       if(!ws.length) rows.push('<div class="ym-row sub"><span>مفيش محافظ متسجلة</span><b>—</b></div>');
       return;
