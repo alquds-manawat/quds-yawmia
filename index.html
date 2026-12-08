@@ -475,13 +475,6 @@ function fmt2(n){
   var v=Math.round((Number(n)||0)*100)/100;
   try{ return new Intl.NumberFormat('en-US',{maximumFractionDigits:2}).format(v); }catch(e){ return String(v); }
 }
-function oldAppBalance(w){
-  var m=(J&&J.oldApp&&J.oldApp.byNumber)||null;
-  if(!m) return undefined;
-  var k=fbDigits(w&&w.number);
-  if(!k) return null;
-  return (m[k]!=null)?Number(m[k]):null;
-}
 function fbWallets(){
   return fetch(FB_BASE+'/wallet?pageSize=100&key='+FB_KEY,{cache:'no-store'}).then(function(r){
     if(!r.ok) throw new Error('wallet '+r.status);
@@ -744,15 +737,6 @@ function paintCap(){
         var v=currentCash(wKey(w.id));
         rows.push('<div class="ym-row sub"><span>'+esc(walletLabel(w))+(w.number?' · '+esc(w.number):'')+'</span>'+
           '<input class="ym-input ym-bal" data-ch="'+wKey(w.id)+'" inputmode="numeric" value="'+fmt(v)+'" aria-label="رصيد '+esc(walletLabel(w))+'"></div>');
-        var ob=oldAppBalance(w);
-        if(ob===null){
-          rows.push('<div class="ym-row sub ym-old"><span>التطبيق القديم</span><b>مش في التطبيق القديم</b></div>');
-        } else if(ob!==undefined){
-          var diff=r2(ob-v);
-          var same=Math.abs(diff)<0.005;
-          var txt=fmt2(ob)+(same?' · مطابق':' · فرق '+(diff>0?'+':'−')+fmt2(Math.abs(diff)));
-          rows.push('<div class="ym-row sub ym-old"><span>التطبيق القديم</span><b style="'+(same?'color:#7fe0a3;':'color:#e8b04b;')+'">'+esc(txt)+'</b></div>');
-        }
       });
       if(!ws.length) rows.push('<div class="ym-row sub"><span>مفيش محافظ متسجلة</span><b>—</b></div>');
       return;
