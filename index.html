@@ -323,7 +323,12 @@ var OLD_INSTA=['ip'];
 function walletById(id){ var ws=(J&&J.wallets)||[]; for(var i=0;i<ws.length;i++){ if(ws[i].id===id) return ws[i]; } return null; }
 function activeWallets(){ return ((J&&J.wallets)||[]).filter(function(w){ return !w.archived; }); }
 function wKey(id){ return 'w:'+id; }
-function walletLabel(w){ return (w&&(w.name||w.number))||'محفظة'; }
+function walletLabel(w){
+  if(!w) return 'محفظة';
+  var name=String(w.name||'').trim(), num=String(w.number||'').trim();
+  if(!name||name===num) return num||name||'محفظة';
+  return name+' · '+num;
+}
 function chLabel(id){
   if(id&&String(id).indexOf('w:')===0){ var w=walletById(String(id).slice(2)); return w?walletLabel(w):'محفظة'; }
   for(var i=0;i<CHANNELS.length;i++){ if(CHANNELS[i].id===id) return CHANNELS[i].label; }
@@ -752,13 +757,16 @@ function currentCash(ch){
   var iso=todayIso();
   var d=dayRec(iso,false);
   if(d&&d.closedAt&&d.counted&&d.counted[ch]!=null) return Number(d.counted[ch])||0;
-  var p=prevDay(todayIso());
+  var typed=!!(d&&d.opening&&d.opening[ch]!=null);
+  var p=prevDay(todayIso()), v;
   if(p&&!d){
     var r=J.days[p];
-    if(r.closedAt&&r.counted&&r.counted[ch]!=null) return Number(r.counted[ch])||0;
-    return expectedAt(p,ch);
+    v=(r.closedAt&&r.counted&&r.counted[ch]!=null)?(Number(r.counted[ch])||0):expectedAt(p,ch);
+  } else {
+    v=expectedAt(iso,ch);
   }
-  return expectedAt(iso,ch);
+  if(v<0&&!typed) v=0;
+  return v;
 }
 function paintCap(){
   if(!J) return;
@@ -772,7 +780,7 @@ function paintCap(){
       rows.push('<div class="ym-row"><span>'+esc(c.label)+'</span><b>'+money(gt)+'</b></div>');
       ws.forEach(function(w){
         var v=currentCash(wKey(w.id));
-        rows.push('<div class="ym-row sub"><span>'+esc(walletLabel(w))+(w.number?' · '+esc(w.number):'')+'</span>'+
+        rows.push('<div class="ym-row sub"><span>'+esc(walletLabel(w))+'</span>'+
           '<input class="ym-input ym-bal" data-ch="'+wKey(w.id)+'" inputmode="numeric" value="'+fmt(v)+'" aria-label="رصيد '+esc(walletLabel(w))+'"></div>');
       });
       if(!ws.length) rows.push('<div class="ym-row sub"><span>مفيش محافظ متسجلة</span><b>—</b></div>');
