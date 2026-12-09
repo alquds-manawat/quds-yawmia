@@ -389,7 +389,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-09j';
+var BUILD='2026-12-09k';
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, SERVER_SRC=false, LEDGER=null;
 
 function blankJournal(){
@@ -763,7 +763,8 @@ function payCached(){ try{ return JSON.parse(localStorage.getItem(LS_PAY)||'null
 function payList(){
   if(PAY&&PAY.payments) return PAY.payments;
   var c=payCached();
-  if(c&&c.payments) return c.payments;
+  /* نسخة محفوظة قديمة أكتر من ساعة متستعملش — عشان جابة اتشالت من الدفتر متفضلش محسوبة */
+  if(c&&c.payments&&c.at&&(Date.now()-Number(c.at))<60*60*1000) return c.payments;
   var s=readLedgerSummary();
   return (s&&s.payments)||[];
 }
@@ -780,7 +781,7 @@ function fetchPayments(){
   }).catch(function(){ return payList(); });
 }
 function ledgerPaidFor(iso){
-  var out={total:0,items:[]};
+  var out={total:0,items:[],nonCash:[]};
   var list=payList()||[];
   if(!list.length) return out;
   var d=dayRec(iso,false), manual=[];
@@ -791,6 +792,9 @@ function ledgerPaidFor(iso){
     if(String(p.day||'')!==String(iso)) return;
     var a=Number(p.amount)||0;
     if(!a) return;
+    /* الجابة بتحسب في الدرج بس لو الدفتر قال إنها كاش (cash:true).
+       اللي بتيجي على محفظة مش كاش ومش بتزود الدرج */
+    if(p.cash!==true){ out.nonCash.push({amount:a}); return; }
     /* الدفتر بيبعت اليوم والمبلغ بس (مفيش أسماء في ملف عام)، فالمطابقة على المبلغ:
        لو هو سجّلها «داخل» بإيده، بتتحسب مرة واحدة بس */
     var dup=null;
@@ -1167,6 +1171,9 @@ function paintDay(){
         rows.push('<div class="ym-note-line">داخل الدرج من الدفتر النهارده: '+fmt(lp.total)+'. الجابات بتيجي من الدفتر لوحدها، متسجّلهاش «داخل» تاني.</div>');
       } else if(lp&&lp.items&&lp.items.length){
         rows.push('<div class="ym-note-line">جابات النهارده من الدفتر ('+fmt(lp.items.reduce(function(s,it){ return s+(Number(it.amount)||0); },0))+') مسجّلة عندك «داخل» يدوي، فمش محسوبة مرتين.</div>');
+      }
+      if(lp&&lp.nonCash&&lp.nonCash.length){
+        rows.push('<div class="ym-note-line">الدفتر فيه '+lp.nonCash.length+' جابة النهارده ('+lp.nonCash.map(function(it){ return fmt(it.amount); }).join(' · ')+') مش كاش — دخلت محفظة، فمش محسوبة في الدرج.</div>');
       }
     }
   });
