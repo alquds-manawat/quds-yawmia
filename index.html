@@ -300,7 +300,7 @@ html,body{margin:0;min-height:100%;background:#0f1722}
       </div>
     </div>
 
-    <footer class="ym-brand">محل القدس © 2026</footer>
+    <footer class="ym-brand">محل القدس © 2026 <span style="opacity:.6;font-size:11px">· إصدار <b id="ymBuild">—</b> · <a href="#" id="ymReload" style="color:inherit;text-decoration:underline">تحديث</a></span></footer>
   </div>
 </div>
 
@@ -389,7 +389,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-09e';
+var BUILD='2026-12-09f';
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, SERVER_SRC=false, LEDGER=null;
 
 function blankJournal(){
@@ -645,8 +645,13 @@ function importOldApp(silent){
     function findOp(id){ for(var i=0;i<d.ops.length;i++){ if(d.ops[i].id===id) return d.ops[i]; } return null; }
     function walletForNumber(num){
       if(!num) return null;
-      var ws=J.wallets||[];
-      for(var i=0;i<ws.length;i++){ if(!ws[i].archived&&fbDigits(ws[i].number)===num) return wKey(ws[i].id); }
+      var n=fbDigits(num); if(!n) return null;
+      var tail=n.slice(-10), ws=J.wallets||[];
+      for(var i=0;i<ws.length;i++){
+        if(ws[i].archived) continue;
+        var wn=fbDigits(ws[i].number);
+        if(wn===n||(wn&&wn.slice(-10)===tail)) return wKey(ws[i].id);
+      }
       return null;
     }
     function applyOp(id,kind,transferred,paid,label,from,num,at){
@@ -1651,7 +1656,7 @@ function ymUpdateCheck(){
     if(!t) return;
     var m=/var BUILD='([^']*)'/.exec(t);
     if(!m||m[1]===BUILD) return;
-    var done=function(){ try{ location.reload(); }catch(e){} };
+    var done=function(){ hardReload(); };
     var jobs=[];
     if(navigator.serviceWorker&&navigator.serviceWorker.getRegistrations){
       jobs.push(navigator.serviceWorker.getRegistrations().then(function(rs){ return Promise.all(rs.map(function(x){ return x.unregister(); })); }));
@@ -1660,7 +1665,17 @@ function ymUpdateCheck(){
     Promise.all(jobs).then(done).catch(done);
   }).catch(function(){});
 }
-setInterval(ymUpdateCheck,10*60*1000);
+function hardReload(){
+  try{ location.replace(location.pathname+'?v='+Date.now()); }catch(e){ try{ location.reload(); }catch(e2){} }
+}
+function ymPaintBuild(){
+  var b=document.getElementById('ymBuild'); if(b) b.textContent=BUILD;
+  var r=document.getElementById('ymReload');
+  if(r) r.addEventListener('click',function(ev){ if(ev) ev.preventDefault(); hardReload(); });
+}
+setInterval(ymUpdateCheck,2*60*1000);
+document.addEventListener('visibilitychange',function(){ if(!document.hidden){ ymUpdateCheck(); } });
+addEventListener('load',function(){ ymPaintBuild(); });
 if('serviceWorker' in navigator){ addEventListener('load',function(){ navigator.serviceWorker.register('sw.js',{scope:'./',updateViaCache:'none'}).catch(function(){}); setTimeout(ymUpdateCheck,5000); }); }
 document.addEventListener('DOMContentLoaded',init);
 </script>
