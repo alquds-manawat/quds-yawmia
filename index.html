@@ -437,7 +437,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-09z';
+var BUILD='2026-12-09za';
 var CAP_WALLETS_OPEN=false, EXP_OPEN=false;
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, SERVER_SRC=false, LEDGER=null;
 
@@ -1134,13 +1134,24 @@ function instaBalance(acc){
 function instaTotal(){
   var t=0; instaAccounts().forEach(function(a){ t+=instaBalance(a); }); return t;
 }
+/* تنظيف البيان قبل المطابقة: نشيل علامات الاتجاه الخفية، ونوحّد الأرقام العربي، والمسافات */
+function instaNorm(t){
+  return String(t||'')
+    .replace(/[\u200e\u200f\u061c\u202a-\u202e\u2066-\u2069]/g,' ')
+    .replace(/[\u0660-\u0669]/g,function(c){ return String(c.charCodeAt(0)-1632); })
+    .replace(/[\u06f0-\u06f9]/g,function(c){ return String(c.charCodeAt(0)-1776); })
+    .replace(/[\u00a0\u2007\u202f]/g,' ')
+    .replace(/\s+/g,' ')
+    .trim();
+}
 /* هل الصف ده انستاباي أصلاً؟ «سحب» و«فيزا» لأ */
-function instaWord(t){ return /انستا|اسنتا|انسنا/.test(String(t||'')); }
+function instaWord(t){ return /انستا|اسنتا|انسنا/.test(instaNorm(t)); }
 /* التنسيب: رقم كامل في البيان الأول، وبعده الكود، وغير كده مفيش تخمين */
 function instaMatch(type){
-  var as=instaAccounts(), t=String(type||'');
+  var as=instaAccounts(), raw=String(type||'');
   if(!as.length) return null;
-  if(!instaWord(t)) return null;
+  if(!instaWord(raw)) return null;
+  var t=instaNorm(raw);
   if(as.length===1) return as[0].id;
   var num=(t.match(/01[0-9]{9}/)||[])[0];
   if(num){
