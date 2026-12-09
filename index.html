@@ -390,7 +390,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-09m';
+var BUILD='2026-12-09n';
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, SERVER_SRC=false, LEDGER=null;
 
 function blankJournal(){
@@ -1023,10 +1023,6 @@ function paintCap(){
     else if(diff>0){ dEl.textContent='عجز '+fmt(diff)+' ج.م'; dEl.style.color='#ff9b9b'; }
     else { dEl.textContent='زيادة '+fmt(-diff)+' ج.م'; dEl.style.color='#7fe0a3'; }
   }
-  var line=[];
-  line.push(activeChannels().map(function(c){return c.label;}).join(' + '));
-  if(credit!==null) line.push('+ الأجل');
-  document.getElementById('ymCapLine').textContent=line.join(' ');
   var creditNote=document.getElementById('ymCreditNote');
   if(credit!==null){
     var when='';
