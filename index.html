@@ -389,7 +389,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-09f';
+var BUILD='2026-12-09g';
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, SERVER_SRC=false, LEDGER=null;
 
 function blankJournal(){
@@ -1061,9 +1061,20 @@ function paintDay(){
       });
       return;
     }
-    var v2=expectedAt(iso,c.id);
+    var v2=(iso===todayIso())?currentCash(c.id):expectedAt(iso,c.id);
     total+=v2;
     rows.push('<div class="ym-row"><span>'+esc(c.label)+'</span><b>'+money(v2)+'</b></div>');
+    if(c.id==='cash'){
+      var rawCash=expectedAt(iso,c.id);
+      var cashTyped=!!(d&&d.opening&&d.opening.cash!=null);
+      var wd=0, dp=0;
+      ((d&&d.ops)||[]).forEach(function(o){ var P=Number(o.paid)||0; if(o.kind==='withdraw') wd+=P; else dp+=P; });
+      if(!cashTyped&&(wd||dp)){
+        rows.push('<div class="ym-note-line">النقدية بتتحسب من عمليات المحافظ اللي النهارده: دخل الدرج '+fmt(wd)+' وخرج منه '+fmt(dp)+'، يعني '+fmt(wd-dp)+'. ومفيش رصيد بداية للدرج، فبتتحسب من صفر. اكتب كام كان في الدرج أول اليوم في «الافتتاحي» اللي تحت وهتظبط.</div>');
+      } else if(cashTyped&&rawCash<0){
+        rows.push('<div class="ym-note-line" style="color:#e8b04b">النقدية طلعت بالسالب ('+fmt(rawCash)+'). فيه حركة ناقصة أو رصيد البداية مش مظبوط.</div>');
+      }
+    }
   });
   document.getElementById('ymExpectedRows').innerHTML=rows.join('');
   document.getElementById('ymExpectedTotal').textContent=money(total);
