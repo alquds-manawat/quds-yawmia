@@ -451,7 +451,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-09zf';
+var BUILD='2026-12-09zg';
 var CAP_WALLETS_OPEN=false, EXP_OPEN=false;
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, SERVER_SRC=false, LEDGER=null;
 
@@ -1628,6 +1628,7 @@ function daySummaryText(){
   });
   L.push('الأجل على الناس: '+(s.credit!==null?fmt(s.credit):'—'));
   L.push('*الإجمالي: '+fmt(s.total)+' ج.م*');
+  if(s.parts.cash!=null&&s.parts.cash<0) L.push('_النقدية بالسالب — فيه حركة ناقصة أو بداية الدرج مش مظبوطة_');
   var target=Number(J.capitalTarget)||0;
   L.push('');
   if(target){
