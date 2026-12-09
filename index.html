@@ -437,7 +437,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-09x';
+var BUILD='2026-12-09z';
 var CAP_WALLETS_OPEN=false, EXP_OPEN=false;
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, SERVER_SRC=false, LEDGER=null;
 
@@ -774,6 +774,9 @@ function importOldApp(silent){
     });
     balRows.forEach(function(r){
       applyOp('fb:'+r.docId, fbKind(r.type, r.profit), r.cost, r.price, r.type, 'bal', null, r.at);
+      /* التنسيب بيتحسب من البيان كل قراءة، إلا لو هو حدده بإيده */
+      var opB=findOp('fb:'+r.docId);
+      if(opB&&!opB.instaManual){ opB.insta=instaMatch(r.type); }
       balMerged++;
     });
     var ownAt={};
@@ -1100,6 +1103,66 @@ function currentCash(ch){
   if(v<0&&!typed) v=0;
   return v;
 }
+var INSTA_OPEN=false;
+function instaAccounts(){ return (J&&J.insta&&J.insta.accounts)||[]; }
+function instaBaseAt(){
+  var t=0;
+  instaAccounts().forEach(function(a){ var v=Date.parse((a.open&&a.open.at)||'')||0; if(v>t) t=v; });
+  return t;
+}
+function instaById(id){
+  var as=instaAccounts();
+  for(var i=0;i<as.length;i++){ if(as[i].id===id) return as[i]; }
+  return null;
+}
+function instaEffect(o){
+  if(!o) return 0;
+  return o.kind==='withdraw' ? (Number(o.paid)||0) : -(Number(o.transferred)||0);
+}
+function instaBalance(acc){
+  if(!acc) return 0;
+  var base=Number(acc.open&&acc.open.v)||0, at=Date.parse((acc.open&&acc.open.at)||'')||0, t=0;
+  Object.keys(J&&J.days||{}).forEach(function(k){
+    ((J.days[k]||{}).ops||[]).forEach(function(o){
+      if(!o||o.insta!==acc.id) return;
+      if((Number(o.ts)||0)<=at) return;
+      t+=instaEffect(o);
+    });
+  });
+  return base+t;
+}
+function instaTotal(){
+  var t=0; instaAccounts().forEach(function(a){ t+=instaBalance(a); }); return t;
+}
+/* هل الصف ده انستاباي أصلاً؟ «سحب» و«فيزا» لأ */
+function instaWord(t){ return /انستا|اسنتا|انسنا/.test(String(t||'')); }
+/* التنسيب: رقم كامل في البيان الأول، وبعده الكود، وغير كده مفيش تخمين */
+function instaMatch(type){
+  var as=instaAccounts(), t=String(type||'');
+  if(!as.length) return null;
+  if(!instaWord(t)) return null;
+  if(as.length===1) return as[0].id;
+  var num=(t.match(/01[0-9]{9}/)||[])[0];
+  if(num){
+    for(var i=0;i<as.length;i++){ if(fbDigits(as[i].number)===num) return as[i].id; }
+  }
+  var m=t.match(/(?:^|[\s\-_.])([1-9])(?=[\s\-_.]|$)/);
+  if(m){
+    for(var j=0;j<as.length;j++){ if(String(as[j].code)===m[1]) return as[j].id; }
+  }
+  return null;
+}
+/* الصفوف اللي لسه من غير رقم وبتفرق فعلاً (بعد بداية الحساب) */
+function instaWaiting(iso){
+  var d=(J&&J.days&&J.days[iso||todayIso()])||null, base=instaBaseAt(), out=[];
+  ((d&&d.ops)||[]).forEach(function(o){
+    if(!o||o.from!=='bal'||o.insta) return;
+    if(!instaWord(o.label)) return;
+    if((Number(o.ts)||0)<=base) return;
+    out.push(o);
+  });
+  return out;
+}
 var LIMIT_CAP=200000;
 function walletLimitFor(w){
   var oa=(J&&J.oldApp)||{}, m=oa.limit||{};
@@ -1157,6 +1220,13 @@ function limRow(w){
   }
   return out;
 }
+function instaWhenTxt(){
+  var t=instaBaseAt(); if(!t) return '—';
+  var d=new Date(t);
+  var hh=('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2);
+  var day=isoOf(d);
+  return (day===todayIso()?hh:dayLabel(day)+' '+hh);
+}
 function paintCap(){
   if(!J) return;
   LEDGER=readLedgerSummary();
@@ -1194,6 +1264,26 @@ function paintCap(){
         else note='آخر قراءة من التطبيق القديم '+hh+' — بحاول أقرأ تاني.';
         rows.push('<div class="ym-note-line">'+esc(note)+'</div>');
       }
+      return;
+    }
+    if(c.id==='insta'&&instaAccounts().length){
+      var as=instaAccounts();
+      var wait=instaWaiting(todayIso()).length;
+      var dI=dayRec(todayIso(),false), flowI=0;
+      if(dI){ flowI=sumOf(dI,'in','insta')-sumOf(dI,'out','insta')+sumMovesIn(dI,'insta')-sumMovesOut(dI,'insta'); }
+      var totI=instaTotal()+flowI;
+      total+=totI;
+      rows.push('<div class="ym-row ym-taprow" id="ymInstaRow"><span>'+esc(c.label)+' <span class="ym-caret">'+(INSTA_OPEN?'▲':'▼')+'</span></span><b>'+money(totI)+'</b></div>');
+      if(wait) rows.push('<div class="ym-note-line" style="color:#e8b04b">فيه '+wait+' صف انستاباي من غير رقم — مش داخل في الرصيد اللي فوق. حدده من «المبيعات».</div>');
+      if(!INSTA_OPEN){
+        rows.push('<div class="ym-note-line">دوس على «'+esc(c.label)+'» تشوف الـ'+as.length+' رقم برصيد كل واحد.</div>');
+        return;
+      }
+      as.forEach(function(a){
+        rows.push('<div class="ym-row sub"><span>انستاباي '+esc(a.number)+' <span class="ym-baltag">كود '+esc(a.code)+'</span></span>'+
+          '<b>'+fmt(instaBalance(a))+'</b></div>');
+      });
+      rows.push('<div class="ym-note-line">الأرصدة دي من عندك (آخر تحديث '+esc(instaWhenTxt())+')، وبتتحرك لوحدها مع صفوف «انستا» اللي بتكتب كودها في البيان. نفس الأرقام دي محافظ فودافون كاش في التطبيق القديم — حساب مختلف، ومابيتخلطوش.</div>');
       return;
     }
     if(c.id==='cash'&&!cashHasBasis(todayIso())){
@@ -1265,6 +1355,14 @@ function paintCap(){
 function migrateJournal(){
   if(!J) return;
   var changed=false, chs=J.channels||null;
+  if(!J.insta||typeof J.insta!=='object'||!J.insta.accounts){
+    /* حسابات انستاباي: الأرصدة دي اللي قالها هو الساعة 8:16 مساءً 9 ديسمبر، وبتتحرك من بعد الوقت ده بس */
+    J.insta={mode:'per',accounts:[
+      {id:'ip1',number:'01026410162',code:'1',open:{v:3972,at:'2026-12-09T20:16:00+02:00',by:'typed'}},
+      {id:'ip2',number:'01155790602',code:'2',open:{v:2100,at:'2026-12-09T20:16:00+02:00',by:'typed'}},
+      {id:'ip3',number:'01146833558',code:'3',open:{v:0,at:'2026-12-09T20:16:00+02:00',by:'typed'}}
+    ]};
+  }
   if(!J.dailyLimit||typeof J.dailyLimit!=='object'){ J.dailyLimit={def:60000,w:{}}; }
   if(!J.dailyLimit.w||typeof J.dailyLimit.w!=='object'){ J.dailyLimit.w={}; }
   if(chs){
@@ -1685,8 +1783,12 @@ function paintOps(iso){
     list.innerHTML=warn+(ops.length?ops.map(function(o){
       var prof=(Number(o.paid)||0)-(Number(o.transferred)||0);
       var cls=prof>0?'plus':(prof<0?'minus':'');
-      var tag=o.wallet?esc(chLabel(o.wallet)):'بدون محفظة';
+      var tag=o.wallet?esc(chLabel(o.wallet)):(o.insta?('انستاباي '+esc((instaById(o.insta)||{}).number||'')):'بدون محفظة');
       var pick='';
+      if(o.from==='bal'&&instaWord(o.label)&&!o.insta&&(Number(o.ts)||0)>instaBaseAt()&&instaAccounts().length){
+        pick='<select class="ym-input ym-op-pick" data-opinsta="'+esc(o.id)+'"><option value="">انستاباي: اختار الرقم</option>'+
+          instaAccounts().map(function(a){ return '<option value="'+esc(a.id)+'">كود '+esc(a.code)+' · '+esc(a.number)+'</option>'; }).join('')+'</select>';
+      }
       if(o.src==='old'&&!o.wallet&&o.from!=='bal'&&ws.length){
         pick='<select class="ym-input ym-op-pick" data-opwallet="'+esc(o.id)+'"><option value="">اختار المحفظة (اختياري)</option>'+
           ws.map(function(w){ return '<option value="'+esc(wKey(w.id))+'">'+esc(walletLabel(w))+'</option>'; }).join('')+'</select>';
@@ -1846,6 +1948,7 @@ function init(){
   document.addEventListener('click',function(ev){
     var t=ev.target;
     while(t&&t!==document){
+      if(t.id==='ymInstaRow'){ INSTA_OPEN=!INSTA_OPEN; paintCap(); return; }
       if(t.id==='ymCapWallets'){ CAP_WALLETS_OPEN=!CAP_WALLETS_OPEN; paintCap(); return; }
       if(t.id==='ymExpTitle'){ EXP_OPEN=!EXP_OPEN; paintExpOpen(); return; }
       t=t.parentNode;
@@ -1874,6 +1977,17 @@ function init(){
   document.addEventListener('change',function(e){
     var t=e.target;
     if(!t||!t.getAttribute) return;
+    var iid=t.getAttribute('data-opinsta');
+    if(iid){
+      var di=dayRec(DAY||todayIso(),false);
+      if(!di) return;
+      var opi=(di.ops||[]).filter(function(o){ return o.id===iid; })[0];
+      if(!opi) return;
+      opi.insta=t.value||null;
+      opi.instaManual=1;
+      saveJournal().then(function(){ paintDay(); paintCap(); });
+      return;
+    }
     var oid=t.getAttribute('data-opwallet');
     if(!oid) return;
     var dd=dayRec(DAY||todayIso(),false);
