@@ -389,7 +389,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-09h';
+var BUILD='2026-12-09i';
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, SERVER_SRC=false, LEDGER=null;
 
 function blankJournal(){
@@ -452,15 +452,21 @@ function sumMovesOut(d,ch){
   ((d&&d.entries)||[]).forEach(function(e){ if(e.type==='move'&&e.channel===ch) t+=Number(e.amount)||0; });
   return t;
 }
+function opEffectOn(o,ch){
+  var T=Number(o.transferred)||0, P=Number(o.paid)||0;
+  /* إيداع: العميل بيدفع كاش للدرج (المدفوع) وإحنا بنحوّل من محفظتنا (المحول) — الكاش يزيد والمحفظة تنقص
+     سحب: العميل بيحوّل لمحفظتنا (المدفوع) وإحنا بندفع كاش من الدرج (المحول) — المحفظة تزيد والكاش ينقص
+     لو العملية متعلّمة «آجل» (noCash) مفيش كاش اتحرك خالص، المحفظة بس هي اللي بتتحرك */
+  if(ch==='cash'){
+    if(o.noCash) return 0;
+    return o.kind==='deposit' ? P : -T;
+  }
+  if(ch&&ch===o.wallet) return o.kind==='deposit' ? -T : P;
+  return 0;
+}
 function opsEffect(d,ch){
   var t=0;
-  ((d&&d.ops)||[]).forEach(function(o){
-    var T=Number(o.transferred)||0, P=Number(o.paid)||0;
-    /* إيداع: العميل بيدفع كاش للدرج (المدفوع) وإحنا بنحوّل من محفظتنا (المحول) — الكاش يزيد والمحفظة تنقص
-       سحب: العميل بيحوّل لمحفظتنا (المدفوع) وإحنا بندفع كاش من الدرج (المحول) — المحفظة تزيد والكاش ينقص */
-    if(o.kind==='deposit'){ if(ch==='cash') t+=P; else if(ch===o.wallet) t-=T; }
-    else { if(ch==='cash') t-=T; else if(ch===o.wallet) t+=P; }
-  });
+  ((d&&d.ops)||[]).forEach(function(o){ t+=opEffectOn(o,ch); });
   return t;
 }
 function dayProfit(iso){
@@ -472,9 +478,7 @@ function ownEffect(d,ch){
   var t=sumOf(d,'in',ch)-sumOf(d,'out',ch)+sumMovesIn(d,ch)-sumMovesOut(d,ch);
   ((d&&d.ops)||[]).forEach(function(o){
     if(o&&o.src==='old') return;
-    var T=Number(o.transferred)||0, P=Number(o.paid)||0;
-    if(o.kind==='deposit'){ if(ch==='cash') t+=P; else if(ch===o.wallet) t-=T; }
-    else { if(ch==='cash') t-=T; else if(ch===o.wallet) t+=P; }
+    t+=opEffectOn(o,ch);
   });
   return t;
 }
@@ -751,6 +755,20 @@ function readLedgerSummary(){
   try{ var s=JSON.parse(localStorage.getItem(LS_LEDGER)||'null'); if(s&&typeof s.remaining==='number') return s; }catch(e){}
   return null;
 }
+/* فلوس الناس اللي جابت النهارده — بتيجي من الدفتر (دفتر الأواجل) ومبنحفظش ليها نسخة تانية هنا */
+function ledgerPaidFor(iso){
+  var s=readLedgerSummary(), out={total:0,items:[]};
+  if(!s||!s.payments||!s.payments.length) return out;
+  s.payments.forEach(function(p){
+    if(!p) return;
+    if(String(p.day||'')!==String(iso)) return;
+    var a=Number(p.amount)||0;
+    if(!a) return;
+    out.items.push({name:String(p.name||''),amount:a});
+    out.total+=a;
+  });
+  return out;
+}
 
 /* ---------- فتح / إنشاء كلمة السر ---------- */
 function authRec(){ try{ return JSON.parse(localStorage.getItem(LS_AUTH)||'null'); }catch(e){ return null; } }
@@ -931,6 +949,7 @@ function paintCap(){
       return;
     }
     var v2=currentCash(c.id);
+    if(c.id==='cash'){ var lpC=ledgerPaidFor(todayIso()); v2+=lpC.total; }
     total+=v2;
     rows.push('<div class="ym-row"><span>'+esc(c.label)+'</span>'+
       '<input class="ym-input ym-bal" data-ch="'+c.id+'" inputmode="numeric" value="'+fmt(v2)+'" aria-label="رصيد '+esc(c.label)+'"></div>');
@@ -1047,6 +1066,7 @@ function setBalance(ch,val){
     d.counted[ch]=val;
   } else {
     var net=sumOf(d,'in',ch)-sumOf(d,'out',ch)+sumMovesIn(d,ch)-sumMovesOut(d,ch)+opsEffect(d,ch);
+    if(ch==='cash') net+=ledgerPaidFor(iso).total;
     d.opening=d.opening||{};
     d.opening[ch]=val-net;
     d.rule=d.rule||{};
@@ -1083,12 +1103,15 @@ function paintDay(){
       ((d&&d.ops)||[]).forEach(function(o){ if(o.kind==='deposit') cashIn+=Number(o.paid)||0; else cashOut+=Number(o.transferred)||0; });
       rows.push('<div class="ym-row"><span>'+esc(c.label)+'</span><b>—</b></div>');
       if(cashIn||cashOut){
-        var netCash=cashIn-cashOut;
-        rows.push('<div class="ym-note-line">حركة النقدية في اليوم ده من عمليات المحافظ: دخل الدرج '+fmt(cashIn)+' وخرج منه '+fmt(cashOut)+'، يعني '+(netCash>=0?'+':'')+fmt(netCash)+'. دي مش رصيد الدرج، عشان كده مش محسوبة في الإجمالي. اكتب كام كان في الدرج أول اليوم في «الافتتاحي» اللي تحت، والرقم هيتضاف لوحده.</div>');
+        var netCash=cashIn-cashOut, nCr=0;
+        ((d&&d.ops)||[]).forEach(function(o){ if(o.noCash) nCr++; });
+        rows.push('<div class="ym-note-line">حركة النقدية في اليوم ده من عمليات المحافظ: دخل الدرج '+fmt(cashIn)+' وخرج منه '+fmt(cashOut)+'، يعني '+(netCash>=0?'+':'')+fmt(netCash)+'. دي مش رصيد الدرج، عشان كده مش محسوبة في الإجمالي. اكتب كام كان في الدرج أول اليوم في «الافتتاحي» اللي تحت، والرقم هيتضاف لوحده.'+(nCr?' (وفيه '+nCr+' عملية آجلة مش بتحرّك الدرج.)':'')+'</div>');
       }
       return;
     }
     var v2=(iso===todayIso())?currentCash(c.id):expectedAt(iso,c.id);
+    var lp=(c.id==='cash')?ledgerPaidFor(iso):null;
+    if(lp&&lp.total) v2+=lp.total;
     total+=v2;
     rows.push('<div class="ym-row"><span>'+esc(c.label)+'</span><b>'+money(v2)+'</b></div>');
     if(c.id==='cash'){
@@ -1096,6 +1119,13 @@ function paintDay(){
       var cashTyped=!!(d&&d.opening&&d.opening.cash!=null);
       if(cashTyped&&rawCash<0){
         rows.push('<div class="ym-note-line" style="color:#e8b04b">النقدية طلعت بالسالب ('+fmt(rawCash)+'). فيه حركة ناقصة أو رصيد البداية مش مظبوط.</div>');
+      }
+      var nCredit=0;
+      ((d&&d.ops)||[]).forEach(function(o){ if(o.noCash) nCredit++; });
+      if(nCredit) rows.push('<div class="ym-note-line">فيه '+nCredit+' عملية آجلة مش بتحرّك الدرج.</div>');
+      if(lp&&lp.total){
+        rows.push('<div class="ym-note-line">داخل الدرج من الدفتر (الناس اللي جابت النهارده): '+fmt(lp.total)+' — '+
+          lp.items.map(function(it){ return esc(it.name||'')+' '+fmt(it.amount); }).join(' · ')+'</div>');
       }
     }
   });
@@ -1343,6 +1373,7 @@ function paintOps(iso){
     var ops=(d&&d.ops)||[];
     var noWallet=ops.filter(function(o){ return o&&!o.wallet&&o.from!=='bal'; }).length;
     var warn=noWallet?'<div class="ym-note-line" style="color:#e8b04b">فيه '+noWallet+' عملية من غير محفظة. اختار المحفظة من القائمة اللي تحت العملية عشان تتحسب صح.</div>':'';
+    if(ops.length) warn+='<div class="ym-note-line">دوس على «كاش» جنب أي عملية تحوّلها «آجل» لو مفيش كاش اتحرك فيها (زي تحويل لحد عليه). الآجل بيمشي في المحفظة بس، مش في الدرج.</div>';
     list.innerHTML=warn+(ops.length?ops.map(function(o){
       var prof=(Number(o.paid)||0)-(Number(o.transferred)||0);
       var cls=prof>0?'plus':(prof<0?'minus':'');
@@ -1357,6 +1388,7 @@ function paintOps(iso){
         (o.label&&o.label!=='سحب'&&o.label!=='إيداع'&&o.label!=='ايداع'?'<span class="ym-tag">'+esc(o.label)+'</span>':'')+
         '<span class="ym-tag">'+tag+'</span></span>'+
         '<span class="ym-mv-note">محول '+fmt(o.transferred)+' · مدفوع '+fmt(o.paid)+' · ربح <b class="'+cls+'">'+fmt(prof)+'</b></span>'+
+        '<button class="ym-chip'+(o.noCash?'':' on')+'" type="button" data-opcash="'+esc(o.id)+'" title="'+(o.noCash?'العملية دي آجلة ومش بتحرّك الدرج':'العملية دي بتحرّك الدرج')+'">'+(o.noCash?'آجل':'كاش')+'</button>'+
         pick+
         '</div><button class="ym-del" type="button" data-opdel="'+esc(o.id)+'" aria-label="امسح">✕</button></div>';
     }).join(''):'<div class="ym-empty">مفيش عمليات النهارده</div>');
@@ -1607,6 +1639,14 @@ function init(){
     if(note){ document.getElementById('ymNote').value=note; return; }
     var opw=t.getAttribute('data-opw');
     if(opw){ OP_WALLET=opw; paintOps(DAY||todayIso()); return; }
+    var opcash=t.getAttribute('data-opcash');
+    if(opcash){
+      var dc=dayRec(DAY||todayIso(),false);
+      if(!dc) return;
+      (dc.ops||[]).forEach(function(o){ if(o&&o.id===opcash){ if(o.noCash) delete o.noCash; else o.noCash=true; } });
+      saveJournal().then(function(){ paintDay(); });
+      return;
+    }
     var opdel=t.getAttribute('data-opdel');
     if(opdel){
       var dd=dayRec(DAY||todayIso(),false);
