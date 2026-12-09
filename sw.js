@@ -1,6 +1,6 @@
 /* محل القدس — يومية المحل: service worker
    network-first so edits show up immediately; cache is the offline fallback. */
-var CACHE = 'quds-yawmia-v1';
+var CACHE = 'quds-yawmia-v2';
 var CORE = ['./', './index.html', './manifest.json', '/quds-hub/2-icon-192.png', '/quds-hub/3-icon-512.png'];
 
 self.addEventListener('install', function (e) {
@@ -23,7 +23,7 @@ self.addEventListener('fetch', function (e) {
   try { url = new URL(req.url); } catch (err) { return; }
   if (url.origin !== self.location.origin) return;
   e.respondWith(
-    fetch(req).then(function (res) {
+    fetch(req, { cache: 'no-store' }).then(function (res) {
       if (res && res.ok) {
         var copy = res.clone();
         caches.open(CACHE).then(function (c) { c.put(req, copy); }).catch(function () {});
