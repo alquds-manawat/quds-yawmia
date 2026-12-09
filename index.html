@@ -389,7 +389,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-09g';
+var BUILD='2026-12-09h';
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, SERVER_SRC=false, LEDGER=null;
 
 function blankJournal(){
@@ -433,6 +433,15 @@ function openingOf(iso,ch){
   }
   return 0;
 }
+/* هل فيه أساس حقيقي لنقدية اليوم؟ (افتتاحي مكتوب، أو يوم قبله مقفول بعدّ)
+   من غيره الرقم اللي بيتحسب من العمليات لوحده مش رصيد درج، فمبنعرضهوش كرصيد */
+function cashHasBasis(iso){
+  var d=dayRec(iso,false);
+  if(d&&d.opening&&d.opening.cash!=null) return true;
+  var p=prevDay(iso);
+  if(p){ var r=J.days[p]; if(r&&r.closedAt&&r.counted&&r.counted.cash!=null) return true; }
+  return false;
+}
 function sumMovesIn(d,ch){
   var t=0;
   ((d&&d.entries)||[]).forEach(function(e){ if(e.type==='move'&&e.to===ch) t+=Number(e.amount)||0; });
@@ -447,8 +456,10 @@ function opsEffect(d,ch){
   var t=0;
   ((d&&d.ops)||[]).forEach(function(o){
     var T=Number(o.transferred)||0, P=Number(o.paid)||0;
-    if(o.kind==='withdraw'){ if(ch==='cash') t+=P; else if(ch===o.wallet) t-=T; }
-    else { if(ch==='cash') t-=P; else if(ch===o.wallet) t+=T; }
+    /* إيداع: العميل بيدفع كاش للدرج (المدفوع) وإحنا بنحوّل من محفظتنا (المحول) — الكاش يزيد والمحفظة تنقص
+       سحب: العميل بيحوّل لمحفظتنا (المدفوع) وإحنا بندفع كاش من الدرج (المحول) — المحفظة تزيد والكاش ينقص */
+    if(o.kind==='deposit'){ if(ch==='cash') t+=P; else if(ch===o.wallet) t-=T; }
+    else { if(ch==='cash') t-=T; else if(ch===o.wallet) t+=P; }
   });
   return t;
 }
@@ -462,8 +473,8 @@ function ownEffect(d,ch){
   ((d&&d.ops)||[]).forEach(function(o){
     if(o&&o.src==='old') return;
     var T=Number(o.transferred)||0, P=Number(o.paid)||0;
-    if(o.kind==='withdraw'){ if(ch==='cash') t+=P; else if(ch===o.wallet) t-=T; }
-    else { if(ch==='cash') t-=P; else if(ch===o.wallet) t+=T; }
+    if(o.kind==='deposit'){ if(ch==='cash') t+=P; else if(ch===o.wallet) t-=T; }
+    else { if(ch==='cash') t-=T; else if(ch===o.wallet) t+=P; }
   });
   return t;
 }
@@ -913,6 +924,12 @@ function paintCap(){
       }
       return;
     }
+    if(c.id==='cash'&&!cashHasBasis(todayIso())){
+      rows.push('<div class="ym-row"><span>'+esc(c.label)+'</span>'+
+        '<input class="ym-input ym-bal" data-ch="'+c.id+'" inputmode="numeric" value="" placeholder="—" aria-label="رصيد '+esc(c.label)+'"></div>');
+      rows.push('<div class="ym-note-line">النقدية مش داخلة في الإجمالي لحد ما تكتبها. اكتب كام في الدرج دلوقتي، والحركة اللي حصلت النهارده هتتحسب لوحدها.</div>');
+      return;
+    }
     var v2=currentCash(c.id);
     total+=v2;
     rows.push('<div class="ym-row"><span>'+esc(c.label)+'</span>'+
@@ -1061,17 +1078,23 @@ function paintDay(){
       });
       return;
     }
+    if(c.id==='cash'&&!cashHasBasis(iso)){
+      var cashIn=0, cashOut=0;
+      ((d&&d.ops)||[]).forEach(function(o){ if(o.kind==='deposit') cashIn+=Number(o.paid)||0; else cashOut+=Number(o.transferred)||0; });
+      rows.push('<div class="ym-row"><span>'+esc(c.label)+'</span><b>—</b></div>');
+      if(cashIn||cashOut){
+        var netCash=cashIn-cashOut;
+        rows.push('<div class="ym-note-line">حركة النقدية في اليوم ده من عمليات المحافظ: دخل الدرج '+fmt(cashIn)+' وخرج منه '+fmt(cashOut)+'، يعني '+(netCash>=0?'+':'')+fmt(netCash)+'. دي مش رصيد الدرج، عشان كده مش محسوبة في الإجمالي. اكتب كام كان في الدرج أول اليوم في «الافتتاحي» اللي تحت، والرقم هيتضاف لوحده.</div>');
+      }
+      return;
+    }
     var v2=(iso===todayIso())?currentCash(c.id):expectedAt(iso,c.id);
     total+=v2;
     rows.push('<div class="ym-row"><span>'+esc(c.label)+'</span><b>'+money(v2)+'</b></div>');
     if(c.id==='cash'){
       var rawCash=expectedAt(iso,c.id);
       var cashTyped=!!(d&&d.opening&&d.opening.cash!=null);
-      var wd=0, dp=0;
-      ((d&&d.ops)||[]).forEach(function(o){ var P=Number(o.paid)||0; if(o.kind==='withdraw') wd+=P; else dp+=P; });
-      if(!cashTyped&&(wd||dp)){
-        rows.push('<div class="ym-note-line">النقدية بتتحسب من عمليات المحافظ اللي النهارده: دخل الدرج '+fmt(wd)+' وخرج منه '+fmt(dp)+'، يعني '+fmt(wd-dp)+'. ومفيش رصيد بداية للدرج، فبتتحسب من صفر. اكتب كام كان في الدرج أول اليوم في «الافتتاحي» اللي تحت وهتظبط.</div>');
-      } else if(cashTyped&&rawCash<0){
+      if(cashTyped&&rawCash<0){
         rows.push('<div class="ym-note-line" style="color:#e8b04b">النقدية طلعت بالسالب ('+fmt(rawCash)+'). فيه حركة ناقصة أو رصيد البداية مش مظبوط.</div>');
       }
     }
