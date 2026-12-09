@@ -92,6 +92,7 @@ html,body{margin:0;min-height:100%;background:#0f1722}
 .ym-diff.ok{background:#10281b;border:1px solid #2f6b45;color:#7fe0a3}
 .ym-diff.short{background:#2a1414;border:1px solid #7a3030;color:#ff9b9b}
 .ym-note-line{font-size:11.5px;color:#6f8598;line-height:1.7;margin-top:8px}
+.ym-sumtxt{width:100%;box-sizing:border-box;min-height:250px;font-family:inherit;font-size:13px;line-height:1.75;color:#e8eef6;background:#0f1722;border:1.5px solid #2a3a4c;border-radius:12px;padding:12px;outline:none;resize:vertical;white-space:pre-wrap;margin-top:10px}
 .ym-hist{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid #22303f;font-size:12.5px;color:#b9c8d6}
 .ym-hist:first-child{border-top:0}
 .ym-hist .plus{color:#7fe0a3;font-weight:800}
@@ -256,6 +257,19 @@ html,body{margin:0;min-height:100%;background:#0f1722}
         <div class="ym-diff" id="ymDiff" hidden></div>
         <div class="ym-note-line" id="ymCloseMsg"></div>
         <div class="ym-note-line">كل مكان بيتقارن لوحده. لو نسيت تسجّل تحويل، هتلاقي مكان زيادة ومكان ناقص بنفس المبلغ.</div>
+      </div>
+      <div class="ym-card" id="ymSumCard">
+        <div class="ym-card-title">ملخص اليوم</div>
+        <div class="ym-note-line">كلام جاهز تبعته واتساب لنفسك أو لشريكك، بدل ما تنقل الأرقام بإيدك.</div>
+        <button id="ymSumBtn" class="ym-btn-ghost" type="button">اعمل ملخص النهارده</button>
+        <div id="ymSumBox" hidden>
+          <textarea id="ymSumText" class="ym-sumtxt" readonly dir="rtl"></textarea>
+          <div class="ym-chips">
+            <button class="ym-chip on" type="button" id="ymSumWa">ابعت واتساب</button>
+            <button class="ym-chip" type="button" id="ymSumCopy">انسخ الكلام</button>
+          </div>
+          <div class="ym-note-line" id="ymSumMsg"></div>
+        </div>
       </div>
       <div class="ym-card" id="ymClosedCard" hidden>
         <div class="ym-card-title">اليوم ده مقفول</div>
@@ -437,7 +451,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-09zd';
+var BUILD='2026-12-09ze';
 var CAP_WALLETS_OPEN=false, EXP_OPEN=false;
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, SERVER_SRC=false, LEDGER=null;
 
@@ -1535,6 +1549,77 @@ function paintExpOpen(){
   card.classList.toggle('ym-collapsed', !EXP_OPEN);
   var c=document.getElementById('ymExpCaret'); if(c) c.textContent=EXP_OPEN?'▲':'▼';
 }
+/* ---------- ملخص اليوم ---------- */
+/* نفس حساب كارت «الموجود» بالظبط، عشان الملخص ما يخالفش الشاشة */
+function capSnapshot(){
+  LEDGER=readLedgerSummary();
+  var parts={}, total=0;
+  activeChannels().forEach(function(c){
+    if(c.id==='wallets'){ var gt=0; activeWallets().forEach(function(w){ gt+=currentCash(wKey(w.id)); }); parts.wallets=gt; total+=gt; return; }
+    if(c.id==='insta'&&instaAccounts().length){
+      var dI=dayRec(todayIso(),false), flowI=0;
+      if(dI){ flowI=sumOf(dI,'in','insta')-sumOf(dI,'out','insta')+sumMovesIn(dI,'insta')-sumMovesOut(dI,'insta'); }
+      var totI=instaTotal()+flowI; parts.insta=totI; total+=totI; return;
+    }
+    if(c.id==='cash'&&!cashHasBasis(todayIso())){ parts.cash=null; return; }
+    var v2=currentCash(c.id);
+    if(c.id==='cash'){ var lpC=ledgerPaidFor(todayIso()); v2+=lpC.total; }
+    parts[c.id]=v2; total+=v2;
+  });
+  var credit=(LEDGER&&typeof LEDGER.remaining==='number')?Number(LEDGER.remaining):null;
+  if(credit!==null) total+=credit;
+  return {parts:parts,total:total,credit:credit};
+}
+function daySummaryText(){
+  var iso=todayIso(), d=dayRec(iso,false)||{}, ops=(d.ops||[]), ents=(d.entries||[]), L=[];
+  var p=iso.split('-');
+  L.push('*محل القدس — يومية '+dayName(iso)+' '+Number(p[2])+' '+AR_MONTHS[Number(p[1])-1]+'*');
+  var oa=J.oldApp||{}, at=Number(oa.at)||0;
+  if(at){ var t=new Date(at); L.push('_قراءة التطبيق القديم: '+('0'+t.getHours()).slice(-2)+':'+('0'+t.getMinutes()).slice(-2)+'_'); }
+  var nDep=0,nWd=0,cashIn=0,cashOut=0,profit=0;
+  ops.forEach(function(o){
+    if(!o) return;
+    if(o.kind==='deposit') nDep++; else nWd++;
+    var ce=opEffectOn(o,'cash'); if(ce>0) cashIn+=ce; else cashOut-=ce;
+    profit+=(Number(o.paid)||0)-(Number(o.transferred)||0);
+  });
+  var eIn=0,eOut=0;
+  ents.forEach(function(e){ if(e.type==='in') eIn+=Number(e.amount)||0; else if(e.type==='out') eOut+=Number(e.amount)||0; });
+  L.push('');
+  L.push('*الحركة*');
+  if(ops.length){
+    L.push('عمليات محافظ: '+ops.length+' (إيداع '+nDep+' · سحب '+nWd+')');
+    L.push('الدرج من المحافظ: دخل '+fmt(cashIn)+' · خرج '+fmt(cashOut));
+    L.push('الربح من العمليات: '+(profit<0?'-':'')+fmt(Math.abs(profit)));
+  }
+  if(ents.length) L.push('حركات اليومية: '+ents.length+' (داخل '+fmt(eIn)+' · خارج '+fmt(eOut)+')');
+  if(!ops.length&&!ents.length) L.push('مفيش حركة مسجلة النهارده.');
+  var s=capSnapshot();
+  L.push('');
+  L.push('*الموجود دلوقتي*');
+  activeChannels().forEach(function(c){
+    if(c.id==='wallets'){ L.push('المحافظ: '+fmt(s.parts.wallets||0)); return; }
+    if(c.id==='insta'&&instaAccounts().length){ L.push('انستاباي: '+fmt(s.parts.insta||0)); return; }
+    if(c.id==='cash'&&s.parts.cash==null){ L.push('النقدية: —'); return; }
+    L.push(c.label+': '+fmt(s.parts[c.id]||0));
+  });
+  L.push('الأجل على الناس: '+(s.credit!==null?fmt(s.credit):'—'));
+  L.push('*الإجمالي: '+fmt(s.total)+' ج.م*');
+  var target=Number(J.capitalTarget)||0;
+  L.push('');
+  if(target){
+    var diff=target-s.total;
+    L.push('*رأس المال الثابت:* '+fmt(target));
+    L.push('*الفرق:* '+(Math.abs(diff)<0.5?'مطابق':(diff>0?'عجز '+fmt(diff):'زيادة '+fmt(-diff))));
+  } else {
+    L.push('*رأس المال الثابت:* مش متحدد');
+  }
+  var wait=instaWaiting(iso).length;
+  L.push('');
+  L.push(d&&d.closedAt?'*الإقفال:* مقفول':'*الإقفال:* لسه مفتوح');
+  if(wait) L.push('_فيه '+wait+' صف انستاباي من غير رقم_');
+  return L.join('\n');
+}
 function paintDay(){
   if(!J) return;
   paintOldFresh();
@@ -1545,6 +1630,10 @@ function paintDay(){
   document.getElementById('ymDayName').textContent=(iso===todayIso()?'النهارده · ':'')+dayName(iso);
   document.getElementById('ymDayDate').textContent=dayLabel(iso);
   document.getElementById('ymNext').disabled=(iso>=todayIso());
+  var sBtn=document.getElementById('ymSumBtn');
+  if(sBtn){ var isT=(iso===todayIso()); sBtn.disabled=!isT; sBtn.textContent=isT?'اعمل ملخص النهارده':'الملخص بيتعمل النهارده بس'; }
+  var sBox=document.getElementById('ymSumBox');
+  if(sBox&&iso!==todayIso()) sBox.hidden=true;
 
   var rows=[], total=0;
   activeChannels().forEach(function(c){
@@ -2102,6 +2191,35 @@ function init(){
     if(bmsg){ bmsg.style.color='#7fe0a3'; bmsg.textContent='تنزّلت نسخة فيها اليومية والأرصدة واللي عليك، مشفّرة بكلمة السر.'; }
     document.body.appendChild(a); a.click();
     setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); },1500);
+  });
+  document.getElementById('ymSumBtn').addEventListener('click',function(){
+    var box=document.getElementById('ymSumBox'), ta=document.getElementById('ymSumText'), msg=document.getElementById('ymSumMsg');
+    if(!box||!ta) return;
+    ta.value=daySummaryText();
+    box.hidden=false;
+    if(msg){ msg.style.color=''; msg.textContent='راجعه الأول، وبعدين ابعته واتساب أو انسخه.'; }
+    try{ box.scrollIntoView({block:'nearest'}); }catch(e){}
+  });
+  document.getElementById('ymSumWa').addEventListener('click',function(){
+    var ta=document.getElementById('ymSumText'), msg=document.getElementById('ymSumMsg');
+    var txt=(ta&&ta.value)||daySummaryText();
+    try{
+      window.open('https://wa.me/?text='+encodeURIComponent(txt),'_blank');
+      if(msg){ msg.style.color='#7fe0a3'; msg.textContent='فاتح واتساب — اختار نفسه أو الشريك.'; }
+    }catch(e){
+      if(msg){ msg.style.color='#ff9b9b'; msg.textContent='مش قادر أفتح واتساب. انسخ الكلام وابعته.'; }
+    }
+  });
+  document.getElementById('ymSumCopy').addEventListener('click',function(){
+    var ta=document.getElementById('ymSumText'), msg=document.getElementById('ymSumMsg');
+    var txt=(ta&&ta.value)||daySummaryText();
+    function ok(){ if(msg){ msg.style.color='#7fe0a3'; msg.textContent='اتنسخ.'; } }
+    function fallback(){
+      try{ ta.removeAttribute('readonly'); ta.select(); document.execCommand('copy'); ta.setAttribute('readonly',''); ok(); }
+      catch(e){ if(msg){ msg.style.color='#ff9b9b'; msg.textContent='مش قادر أنسخ، علّم على الكلام وانسخه بإيدك.'; } }
+    }
+    if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(txt).then(ok).catch(fallback); }
+    else fallback();
   });
   document.getElementById('ymImportBtn').addEventListener('click',function(){ document.getElementById('ymImportFile').click(); });
   document.getElementById('ymImportFile').addEventListener('change',function(ev){
