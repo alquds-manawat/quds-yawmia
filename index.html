@@ -390,7 +390,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-09q';
+var BUILD='2026-12-09r';
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, SERVER_SRC=false, LEDGER=null;
 
 function blankJournal(){
@@ -1478,8 +1478,8 @@ function paintOpPreview(){
   var prof=P-T;
   var wl=OP_WALLET?chLabel(OP_WALLET):'—';
   var txt=(OP_KIND==='withdraw'
-    ? wl+' ينقص '+fmt(T)+' · النقدية تزيد '+fmt(P)
-    : wl+' يزيد '+fmt(T)+' · النقدية تنقص '+fmt(P));
+    ? wl+' يزيد '+fmt(P)+' · النقدية تنقص '+fmt(T)
+    : wl+' ينقص '+fmt(T)+' · النقدية تزيد '+fmt(P));
   el.textContent=txt+' · الربح '+fmt(prof);
   el.style.color=prof<0?'#e8b04b':'#c7d4e0';
 }
