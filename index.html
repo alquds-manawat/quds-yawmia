@@ -126,14 +126,15 @@ html,body{margin:0;min-height:100%;background:#0f1722}
     <!-- ================= رأس المال ================= -->
     <div id="ymViewCap">
       <div class="ym-hero">
-        <div class="ym-hero-label">رأس المال</div>
-        <div class="ym-hero-amt" id="ymCapTotal">0 <small>ج.م</small></div>
+        <div class="ym-hero-label">رأس المال الثابت</div>
+        <div class="ym-hero-amt" id="ymCapTotal">— <small>ج.م</small></div>
         <div class="ym-hero-line" id="ymCapLine"></div>
+        <div class="ym-hero-line" id="ymCapDiff"></div>
       </div>
       <div class="ym-card">
-        <div class="ym-card-title">مكوّنات رأس المال</div>
+        <div class="ym-card-title">المكوّنات — والموجود في كل مكان</div>
         <div id="ymCapRows"></div>
-        <div class="ym-note-line">اكتب في الخانة اللي معاك دلوقتي في كل مكان. الرقم ده هو نفسه اللي اليومية بتبدأ بيه يومها.</div>
+        <div class="ym-note-line">اكتب في الخانة اللي معاك دلوقتي في كل مكان. الرقم ده هو نفسه اللي اليومية بتبدأ بيه يومها. ورأس المال الثابت رقم بتحطه انت مرة، مش بيتحسب من الأرصدة.</div>
         <div class="ym-note-line" id="ymCreditNote"></div>
       </div>
       <div class="ym-card">
@@ -389,12 +390,12 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-09l';
+var BUILD='2026-12-09m';
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, SERVER_SRC=false, LEDGER=null;
 
 function blankJournal(){
   var chs={}; CHANNELS.forEach(function(c){ chs[c.id]=!!c.def; });
-  return {v:1, channels:chs, wallets:[], days:{}};
+  return {v:1, channels:chs, wallets:[], days:{}, capitalTarget:0};
 }
 function activeChannels(){
   var chs=(J&&J.channels)||{};
@@ -737,7 +738,7 @@ function tryAutoOld(){
 function saveJournal(){
   if(!KEY||!J) return Promise.resolve(false);
   var iv=rnd(12);
-  var plain=new TextEncoder().encode(JSON.stringify({v:J.v,channels:J.channels,wallets:(J.wallets||[]),days:J.days,owed:(OWED||{amount:0,note:''}),oldApp:(J.oldApp||{})}));
+  var plain=new TextEncoder().encode(JSON.stringify({v:J.v,channels:J.channels,wallets:(J.wallets||[]),days:J.days,owed:(OWED||{amount:0,note:''}),oldApp:(J.oldApp||{}),capitalTarget:Number(J.capitalTarget)||0}));
   return crypto.subtle.encrypt({name:'AES-GCM',iv:iv},KEY,plain).then(function(ct){
     var rec={v:1,iter:ITER,salt:J._saltB64,iv:b64(iv),ct:b64(new Uint8Array(ct)),at:Date.now()};
     try{ localStorage.setItem(LS_J,JSON.stringify(rec)); return true; }catch(e){ return false; }
@@ -918,6 +919,7 @@ function unlockWith(pin,fresh){
        wallets:(srv.payload.wallets||[]),
        days:(srv.payload.days||{}),
        oldApp:(srv.payload.oldApp||{}),
+       capitalTarget:Number(srv.payload.capitalTarget)||0,
        _saltB64:srv.rec.salt};
     migrateJournal();
     SERVER_SRC=true;
@@ -1005,8 +1007,22 @@ function paintCap(){
   } else {
     rows.push('<div class="ym-row sub"><span>الأجل على الناس</span><b>—</b></div>');
   }
+  var target=Number(J.capitalTarget)||0;
+  rows.unshift('<div class="ym-row"><span>رأس المال الثابت</span>'+
+    '<input class="ym-input ym-capset" id="ymCapTarget" inputmode="numeric" value="'+(target?fmt(target):'')+'" placeholder="اكتب رأس المال" aria-label="رأس المال الثابت"></div>');
   document.getElementById('ymCapRows').innerHTML=rows.join('');
-  document.getElementById('ymCapTotal').innerHTML=fmt(total)+' <small>ج.م</small>';
+  document.getElementById('ymCapTotal').innerHTML=(target?fmt(target):'—')+' <small>ج.م</small>';
+  document.getElementById('ymCapLine').textContent='الموجود في كل مكان دلوقتي: '+fmt(total)+' ج.م';
+  var dEl=document.getElementById('ymCapDiff');
+  if(!target){
+    dEl.textContent='اكتب رأس المال الثابت في الخانة اللي تحت عشان تشوف الفرق.';
+    dEl.style.color='#9c8a68';
+  } else {
+    var diff=target-total;
+    if(Math.abs(diff)<0.5){ dEl.textContent='مطابق — اللي موجود هو رأس المال بالظبط.'; dEl.style.color='#7fe0a3'; }
+    else if(diff>0){ dEl.textContent='عجز '+fmt(diff)+' ج.م'; dEl.style.color='#ff9b9b'; }
+    else { dEl.textContent='زيادة '+fmt(-diff)+' ج.م'; dEl.style.color='#7fe0a3'; }
+  }
   var line=[];
   line.push(activeChannels().map(function(c){return c.label;}).join(' + '));
   if(credit!==null) line.push('+ الأجل');
@@ -1756,6 +1772,12 @@ function init(){
       return;
     }
     var tb=ev.target;
+    if(tb&&tb.classList&&tb.classList.contains('ym-capset')){
+      var tv=num(tb.value);
+      if(tv>0) J.capitalTarget=tv; else delete J.capitalTarget;
+      saveJournal().then(function(){ paintCap(); paintDay(); });
+      return;
+    }
     if(tb&&tb.classList&&tb.classList.contains('ym-bal')){
       setBalance(tb.getAttribute('data-ch'), num(tb.value));
       return;
