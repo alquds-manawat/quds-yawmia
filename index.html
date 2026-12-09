@@ -585,16 +585,26 @@ function oldMsg(t){ var el=document.getElementById('ymOldMsg'); if(el) el.textCo
 var FB_QUOTA_MSG='التطبيق القديم مش متاح دلوقتي — الحد اليومي للقراءة خلص. مش هنجيب عملياته، والأرصدة مش هتتحرك منه، لحد ما يرجع.';
 var LS_Q429='ym_q429_v1';
 function q429Rec(){ try{ return JSON.parse(localStorage.getItem(LS_Q429)||'null')||{}; }catch(e){ return {}; } }
+/* يوم حصة القراءة بيبدأ ١٠ الصبح بتوقيتنا (ساعة تصفير حصة فايربيز) */
+function qStartMs(){
+  var d=new Date(Date.now()-10*60*60*1000);
+  return new Date(d.getFullYear(),d.getMonth(),d.getDate(),10,0,0,0).getTime();
+}
 function q429Set(iso){
   var o=q429Rec();
+  var at=Number(o.at)||0;
+  if(at&&at<qStartMs()) o={};
   o.at=Date.now();
   if(o.day===iso){ o.count=(Number(o.count)||0)+1; } else { o.day=iso; o.count=1; }
   try{ localStorage.setItem(LS_Q429,JSON.stringify(o)); }catch(e){}
 }
 function fbQuotaBlocked(){
   var o=q429Rec();
+  var at=Number(o.at)||0;
+  /* قراءة قديمة من يوم حصة سابق متعدّية — الحصة رجعت، متحجبهاش */
+  if(at&&at<qStartMs()) return false;
   if(o.day&&o.day===todayIso()&&(Number(o.count)||0)>=2) return true;
-  return !!(o.at&&(Date.now()-Number(o.at))<2*60*60*1000);
+  return !!(at&&(Date.now()-at)<2*60*60*1000);
 }
 function ensureOldWallets(fwBal){
   if(!fwBal) return 0;
