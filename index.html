@@ -390,7 +390,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-09p';
+var BUILD='2026-12-09q';
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, SERVER_SRC=false, LEDGER=null;
 
 function blankJournal(){
@@ -457,9 +457,11 @@ function opEffectOn(o,ch){
   var T=Number(o.transferred)||0, P=Number(o.paid)||0;
   /* إيداع: العميل بيدفع كاش للدرج (المدفوع) وإحنا بنحوّل من محفظتنا (المحول) — الكاش يزيد والمحفظة تنقص
      سحب: العميل بيحوّل لمحفظتنا (المدفوع) وإحنا بندفع كاش من الدرج (المحول) — المحفظة تزيد والكاش ينقص
-     لو العملية متعلّمة «آجل» (noCash) مفيش كاش اتحرك خالص، المحفظة بس هي اللي بتتحرك */
+     «آجل» في الإيداع: العميل مدفعش كاش، فالدرج ما يزيدش.
+     «آجل» في السحب: إحنا دفعنا الكاش من الدرج، فبينقص بالمحول، والعميل لسه ما حوّلش وحقنا عليه في الأجل.
+     المحفظة بتتحرك في الحالتين زي ما هي. */
   if(ch==='cash'){
-    if(o.noCash) return 0;
+    if(o.noCash&&o.kind!=='withdraw') return 0;
     return o.kind==='deposit' ? P : -T;
   }
   if(ch&&ch===o.wallet) return o.kind==='deposit' ? -T : P;
@@ -1166,7 +1168,7 @@ function paintDay(){
       rows.push('<div class="ym-row"><span>'+esc(c.label)+'</span><b>—</b></div>');
       if(cashIn||cashOut){
         var netCash=cashIn-cashOut, nCr=0;
-        ((d&&d.ops)||[]).forEach(function(o){ if(o.noCash) nCr++; });
+        ((d&&d.ops)||[]).forEach(function(o){ if(o.noCash&&o.kind!=='withdraw') nCr++; });
         rows.push('<div class="ym-note-line">حركة النقدية في اليوم ده من عمليات المحافظ: دخل الدرج '+fmt(cashIn)+' وخرج منه '+fmt(cashOut)+'، يعني '+(netCash>=0?'+':'')+fmt(netCash)+'. دي مش رصيد الدرج، عشان كده مش محسوبة في الإجمالي. اكتب كام كان في الدرج أول اليوم في «الافتتاحي» اللي تحت، والرقم هيتضاف لوحده.'+(nCr?' (وفيه '+nCr+' عملية آجلة مش بتحرّك الدرج.)':'')+'</div>');
       }
       return;
@@ -1182,9 +1184,10 @@ function paintDay(){
       if(cashTyped&&rawCash<0){
         rows.push('<div class="ym-note-line" style="color:#e8b04b">النقدية طلعت بالسالب ('+fmt(rawCash)+'). فيه حركة ناقصة أو رصيد البداية مش مظبوط.</div>');
       }
-      var nCredit=0;
-      ((d&&d.ops)||[]).forEach(function(o){ if(o.noCash) nCredit++; });
-      if(nCredit) rows.push('<div class="ym-note-line">فيه '+nCredit+' عملية آجلة مش بتحرّك الدرج.</div>');
+      var nCreditIn=0, nCreditOut=0;
+      ((d&&d.ops)||[]).forEach(function(o){ if(o.noCash){ if(o.kind==='withdraw') nCreditOut++; else nCreditIn++; } });
+      if(nCreditIn) rows.push('<div class="ym-note-line">فيه '+nCreditIn+' عملية إيداع آجلة، الكاش ما دخلش الدرج.</div>');
+      if(nCreditOut) rows.push('<div class="ym-note-line">فيه '+nCreditOut+' عملية سحب آجلة، دفعناها كاش من الدرج فنقصت النقدية، والعميل لسه ما حوّلش وحقنا عليه في الأجل.</div>');
       if(lp&&lp.total){
         rows.push('<div class="ym-note-line">داخل الدرج من الدفتر النهارده: '+fmt(lp.total)+'. الجابات بتيجي من الدفتر لوحدها، متسجّلهاش «داخل» تاني.</div>');
       } else if(lp&&lp.items&&lp.items.length){
@@ -1439,7 +1442,7 @@ function paintOps(iso){
     var ops=(d&&d.ops)||[];
     var noWallet=ops.filter(function(o){ return o&&!o.wallet&&o.from!=='bal'; }).length;
     var warn=noWallet?'<div class="ym-note-line" style="color:#e8b04b">فيه '+noWallet+' عملية من غير محفظة. اختار المحفظة من القائمة اللي تحت العملية عشان تتحسب صح.</div>':'';
-    if(ops.length) warn+='<div class="ym-note-line">دوس على «كاش» جنب أي عملية تحوّلها «آجل» لو مفيش كاش اتحرك فيها (زي تحويل لحد عليه). الآجل بيمشي في المحفظة بس، مش في الدرج.</div>';
+    if(ops.length) warn+='<div class="ym-note-line">دوس على «آجل» جنب العملية اللي العميل لسه ما دفعش فيها: في الإيداع الكاش ما دخلش الدرج. وفي السحب إحنا دفعنا الكاش من الدرج، فالنقدية بتقل بالمحول، واللي عليه بيمشي في الأجل.</div>';
     list.innerHTML=warn+(ops.length?ops.map(function(o){
       var prof=(Number(o.paid)||0)-(Number(o.transferred)||0);
       var cls=prof>0?'plus':(prof<0?'minus':'');
@@ -1454,7 +1457,7 @@ function paintOps(iso){
         (o.label&&o.label!=='سحب'&&o.label!=='إيداع'&&o.label!=='ايداع'?'<span class="ym-tag">'+esc(o.label)+'</span>':'')+
         '<span class="ym-tag">'+tag+'</span></span>'+
         '<span class="ym-mv-note">محول '+fmt(o.transferred)+' · مدفوع '+fmt(o.paid)+' · ربح <b class="'+cls+'">'+fmt(prof)+'</b></span>'+
-        '<button class="ym-chip'+(o.noCash?'':' on')+'" type="button" data-opcash="'+esc(o.id)+'" title="'+(o.noCash?'العملية دي آجلة ومش بتحرّك الدرج':'العملية دي بتحرّك الدرج')+'">'+(o.noCash?'آجل':'كاش')+'</button>'+
+        '<button class="ym-chip'+(o.noCash?'':' on')+'" type="button" data-opcash="'+esc(o.id)+'" title="'+(o.noCash?(o.kind==='withdraw'?'آجل: دفعناه كاش من الدرج والعميل لسه ما حوّلش':'آجل: الكاش ما دخلش الدرج'):'العملية دي بتحرّك الدرج')+'">'+(o.noCash?'آجل':'كاش')+'</button>'+
         pick+
         '</div><button class="ym-del" type="button" data-opdel="'+esc(o.id)+'" aria-label="امسح">✕</button></div>';
     }).join(''):'<div class="ym-empty">مفيش عمليات النهارده</div>');
