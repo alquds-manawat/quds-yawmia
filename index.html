@@ -222,6 +222,7 @@ html,body{margin:0;min-height:100%;background:#0f1722}
       <div class="ym-card" id="ymOldCard">
         <div class="ym-card-title">تطبيق الموظف القديم</div>
         <div class="ym-row sub"><span>قراءة بس — مفيش أي كتابة على التطبيق، ومش محتاج أي تسجيل دخول</span><b></b></div>
+        <div class="ym-note-line" id="ymOldFresh"></div>
         <button id="ymOldRefresh" class="ym-btn-ghost" type="button">اقرأ عمليات وأرصدة النهارده</button>
         <div class="ym-note-line" id="ymOldMsg"></div>
       </div>
@@ -390,7 +391,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-09r';
+var BUILD='2026-12-09s';
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, SERVER_SRC=false, LEDGER=null;
 
 function blankJournal(){
@@ -602,6 +603,35 @@ function fbKind(type,profit){
   if(t.indexOf('ايداع')===0||t.indexOf('إيداع')===0) return 'deposit';
   return profit<0?'deposit':'withdraw';
 }
+function walletKeyForNumber(num){
+  if(!num) return null;
+  var n=fbDigits(num); if(!n) return null;
+  var tail=n.slice(-10), ws=(J&&J.wallets)||[];
+  for(var i=0;i<ws.length;i++){
+    if(ws[i].archived) continue;
+    var wn=fbDigits(ws[i].number);
+    if(wn===n||(wn&&wn.slice(-10)===tail)) return wKey(ws[i].id);
+  }
+  return null;
+}
+function oldReadAt(){
+  var oa=(J&&J.oldApp)||{};
+  return Math.max(Number(oa.at)||0, Number(oa.incAt)||0);
+}
+function paintOldFresh(){
+  var el=document.getElementById('ymOldFresh'); if(!el) return;
+  var t=oldReadAt();
+  if(!t){ el.textContent='لسه مفيش قراءة من التطبيق القديم النهارده.'; el.style.color='#9c8a68'; return; }
+  var d=new Date(t);
+  var hh=('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2);
+  if(Date.now()-t>10*60*1000){
+    el.textContent='آخر قراءة من التطبيق القديم: '+hh+' — الصفحة ممكن تكون قديمة، دوس «اقرأ عمليات وأرصدة النهارده».';
+    el.style.color='#e8b04b';
+  } else {
+    el.textContent='آخر قراءة من التطبيق القديم: '+hh;
+    el.style.color='';
+  }
+}
 function oldMsg(t){ var el=document.getElementById('ymOldMsg'); if(el) el.textContent=t||''; }
 var FB_QUOTA_MSG='التطبيق القديم مش متاح دلوقتي — الحد اليومي للقراءة خلص. مش هنجيب عملياته، والأرصدة مش هتتحرك منه، لحد ما يرجع.';
 var LS_Q429='ym_q429_v1';
@@ -661,17 +691,7 @@ function importOldApp(silent){
     if(!d.ops) d.ops=[];
     var added=0, changed=0, svcMerged=0, balMerged=0;
     function findOp(id){ for(var i=0;i<d.ops.length;i++){ if(d.ops[i].id===id) return d.ops[i]; } return null; }
-    function walletForNumber(num){
-      if(!num) return null;
-      var n=fbDigits(num); if(!n) return null;
-      var tail=n.slice(-10), ws=J.wallets||[];
-      for(var i=0;i<ws.length;i++){
-        if(ws[i].archived) continue;
-        var wn=fbDigits(ws[i].number);
-        if(wn===n||(wn&&wn.slice(-10)===tail)) return wKey(ws[i].id);
-      }
-      return null;
-    }
+    var walletForNumber=walletKeyForNumber;
     function applyOp(id,kind,transferred,paid,label,from,num,at){
       var cur=findOp(id), w=walletForNumber(num), did=false;
       if(cur){
@@ -686,6 +706,9 @@ function importOldApp(silent){
       }
     }
     var prev=(J.oldApp&&J.oldApp.wallets)?J.oldApp:null;
+    var mxSvc='';
+    svcRows.forEach(function(r){ if(r.at&&String(r.at)>mxSvc) mxSvc=String(r.at); });
+    if(!mxSvc&&prev&&prev.maxSvc) mxSvc=String(prev.maxSvc);
     dropGoneWallets();
     /* المحافظ تتسجّل قبل العمليات، عشان كل عملية تلاقي محفظتها من أول قراءة */
     var addedW=ensureOldWallets(fwBal);
@@ -702,10 +725,10 @@ function importOldApp(silent){
     var ownAt={};
     (J.wallets||[]).forEach(function(w){ ownAt[wKey(w.id)]=ownEffect(d,wKey(w.id)); });
     if(fwBal){
-      J.oldApp={at:Date.now(),wAt:Date.now(),day:iso,wallets:fwBal,ownAt:ownAt,override:{}};
+      J.oldApp={at:Date.now(),wAt:Date.now(),day:iso,wallets:fwBal,ownAt:ownAt,override:{},maxSvc:mxSvc,incAt:Date.now()};
     } else {
       var keep=(prev||{});
-      J.oldApp={at:Date.now(),wAt:keep.wAt,day:iso,wallets:keep.wallets,ownAt:keep.ownAt,override:keep.override||{}};
+      J.oldApp={at:Date.now(),wAt:keep.wAt,day:iso,wallets:keep.wallets,ownAt:keep.ownAt,override:keep.override||{},maxSvc:mxSvc,incAt:Date.now()};
     }
     return saveJournal().then(function(){
       try{ paintCap(); }catch(e){}
@@ -734,6 +757,70 @@ function tryAutoOld(){
   var last=(J&&J.oldApp&&J.oldApp.at)||0;
   if(Date.now()-last<30*60*1000) return;
   importOldApp(true);
+}
+/* قراءة الزيادة بس: الصفوف اللي اتسجلت بعد آخر صف عندنا. مش قراءة كاملة ومش بتلمس أرصدة المحافظ */
+var INC_MS=2*60*1000, INC_BUSY=false;
+function incOldApp(){
+  if(!J||!KEY||INC_BUSY) return Promise.resolve(null);
+  if(typeof document!=='undefined'&&document.hidden) return Promise.resolve(null);
+  if(typeof navigator!=='undefined'&&navigator.onLine===false) return Promise.resolve(null);
+  if(fbQuotaBlocked()) return Promise.resolve(null);
+  var iso=todayIso();
+  if((DAY||iso)!==iso) return Promise.resolve(null);
+  var oa=J.oldApp||{};
+  if(!oa.maxSvc) return Promise.resolve(null);
+  var now=Date.now();
+  if(Number(oa.incAt)&&now-Number(oa.incAt)<INC_MS) return Promise.resolve(null);
+  var dChk=dayRec(iso,false);
+  if(dChk&&dChk.opsClearedAt) return Promise.resolve(null);
+  INC_BUSY=true;
+  var base=new Date(iso+'T12:00:00');
+  var nxt=isoOf(new Date(base.getTime()+86400000));
+  var q={structuredQuery:{from:[{collectionId:'service'}],
+    where:{compositeFilter:{op:'AND',filters:[
+      {fieldFilter:{field:{fieldPath:'serviceDate'},op:'GREATER_THAN',value:{stringValue:String(oa.maxSvc)}}},
+      {fieldFilter:{field:{fieldPath:'serviceDate'},op:'LESS_THAN',value:{stringValue:nxt+'T00:00:00'}}}
+    ]}},
+    orderBy:[{field:{fieldPath:'serviceDate'},direction:'ASCENDING'}],limit:20}};
+  return fetch(FB_BASE+':runQuery?key='+FB_KEY,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(q),cache:'no-store'}).then(function(r){
+    if(!r.ok) throw new Error('inc '+r.status);
+    return r.json();
+  }).then(function(arr){
+    var rows=(arr||[]).filter(function(x){ return x.document; }).map(function(x){
+      var f=x.document.fields||{};
+      var id=(x.document.name||'').split('/').pop();
+      return {docId:fbVal(f.docId)||id, number:fbDigits(fbVal(f.phoneNumber)), type:String(fbVal(f.serviceType)||''), cost:Number(fbVal(f.cost))||0, money:Number(fbVal(f.money))||0, at:String(fbVal(f.serviceDate)||'')};
+    });
+    var d=dayRec(iso,true);
+    if(!d.ops) d.ops=[];
+    var added=0;
+    rows.forEach(function(r){
+      if(!r.at) return;
+      var id='fb:s:'+r.docId, cur=null;
+      for(var i=0;i<d.ops.length;i++){ if(d.ops[i].id===id){ cur=d.ops[i]; break; } }
+      var w=walletKeyForNumber(r.number);
+      var kind=fbKind(r.type, r.money-r.cost);
+      if(cur){
+        cur.transferred=r.cost; cur.paid=r.money; cur.kind=kind; cur.label=r.type;
+        if(!cur.wallet&&w) cur.wallet=w;
+      } else {
+        d.ops.push({id:id,wallet:w,num:r.number||null,kind:kind,transferred:r.cost,paid:r.money,label:r.type,src:'old',from:'svc',ts:Date.parse(r.at)||Date.now()});
+        added++;
+      }
+      if(String(r.at)>String(J.oldApp.maxSvc||'')) J.oldApp.maxSvc=r.at;
+    });
+    J.oldApp.incAt=Date.now();
+    if(!added){ paintOldFresh(); return 0; }
+    return saveJournal().then(function(){
+      try{ paintCap(); }catch(e){}
+      paintDay();
+      return added;
+    });
+  }).catch(function(e){
+    var msg=String((e&&e.message)||'');
+    if(msg.indexOf('429')>=0){ q429Set(iso); oldMsg(FB_QUOTA_MSG); }
+    return null;
+  }).then(function(x){ INC_BUSY=false; return x; });
 }
 
 /* ---------- تخزين ---------- */
@@ -937,7 +1024,7 @@ function showApp(){
   paintDay();
   fetchPayments().then(function(){ paintCap(); paintDay(); }).catch(function(){});
   setInterval(function(){ fetchPayments().then(function(){ paintCap(); paintDay(); }).catch(function(){}); },10*60*1000);
-  document.addEventListener('visibilitychange',function(){ if(!document.hidden){ fetchPayments().then(function(){ paintCap(); paintDay(); }).catch(function(){}); } });
+  document.addEventListener('visibilitychange',function(){ if(!document.hidden){ fetchPayments().then(function(){ paintCap(); paintDay(); }).catch(function(){}); incOldApp(); } });
   tryAutoOld();
 }
 
@@ -1143,6 +1230,7 @@ function setBalance(ch,val){
 /* ---------- اليومية ---------- */
 function paintDay(){
   if(!J) return;
+  paintOldFresh();
   var iso=DAY||todayIso();
   var d=dayRec(iso,false);
   var closed=!!(d&&d.closedAt);
