@@ -437,7 +437,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-09zb';
+var BUILD='2026-12-09zc';
 var CAP_WALLETS_OPEN=false, EXP_OPEN=false;
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, SERVER_SRC=false, LEDGER=null;
 
@@ -729,6 +729,38 @@ function ensureOldWallets(fwBal){
   });
   return added;
 }
+/* الصفوف من الأيام اللي فاتت والمربوطة بانستاباي: بنتأكد إنها لسه موجودة في التطبيق القديم،
+   واللي اتمسح هناك بيتشال من عندنا. محدود: صفوف انستاباي بس، ومن يوم بداية الحساب.
+   لو الطلب نفسه فشل، مابنشيلش حاجة (أحسن من نص شغل). */
+function reconGhostOps(){
+  var days=(J&&J.days)||{}, base=instaBaseAt();
+  if(!base) return Promise.resolve(0);
+  var baseIso=isoOf(new Date(base)), today=todayIso(), targets=[];
+  Object.keys(days).forEach(function(k){
+    if(k>=today||k<baseIso) return;
+    (((days[k]||{}).ops)||[]).forEach(function(o){
+      if(o&&o.from==='bal'&&o.insta&&String(o.id||'').indexOf('fb:')===0) targets.push({k:k,id:o.id});
+    });
+  });
+  if(!targets.length) return Promise.resolve(0);
+  var docs=targets.slice(0,100).map(function(t){ return FB_BASE+'/balance/'+t.id.slice(3); });
+  return fetch(FB_BASE+':batchGet?key='+FB_KEY,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({documents:docs}),cache:'no-store'}).then(function(r){
+    if(!r.ok) throw new Error('batch '+r.status);
+    return r.json();
+  }).then(function(arr){
+    var found={};
+    (arr||[]).forEach(function(x){ if(x&&x.found&&x.found.name) found[String(x.found.name).split('/').pop()]=1; });
+    var gone=0;
+    targets.forEach(function(t){
+      if(found[t.id.slice(3)]) return;
+      var d=days[t.k]; if(!d||!d.ops) return;
+      d.ops=d.ops.filter(function(o){ return o.id!==t.id; });
+      d.trash=(d.trash||[]).concat([{id:t.id,from:'bal',why:'gone-other-day',at:Date.now()}]).slice(-40);
+      gone++;
+    });
+    return gone;
+  }).catch(function(){ return 0; });
+}
 function importOldApp(silent){
   if(FB_BUSY) return Promise.resolve(null);
   if(typeof navigator!=='undefined'&&navigator.onLine===false){ if(!silent) oldMsg('مفيش نت دلوقتي.'); return Promise.resolve(null); }
@@ -802,13 +834,15 @@ function importOldApp(silent){
       if(gone){ d.ops=keepOps; d.trash=trash; }
     }
     d.reconAt=Date.now();
+    return reconGhostOps().then(function(g2){
+    gone+=g2;
     var ownAt={};
     (J.wallets||[]).forEach(function(w){ ownAt[wKey(w.id)]=ownEffect(d,wKey(w.id)); });
     if(fwBal){
-      J.oldApp={at:Date.now(),wAt:Date.now(),day:iso,wallets:fwBal,limit:WLIM,ownAt:ownAt,override:{},maxSvc:mxSvc,incAt:Date.now(),recAt:Date.now()};
+      J.oldApp={at:Date.now(),wAt:(gone?0:Date.now()),day:iso,wallets:fwBal,limit:WLIM,ownAt:ownAt,override:{},maxSvc:mxSvc,incAt:Date.now(),recAt:Date.now()};
     } else {
       var keep=(prev||{});
-      J.oldApp={at:Date.now(),wAt:keep.wAt,day:iso,wallets:keep.wallets,limit:keep.limit||null,ownAt:keep.ownAt,override:keep.override||{},maxSvc:mxSvc,incAt:Date.now(),recAt:Date.now()};
+      J.oldApp={at:Date.now(),wAt:(gone?0:keep.wAt),day:iso,wallets:keep.wallets,limit:keep.limit||null,ownAt:keep.ownAt,override:keep.override||{},maxSvc:mxSvc,incAt:Date.now(),recAt:Date.now()};
     }
     return saveJournal().then(function(){
       try{ paintCap(); }catch(e){}
@@ -819,7 +853,8 @@ function importOldApp(silent){
       msg+=' · '+svcMerged+' من المحافظ · '+balMerged+' من غير محفظة';
       if(addedW) msg+=' · '+addedW+' محفظة اتضافت من التطبيق القديم';
       oldMsg(msg);
-      return {added:added,changed:changed,svc:svcMerged,bal:balMerged};
+      return {added:added,changed:changed,svc:svcMerged,bal:balMerged,gone:gone};
+    });
     });
   }).catch(function(e){
     var msg=String((e&&e.message)||'');
@@ -830,7 +865,11 @@ function importOldApp(silent){
       oldMsg('مش قادر أقرأ من التطبيق القديم دلوقتي. جرّب تاني بعد شوية.');
     }
     return null;
-  }).then(function(x){ FB_BUSY=false; return x; });
+  }).then(function(x){
+    FB_BUSY=false;
+    if(x&&x.gone){ setTimeout(function(){ importOldApp(true); },800); }
+    return x;
+  });
 }
 /* المطابقة الكاملة: كل كام دقيقة، وكمان أول ما تفتح. هي اللي بتشيل الصفوف الممسوحة في التطبيق القديم */
 var RECON_MS=12*60*1000, RECON_MIN=15;
