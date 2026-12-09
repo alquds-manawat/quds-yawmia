@@ -389,7 +389,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-09d';
+var BUILD='2026-12-09e';
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, SERVER_SRC=false, LEDGER=null;
 
 function blankJournal(){
@@ -692,7 +692,7 @@ function importOldApp(silent){
       msg+=' · '+svcMerged+' من المحافظ · '+balMerged+' من غير محفظة';
       if(addedW) msg+=' · '+addedW+' محفظة اتضافت من التطبيق القديم';
       oldMsg(msg);
-      return {added:added,changed:changed,svc:svcMerged,bal:balMerged,extra:extra.length};
+      return {added:added,changed:changed,svc:svcMerged,bal:balMerged};
     });
   }).catch(function(e){
     var msg=String((e&&e.message)||'');
