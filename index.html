@@ -437,7 +437,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-09zc';
+var BUILD='2026-12-09zd';
 var CAP_WALLETS_OPEN=false, EXP_OPEN=false;
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, SERVER_SRC=false, LEDGER=null;
 
@@ -852,7 +852,7 @@ function importOldApp(silent){
       if(gone) msg+=' · '+gone+' اتشالت (مش موجودة في التطبيق القديم)';
       msg+=' · '+svcMerged+' من المحافظ · '+balMerged+' من غير محفظة';
       if(addedW) msg+=' · '+addedW+' محفظة اتضافت من التطبيق القديم';
-      oldMsg(msg);
+      if(!silent||added||changed||gone) oldMsg(msg);
       return {added:added,changed:changed,svc:svcMerged,bal:balMerged,gone:gone};
     });
     });
