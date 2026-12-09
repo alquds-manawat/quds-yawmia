@@ -437,7 +437,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-09za';
+var BUILD='2026-12-09zb';
 var CAP_WALLETS_OPEN=false, EXP_OPEN=false;
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, SERVER_SRC=false, LEDGER=null;
 
@@ -673,15 +673,21 @@ function oldReadAt(){
 }
 function paintOldFresh(){
   var el=document.getElementById('ymOldFresh'); if(!el) return;
-  var t=oldReadAt();
-  if(!t){ el.textContent='لسه مفيش قراءة من التطبيق القديم النهارده.'; el.style.color='#9c8a68'; return; }
-  var d=new Date(t);
+  var oa=(J&&J.oldApp)||{};
+  var rec=Number(oa.recAt)||0, inc=Number(oa.incAt)||0;
+  if(!rec&&!inc){ el.textContent='لسه مفيش مطابقة مع التطبيق القديم النهارده.'; el.style.color='#9c8a68'; return; }
+  if(!rec){
+    el.textContent='لسه مفيش مطابقة كاملة النهارده — الزيادة بس هي اللي بتتقرأ. دوس «اقرأ عمليات وأرصدة النهارده».';
+    el.style.color='#e8b04b'; return;
+  }
+  var d=new Date(rec);
   var hh=('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2);
-  if(Date.now()-t>10*60*1000){
-    el.textContent='آخر قراءة من التطبيق القديم: '+hh+' — الصفحة ممكن تكون قديمة، دوس «اقرأ عمليات وأرصدة النهارده».';
+  var mins=Math.floor((Date.now()-rec)/60000);
+  if(mins>RECON_MIN){
+    el.textContent='آخر مطابقة كاملة: '+hh+' (من '+mins+' دقيقة) — لو مسحت عملية من التطبيق القديم، اقرأ تاني وهي تتشال.';
     el.style.color='#e8b04b';
   } else {
-    el.textContent='آخر قراءة من التطبيق القديم: '+hh;
+    el.textContent='آخر مطابقة كاملة مع التطبيق القديم: '+hh;
     el.style.color='';
   }
 }
@@ -779,19 +785,37 @@ function importOldApp(silent){
       if(opB&&!opB.instaManual){ opB.insta=instaMatch(r.type); }
       balMerged++;
     });
+    /* المطابقة: القراءة دي كاملة لليوم، فأي صف من التطبيق القديم مش موجود فيها يبقى اتمسح هناك — نشيله من اليومية.
+       الشرط: الصفوف اللي مصدرها التطبيق القديم بس، والصفوف اللي هو ضافها بإيده متلمسش. */
+    var seen={}, gone=0;
+    svcRows.forEach(function(r){ seen['fb:s:'+r.docId]=1; });
+    balRows.forEach(function(r){ seen['fb:'+r.docId]=1; });
+    if(d.ops&&d.ops.length){
+      var keepOps=[], trash=(d.trash||[]).slice(-40);
+      d.ops.forEach(function(o){
+        if(o&&o.src==='old'&&(o.from==='bal'||o.from==='svc')&&!seen[o.id]){
+          trash.push({id:o.id,label:o.label,transferred:o.transferred,paid:o.paid,from:o.from,ts:o.ts,at:Date.now()});
+          gone++; return;
+        }
+        keepOps.push(o);
+      });
+      if(gone){ d.ops=keepOps; d.trash=trash; }
+    }
+    d.reconAt=Date.now();
     var ownAt={};
     (J.wallets||[]).forEach(function(w){ ownAt[wKey(w.id)]=ownEffect(d,wKey(w.id)); });
     if(fwBal){
-      J.oldApp={at:Date.now(),wAt:Date.now(),day:iso,wallets:fwBal,limit:WLIM,ownAt:ownAt,override:{},maxSvc:mxSvc,incAt:Date.now()};
+      J.oldApp={at:Date.now(),wAt:Date.now(),day:iso,wallets:fwBal,limit:WLIM,ownAt:ownAt,override:{},maxSvc:mxSvc,incAt:Date.now(),recAt:Date.now()};
     } else {
       var keep=(prev||{});
-      J.oldApp={at:Date.now(),wAt:keep.wAt,day:iso,wallets:keep.wallets,limit:keep.limit||null,ownAt:keep.ownAt,override:keep.override||{},maxSvc:mxSvc,incAt:Date.now()};
+      J.oldApp={at:Date.now(),wAt:keep.wAt,day:iso,wallets:keep.wallets,limit:keep.limit||null,ownAt:keep.ownAt,override:keep.override||{},maxSvc:mxSvc,incAt:Date.now(),recAt:Date.now()};
     }
     return saveJournal().then(function(){
       try{ paintCap(); }catch(e){}
       paintDay();
       var msg=added+' جديدة';
       if(changed) msg+=' · '+changed+' اتحدّثت';
+      if(gone) msg+=' · '+gone+' اتشالت (مش موجودة في التطبيق القديم)';
       msg+=' · '+svcMerged+' من المحافظ · '+balMerged+' من غير محفظة';
       if(addedW) msg+=' · '+addedW+' محفظة اتضافت من التطبيق القديم';
       oldMsg(msg);
@@ -808,12 +832,19 @@ function importOldApp(silent){
     return null;
   }).then(function(x){ FB_BUSY=false; return x; });
 }
+/* المطابقة الكاملة: كل كام دقيقة، وكمان أول ما تفتح. هي اللي بتشيل الصفوف الممسوحة في التطبيق القديم */
+var RECON_MS=12*60*1000, RECON_MIN=15;
+function reconDue(){
+  var oa=(J&&J.oldApp)||{};
+  var rec=Number(oa.recAt)||0;
+  var noLim=!(oa.limit&&Object.keys(oa.limit).length);
+  if(noLim) return true;
+  return (Date.now()-rec)>=RECON_MS;
+}
 function tryAutoOld(){
   if(!J) return;
   if(fbQuotaBlocked()) return;
-  var last=(J&&J.oldApp&&J.oldApp.at)||0;
-  var noLim=!(J&&J.oldApp&&J.oldApp.limit&&Object.keys(J.oldApp.limit).length);
-  if(!noLim&&Date.now()-last<30*60*1000) return;
+  if(!reconDue()) return;
   importOldApp(true);
 }
 /* قراءة الزيادة بس: الصفوف اللي اتسجلت بعد آخر صف عندنا. مش قراءة كاملة ومش بتلمس أرصدة المحافظ */
@@ -1083,7 +1114,9 @@ function showApp(){
   paintDay();
   fetchPayments().then(function(){ paintCap(); paintDay(); }).catch(function(){});
   setInterval(function(){ fetchPayments().then(function(){ paintCap(); paintDay(); }).catch(function(){}); },10*60*1000);
-  document.addEventListener('visibilitychange',function(){ if(!document.hidden){ fetchPayments().then(function(){ paintCap(); paintDay(); }).catch(function(){}); incOldApp(); } });
+  /* مطابقة كاملة كل شوية عشان المسح في التطبيق القديم يبان من غير ما يدوس حاجة */
+  setInterval(function(){ if(document.hidden) return; tryAutoOld(); },RECON_MS);
+  document.addEventListener('visibilitychange',function(){ if(!document.hidden){ fetchPayments().then(function(){ paintCap(); paintDay(); }).catch(function(){}); incOldApp(); tryAutoOld(); } });
   tryAutoOld();
 }
 
