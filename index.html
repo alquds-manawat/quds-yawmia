@@ -389,7 +389,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-09k';
+var BUILD='2026-12-09l';
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, SERVER_SRC=false, LEDGER=null;
 
 function blankJournal(){
@@ -1013,13 +1013,19 @@ function paintCap(){
   document.getElementById('ymCapLine').textContent=line.join(' ');
   var creditNote=document.getElementById('ymCreditNote');
   if(credit!==null){
-    var stale = false;
-    if(LEDGER.date){
-      var dd = (new Date(todayIso()) - new Date(LEDGER.date)) / 86400000;
-      stale = dd > 1;
+    var when='';
+    var at=Number(LEDGER.at)||0;
+    if(at){ var t=new Date(at); when=('0'+t.getHours()).slice(-2)+':'+('0'+t.getMinutes()).slice(-2); var wd=isoOf(t); if(wd!==todayIso()) when=dayLabel(wd)+' '+when; }
+    var oldDate=false;
+    if(LEDGER.date){ oldDate = ((new Date(todayIso()) - new Date(LEDGER.date)) / 86400000) > 1; }
+    var oldTime = !!(at && (Date.now()-at) > 2*60*60*1000);
+    if(oldTime||oldDate){
+      creditNote.textContent='رقم الأجل قديم — آخر تحديث '+(when||(LEDGER.date?dayLabel(LEDGER.date):'—'))+'. افتح دفتر الأواجل عشان يتحدّث.';
+      creditNote.style.color='#e8b04b';
+    } else {
+      creditNote.textContent='رقم الأجل جاي من دفتر الأواجل، آخر تحديث '+(when||(LEDGER.date?dayLabel(LEDGER.date):'—'))+'.';
+      creditNote.style.color='';
     }
-    creditNote.textContent = (stale?'رقم الأجل قديم — من دفتر يوم '+(LEDGER.date?dayLabel(LEDGER.date):'—')+'. افتح دفتر الأواجل عشان يتحدّث.':'رقم الأجل جاي من دفتر الأواجل، آخر تحديث '+(LEDGER.date?dayLabel(LEDGER.date):'—')+'.');
-    creditNote.style.color = stale ? '#e8b04b' : '';
   } else {
     creditNote.textContent='رقم الأجل مش ظاهر. افتح دفتر الأواجل مرة على التليفون ده وهيتحدّث لوحده.';
     creditNote.style.color='';
