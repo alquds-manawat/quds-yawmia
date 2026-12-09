@@ -268,6 +268,7 @@ html,body{margin:0;min-height:100%;background:#0f1722}
             <button class="ym-chip on" type="button" id="ymSumWa">ابعت واتساب</button>
             <button class="ym-chip" type="button" id="ymSumCopy">انسخ الكلام</button>
           </div>
+          <div class="ym-note-line">النجوم اللي حوالين العناوين بتطلع عريض في واتساب.</div>
           <div class="ym-note-line" id="ymSumMsg"></div>
         </div>
       </div>
@@ -451,7 +452,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-09zg';
+var BUILD='2026-12-09zh';
 var CAP_WALLETS_OPEN=false, EXP_OPEN=false;
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, SERVER_SRC=false, LEDGER=null;
 
@@ -2226,6 +2227,7 @@ function init(){
     if(!box||!ta) return;
     ta.value=daySummaryText();
     box.hidden=false;
+    try{ ta.style.height='auto'; ta.style.height=(ta.scrollHeight+10)+'px'; }catch(e){}
     if(msg){ msg.style.color=''; msg.textContent='راجعه الأول، وبعدين ابعته واتساب أو انسخه.'; }
     try{ box.scrollIntoView({block:'nearest'}); }catch(e){}
   });
