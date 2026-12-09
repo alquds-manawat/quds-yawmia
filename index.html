@@ -451,7 +451,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-09ze';
+var BUILD='2026-12-09zf';
 var CAP_WALLETS_OPEN=false, EXP_OPEN=false;
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, SERVER_SRC=false, LEDGER=null;
 
@@ -1293,6 +1293,27 @@ function dailyUsedFor(w){
   return t;
 }
 function pctTxt(p){ return (Math.round(p*10)/10).toFixed(1)+'%'; }
+/* تنبيه الليمت: لما الفاضل يوصل 5000 أو أقل، نقول الرقم بالظبط قبل ما يحوّل */
+var LIMIT_WARN=5000;
+function limitWarn(w, extra){
+  if(!w) return '';
+  var out=[], add=Number(extra)||0;
+  var lim=walletLimitFor(w);
+  if(lim&&lim.l!=null&&!lim.stale){
+    var after=Number(lim.l)-add;
+    if(Number(lim.l)<=LIMIT_WARN||after<=LIMIT_WARN){
+      out.push('فاضل في ليمت الشهر '+fmt(lim.l)+(add?' — وبعد العملية دي يبقى '+fmt(Math.max(0,after)):''));
+    }
+  }
+  var dl=dailyLimitFor(w);
+  if(dl){
+    var rem=Math.max(0,dl-dailyUsedFor(w)), afterD=rem-add;
+    if(rem<=LIMIT_WARN||afterD<=LIMIT_WARN){
+      out.push('فاضل في ليمت اليوم '+fmt(rem)+(add?' — وبعد العملية دي يبقى '+fmt(Math.max(0,afterD)):''));
+    }
+  }
+  return out.join(' · ');
+}
 function limRow(w){
   var out='';
   var lim=walletLimitFor(w);
@@ -1315,6 +1336,8 @@ function limRow(w){
       '<span class="ym-limbar"><i style="width:'+p2.toFixed(1)+'%"></i></span>'+
       '<b class="ym-limval">'+fmt2(rem)+' · '+pctTxt(p2)+'</b></div>';
   }
+  var ww=limitWarn(w,'');
+  if(ww) out+='<div class="ym-note-line" style="color:#e8b04b">⚠ '+esc(ww)+'</div>';
   return out;
 }
 function instaWhenTxt(){
@@ -2033,6 +2056,11 @@ function addOp(){
   var d=dayRec(DAY||todayIso(),true);
   if(d.closedAt){ if(msg) msg.textContent='اليوم ده مقفول. افتحه الأول لو عايز تضيف.'; return; }
   if(!d.ops) d.ops=[];
+  if(limCounts(OP_KIND)){
+    var wOp=activeWallets().filter(function(x){ return wKey(x.id)===OP_WALLET; })[0]||null;
+    var lw=limitWarn(wOp,T);
+    if(lw&&!confirm('⚠ '+lw+'\n\nتكمل العملية؟')) return;
+  }
   d.ops.push({id:'op'+String(Date.now()).slice(-7),wallet:OP_WALLET,kind:OP_KIND,transferred:T,paid:P,ts:Date.now()});
   if(tEl) tEl.value='';
   if(pEl) pEl.value='';
