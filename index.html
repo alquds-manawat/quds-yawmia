@@ -97,6 +97,7 @@ html,body{margin:0;min-height:100%;background:#0f1722}
 .ym-hist .plus{color:#7fe0a3;font-weight:800}
 .ym-hist .minus{color:#ff9b9b;font-weight:800}
 .ym-brand{text-align:center;color:#5f7386;font-size:12px;padding:20px 18px 30px;margin-top:auto}
+#ymApp{padding-bottom:84px}
 .ym-bottomnav{position:fixed;left:0;right:0;bottom:0;display:flex;background:#0e1720;border-top:1px solid #22303f;z-index:60;padding:4px 0 calc(4px + env(safe-area-inset-bottom))}
 .ym-navbtn{flex:1;background:none;border:0;color:#8ba0b4;font-family:inherit;font-size:11px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .ym-navbtn.is-on{color:#e8c15a}
@@ -420,7 +421,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-09t';
+var BUILD='2026-12-09u';
 var CAP_WALLETS_OPEN=false, EXP_OPEN=false;
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, SERVER_SRC=false, LEDGER=null;
 
