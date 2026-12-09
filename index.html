@@ -389,7 +389,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-09i';
+var BUILD='2026-12-09j';
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, SERVER_SRC=false, LEDGER=null;
 
 function blankJournal(){
@@ -756,15 +756,52 @@ function readLedgerSummary(){
   return null;
 }
 /* فلوس الناس اللي جابت النهارده — بتيجي من الدفتر (دفتر الأواجل) ومبنحفظش ليها نسخة تانية هنا */
+var PAY_URL='https://alquds-manawat.github.io/quds-daftar-k7p2/payments.json';
+var LS_PAY='ym_pay_v1';
+var PAY=null;
+function payCached(){ try{ return JSON.parse(localStorage.getItem(LS_PAY)||'null'); }catch(e){ return null; } }
+function payList(){
+  if(PAY&&PAY.payments) return PAY.payments;
+  var c=payCached();
+  if(c&&c.payments) return c.payments;
+  var s=readLedgerSummary();
+  return (s&&s.payments)||[];
+}
+function fetchPayments(){
+  if(typeof fetch!=='function') return Promise.resolve(payList());
+  return fetch(PAY_URL+'?cb='+Date.now(),{cache:'no-store'}).then(function(r){
+    if(!r.ok) throw new Error('pay '+r.status);
+    return r.json();
+  }).then(function(j){
+    var p=(j&&j.payments)||[];
+    PAY={at:Date.now(),payments:p};
+    try{ localStorage.setItem(LS_PAY,JSON.stringify(PAY)); }catch(e){}
+    return p;
+  }).catch(function(){ return payList(); });
+}
 function ledgerPaidFor(iso){
-  var s=readLedgerSummary(), out={total:0,items:[]};
-  if(!s||!s.payments||!s.payments.length) return out;
-  s.payments.forEach(function(p){
+  var out={total:0,items:[]};
+  var list=payList()||[];
+  if(!list.length) return out;
+  var d=dayRec(iso,false), manual=[];
+  ((d&&d.entries)||[]).forEach(function(e){ if(e&&e.type==='in'&&e.channel==='cash') manual.push(e); });
+  var used={};
+  list.forEach(function(p){
     if(!p) return;
     if(String(p.day||'')!==String(iso)) return;
     var a=Number(p.amount)||0;
     if(!a) return;
-    out.items.push({name:String(p.name||''),amount:a});
+    /* الدفتر بيبعت اليوم والمبلغ بس (مفيش أسماء في ملف عام)، فالمطابقة على المبلغ:
+       لو هو سجّلها «داخل» بإيده، بتتحسب مرة واحدة بس */
+    var dup=null;
+    for(var i=0;i<manual.length;i++){
+      var e=manual[i];
+      if(used[e.id]) continue;
+      if(Math.abs((Number(e.amount)||0)-a)>0.004) continue;
+      dup=e; break;
+    }
+    if(dup){ used[dup.id]=1; out.items.push({amount:a,dup:true}); return; }
+    out.items.push({amount:a,dup:false});
     out.total+=a;
   });
   return out;
@@ -890,6 +927,9 @@ function showApp(){
   LEDGER=readLedgerSummary();
   paintCap();
   paintDay();
+  fetchPayments().then(function(){ paintCap(); paintDay(); }).catch(function(){});
+  setInterval(function(){ fetchPayments().then(function(){ paintCap(); paintDay(); }).catch(function(){}); },10*60*1000);
+  document.addEventListener('visibilitychange',function(){ if(!document.hidden){ fetchPayments().then(function(){ paintCap(); paintDay(); }).catch(function(){}); } });
   tryAutoOld();
 }
 
@@ -1124,8 +1164,9 @@ function paintDay(){
       ((d&&d.ops)||[]).forEach(function(o){ if(o.noCash) nCredit++; });
       if(nCredit) rows.push('<div class="ym-note-line">فيه '+nCredit+' عملية آجلة مش بتحرّك الدرج.</div>');
       if(lp&&lp.total){
-        rows.push('<div class="ym-note-line">داخل الدرج من الدفتر (الناس اللي جابت النهارده): '+fmt(lp.total)+' — '+
-          lp.items.map(function(it){ return esc(it.name||'')+' '+fmt(it.amount); }).join(' · ')+'</div>');
+        rows.push('<div class="ym-note-line">داخل الدرج من الدفتر النهارده: '+fmt(lp.total)+'. الجابات بتيجي من الدفتر لوحدها، متسجّلهاش «داخل» تاني.</div>');
+      } else if(lp&&lp.items&&lp.items.length){
+        rows.push('<div class="ym-note-line">جابات النهارده من الدفتر ('+fmt(lp.items.reduce(function(s,it){ return s+(Number(it.amount)||0); },0))+') مسجّلة عندك «داخل» يدوي، فمش محسوبة مرتين.</div>');
       }
     }
   });
