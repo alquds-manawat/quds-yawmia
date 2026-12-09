@@ -104,8 +104,10 @@ html,body{margin:0;min-height:100%;background:#0f1722}
 .ym-navbtn svg{width:22px;height:22px;display:block}
 .ym-taprow{cursor:pointer}
 .ym-caret{font-size:10px;color:#8ba0b4;margin-inline-start:4px}
-.ym-limrow{display:flex;align-items:center;gap:8px;padding:0 0 9px;margin-top:-3px;font-size:11.5px;color:#8fa4b8}
-.ym-limbar{flex:1 1 auto;height:6px;border-radius:4px;background:#1b2735;overflow:hidden;display:block;min-width:44px}
+.ym-limrow{display:flex;align-items:center;gap:6px;padding:0 0 3px;font-size:11px;color:#8fa4b8}
+.ym-limrow.last{padding-bottom:9px}
+.ym-limlbl{flex:0 1 auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:54%}
+.ym-limbar{flex:1 1 36px;height:5px;border-radius:4px;background:#1b2735;overflow:hidden;display:block;min-width:30px}
 .ym-limbar i{display:block;height:100%;background:#4caf7d;border-radius:4px}
 .ym-limbar.unk i{background:#5b6b7a;width:100%!important}
 .ym-limval{font-size:12px;font-weight:800;color:#dfe8f0;white-space:nowrap}
@@ -297,6 +299,14 @@ html,body{margin:0;min-height:100%;background:#0f1722}
         <div class="ym-note-line">المحافظ الإلكترونية بتجمع محافظك اللي تحت. انستاباي والمكن و ماي فوري كل واحد لوحده.</div>
       </div>
       <div class="ym-card">
+        <div class="ym-card-title">ليمت التحويل اليومي</div>
+        <div class="ym-row sub"><span>لكل محفظة في اليوم</span>
+          <input id="ymDailyLimit" class="ym-input" inputmode="numeric" placeholder="0" aria-label="ليمت التحويل اليومي لكل محفظة"></div>
+        <button id="ymDailyLimitSave" class="ym-btn-ghost" type="button">احفظ الليمت اليومي</button>
+        <div class="ym-note-line" id="ymDailyLimitMsg"></div>
+        <div class="ym-note-line">الرقم ده رقمك إنت، مش من التطبيق القديم. بيتحسب على الإيداع بس (بالمحول) وبيتصفّر كل يوم، والسحب مش بياخد منه.</div>
+      </div>
+      <div class="ym-card">
         <div class="ym-card-title">محافظ المحل</div>
         <div id="ymWalletList"></div>
         <div class="ym-row sub"><span>ضيف محفظة</span><b></b></div>
@@ -427,7 +437,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-09w';
+var BUILD='2026-12-09x';
 var CAP_WALLETS_OPEN=false, EXP_OPEN=false;
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, SERVER_SRC=false, LEDGER=null;
 
@@ -1100,13 +1110,52 @@ function walletLimitFor(w){
   var stale=!!(r&&r.slice(0,7)!==todayIso().slice(0,7));
   return {l:l,r:r,stale:stale};
 }
+/* اتجاه الليمت في مكان واحد: 'deposit' = الإيداع بس (كلامه)، 'both' = الاتجاهين */
+var LIMIT_DIR='deposit';
+function limCounts(kind){
+  if(LIMIT_DIR==='both') return kind==='deposit'||kind==='withdraw';
+  return kind==='deposit';
+}
+function dailyLimitFor(w){
+  var L=(J&&J.dailyLimit)||{}, key=wKey(w&&w.id), ov=(L.w||{})[key];
+  if(ov!=null&&ov!==''){ var o=Number(ov); if(isFinite(o)&&o>0) return o; }
+  var d=Number(L.def);
+  return (isFinite(d)&&d>0)?d:null;
+}
+function dailyUsedFor(w){
+  var iso=todayIso(), d=(J&&J.days&&J.days[iso])||null, key=wKey(w&&w.id), t=0;
+  if(!d) return 0;
+  (d.ops||[]).forEach(function(o){
+    if(!o||o.wallet!==key) return;
+    if(!limCounts(o.kind)) return;
+    t+=Number(o.transferred)||0;
+  });
+  return t;
+}
+function pctTxt(p){ return (Math.round(p*10)/10).toFixed(1)+'%'; }
 function limRow(w){
+  var out='';
   var lim=walletLimitFor(w);
-  if(!lim) return '<div class="ym-limrow"><span>فاضل من الليمت</span><b class="ym-limval">مش معروف</b></div>';
-  var pct=Math.max(0,Math.min(100,lim.l/LIMIT_CAP*100));
-  var ptxt=(Math.round(pct*10)/10).toFixed(1)+'%';
-  var tail=lim.stale?' <span class="ym-baltag">الشهر اللي فات</span>':'';
-  return '<div class="ym-limrow"><span>فاضل من الليمت</span><span class="ym-limbar"><i style="width:'+pct.toFixed(1)+'%"></i></span><b class="ym-limval">'+fmt2(lim.l)+' · '+ptxt+'</b>'+tail+'</div>';
+  if(!lim){
+    out+='<div class="ym-limrow"><span class="ym-limlbl">فاضل من ليمت الشهر<span class="ym-baltag">التطبيق القديم</span></span><b class="ym-limval">مش معروف</b></div>';
+  } else {
+    var pct=Math.max(0,Math.min(100,lim.l/LIMIT_CAP*100));
+    var tail=lim.stale?' <span class="ym-baltag">الشهر اللي فات</span>':'';
+    out+='<div class="ym-limrow"><span class="ym-limlbl">فاضل من ليمت الشهر<span class="ym-baltag">التطبيق القديم</span></span>'+
+      '<span class="ym-limbar"><i style="width:'+pct.toFixed(1)+'%"></i></span>'+
+      '<b class="ym-limval">'+fmt2(lim.l)+' · '+pctTxt(pct)+'</b>'+tail+'</div>';
+  }
+  var dl=dailyLimitFor(w);
+  if(!dl){
+    out+='<div class="ym-limrow last"><span class="ym-limlbl">فاضل من ليمت اليوم<span class="ym-baltag">إعدادك</span></span><b class="ym-limval">مش متحدد</b></div>';
+  } else {
+    var used=dailyUsedFor(w), rem=Math.max(0,dl-used);
+    var p2=Math.max(0,Math.min(100,rem/dl*100));
+    out+='<div class="ym-limrow last"><span class="ym-limlbl">فاضل من ليمت اليوم<span class="ym-baltag">إعدادك</span></span>'+
+      '<span class="ym-limbar"><i style="width:'+p2.toFixed(1)+'%"></i></span>'+
+      '<b class="ym-limval">'+fmt2(rem)+' · '+pctTxt(p2)+'</b></div>';
+  }
+  return out;
 }
 function paintCap(){
   if(!J) return;
@@ -1129,7 +1178,7 @@ function paintCap(){
         rows.push(limRow(w));
       });
       if(!ws.length) rows.push('<div class="ym-row sub"><span>مفيش محافظ متسجلة</span><b>—</b></div>');
-      if(ws.length) rows.push('<div class="ym-note-line">فاضل من الليمت بيتحسب على الإيداع بس (بالمحول) وبيتصفّر أول الشهر زي التطبيق القديم؛ السحب مش بياخد منه. الرصيد حاجة تانية.</div>');
+      if(ws.length) rows.push('<div class="ym-note-line">ليمت الشهر بيتقرأ من التطبيق القديم (فاضل من 200,000، وبيتصفّر أول الشهر). ليمت اليوم رقمك إنت من الإعدادات. الاتنين بيتحسبوا على الإيداع بس (بالمحول)، والسحب مش بياخد منهم. الرصيد حاجة تانية.</div>');
       if(ws.length){
         var oa=J.oldApp||{}, wt=Number(oa.wAt||oa.at)||0, hh='';
         if(wt){
@@ -1216,6 +1265,8 @@ function paintCap(){
 function migrateJournal(){
   if(!J) return;
   var changed=false, chs=J.channels||null;
+  if(!J.dailyLimit||typeof J.dailyLimit!=='object'){ J.dailyLimit={def:60000,w:{}}; }
+  if(!J.dailyLimit.w||typeof J.dailyLimit.w!=='object'){ J.dailyLimit.w={}; }
   if(chs){
     var keep={};
     CHANNELS.forEach(function(c){ keep[c.id]=(chs[c.id]!==false); });
@@ -1474,7 +1525,25 @@ function paintHistory(){
       '<span>'+fmt(cnt)+' / '+fmt(exp)+' <b class="'+cls+'">'+txt+'</b></span></div>';
   }).join('');
 }
+function saveDailyLimit(){
+  var el=document.getElementById('ymDailyLimit'), msg=document.getElementById('ymDailyLimitMsg');
+  if(!J||!el) return;
+  var v=num(el.value);
+  if(!(v>0)){ if(msg) msg.textContent='اكتب رقم أكبر من صفر.'; return; }
+  J.dailyLimit=J.dailyLimit||{def:0,w:{}};
+  J.dailyLimit.def=v;
+  saveJournal().then(function(){
+    paintDailyLimit(); paintCap();
+    if(msg) msg.textContent='اتحفظ: '+fmt2(v)+' في اليوم لكل محفظة.';
+  });
+}
+function paintDailyLimit(){
+  var el=document.getElementById('ymDailyLimit'); if(!el||!J) return;
+  var L=J.dailyLimit||{}, d=Number(L.def);
+  el.value=(isFinite(d)&&d>0)?String(Math.round(d)):'';
+}
 function paintWallets(){
+  paintDailyLimit();
   var el=document.getElementById('ymWalletList');
   if(!el) return;
   var ws=(J&&J.wallets)||[];
@@ -1782,6 +1851,10 @@ function init(){
       t=t.parentNode;
     }
   });
+  var dls=document.getElementById('ymDailyLimitSave');
+  if(dls){ dls.addEventListener('click',saveDailyLimit); }
+  var dli=document.getElementById('ymDailyLimit');
+  if(dli){ dli.addEventListener('keydown',function(ev){ if(ev.key==='Enter') saveDailyLimit(); }); }
   document.getElementById('ymPrev').addEventListener('click',function(){ DAY=addDays(DAY||todayIso(),-1); paintDay(); });
   document.getElementById('ymNext').addEventListener('click',function(){
     var n=addDays(DAY||todayIso(),1); if(n>todayIso()) n=todayIso(); DAY=n; paintDay(); });
