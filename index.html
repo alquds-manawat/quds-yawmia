@@ -104,6 +104,12 @@ html,body{margin:0;min-height:100%;background:#0f1722}
 .ym-navbtn svg{width:22px;height:22px;display:block}
 .ym-taprow{cursor:pointer}
 .ym-caret{font-size:10px;color:#8ba0b4;margin-inline-start:4px}
+.ym-limrow{display:flex;align-items:center;gap:8px;padding:0 0 9px;margin-top:-3px;font-size:11.5px;color:#8fa4b8}
+.ym-limbar{flex:1 1 auto;height:6px;border-radius:4px;background:#1b2735;overflow:hidden;display:block;min-width:44px}
+.ym-limbar i{display:block;height:100%;background:#4caf7d;border-radius:4px}
+.ym-limbar.unk i{background:#5b6b7a;width:100%!important}
+.ym-limval{font-size:12px;font-weight:800;color:#dfe8f0;white-space:nowrap}
+.ym-baltag{font-size:10.5px;color:#6f8598;margin-inline-start:5px}
 .ym-collapsed #ymExpectedRows{display:none}
 </style>
 </head>
@@ -421,7 +427,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-09u';
+var BUILD='2026-12-09v';
 var CAP_WALLETS_OPEN=false, EXP_OPEN=false;
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, SERVER_SRC=false, LEDGER=null;
 
@@ -574,7 +580,9 @@ function fmt2(n){
   var v=Math.round((Number(n)||0)*100)/100;
   try{ return new Intl.NumberFormat('en-US',{maximumFractionDigits:2}).format(v); }catch(e){ return String(v); }
 }
+var WLIM={};
 function fbWallets(){
+  WLIM={};
   return fetch(FB_BASE+'/wallet?pageSize=100&key='+FB_KEY,{cache:'no-store'}).then(function(r){
     if(!r.ok) throw new Error('wallet '+r.status);
     return r.json();
@@ -583,7 +591,11 @@ function fbWallets(){
     ((j&&j.documents)||[]).forEach(function(d){
       var f=d.fields||{};
       var n=fbDigits(fbVal(f.phoneNumber));
-      if(n&&n.length>=8&&!fbGone(n)) out[n]=r2(fbVal(f.walletAmount));
+      if(n&&n.length>=8&&!fbGone(n)){
+        out[n]=r2(fbVal(f.walletAmount));
+        var lv=fbVal(f.walletLimit);
+        WLIM[n]={l:(lv==null||lv===''?null:r2(lv)),r:String(fbVal(f.lastResetDate)||'')};
+      }
     });
     return out;
   });
@@ -756,10 +768,10 @@ function importOldApp(silent){
     var ownAt={};
     (J.wallets||[]).forEach(function(w){ ownAt[wKey(w.id)]=ownEffect(d,wKey(w.id)); });
     if(fwBal){
-      J.oldApp={at:Date.now(),wAt:Date.now(),day:iso,wallets:fwBal,ownAt:ownAt,override:{},maxSvc:mxSvc,incAt:Date.now()};
+      J.oldApp={at:Date.now(),wAt:Date.now(),day:iso,wallets:fwBal,limit:WLIM,ownAt:ownAt,override:{},maxSvc:mxSvc,incAt:Date.now()};
     } else {
       var keep=(prev||{});
-      J.oldApp={at:Date.now(),wAt:keep.wAt,day:iso,wallets:keep.wallets,ownAt:keep.ownAt,override:keep.override||{},maxSvc:mxSvc,incAt:Date.now()};
+      J.oldApp={at:Date.now(),wAt:keep.wAt,day:iso,wallets:keep.wallets,limit:keep.limit||null,ownAt:keep.ownAt,override:keep.override||{},maxSvc:mxSvc,incAt:Date.now()};
     }
     return saveJournal().then(function(){
       try{ paintCap(); }catch(e){}
@@ -1076,6 +1088,24 @@ function currentCash(ch){
   if(v<0&&!typed) v=0;
   return v;
 }
+var LIMIT_CAP=200000;
+function walletLimitFor(w){
+  var oa=(J&&J.oldApp)||{}, m=oa.limit||{};
+  var n=fbDigits(w&&w.number); if(!n) return null;
+  var e=m[n]; if(!e||e.l==null) return null;
+  var l=Number(e.l); if(!isFinite(l)) return null;
+  var r=String(e.r||'');
+  var stale=!!(r&&r.slice(0,7)!==todayIso().slice(0,7));
+  return {l:l,r:r,stale:stale};
+}
+function limRow(w){
+  var lim=walletLimitFor(w);
+  if(!lim) return '<div class="ym-limrow"><span>فاضل من الليمت</span><b class="ym-limval">مش معروف</b></div>';
+  var pct=Math.max(0,Math.min(100,lim.l/LIMIT_CAP*100));
+  var ptxt=(Math.round(pct*10)/10).toFixed(1)+'%';
+  var tail=lim.stale?' <span class="ym-baltag">الشهر اللي فات</span>':'';
+  return '<div class="ym-limrow"><span>فاضل من الليمت</span><span class="ym-limbar"><i style="width:'+pct.toFixed(1)+'%"></i></span><b class="ym-limval">'+fmt2(lim.l)+' · '+ptxt+'</b>'+tail+'</div>';
+}
 function paintCap(){
   if(!J) return;
   LEDGER=readLedgerSummary();
@@ -1092,10 +1122,12 @@ function paintCap(){
       }
       ws.forEach(function(w){
         var v=currentCash(wKey(w.id));
-        rows.push('<div class="ym-row sub"><span>'+esc(walletLabel(w))+'</span>'+
+        rows.push('<div class="ym-row sub"><span>'+esc(walletLabel(w))+'<span class="ym-baltag">رصيد</span></span>'+
           '<input class="ym-input ym-bal" data-ch="'+wKey(w.id)+'" inputmode="numeric" value="'+fmt(v)+'" aria-label="رصيد '+esc(walletLabel(w))+'"></div>');
+        rows.push(limRow(w));
       });
       if(!ws.length) rows.push('<div class="ym-row sub"><span>مفيش محافظ متسجلة</span><b>—</b></div>');
+      if(ws.length) rows.push('<div class="ym-note-line">فاضل من الليمت بيتحسب على الإيداع بس (بالمحول) وبيتصفّر أول الشهر زي التطبيق القديم؛ السحب مش بياخد منه. الرصيد حاجة تانية.</div>');
       if(ws.length){
         var oa=J.oldApp||{}, wt=Number(oa.wAt||oa.at)||0, hh='';
         if(wt){
