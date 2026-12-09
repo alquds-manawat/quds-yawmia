@@ -389,7 +389,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-09c';
+var BUILD='2026-12-09d';
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, SERVER_SRC=false, LEDGER=null;
 
 function blankJournal(){
@@ -658,10 +658,16 @@ function importOldApp(silent){
         if(!cur.wallet&&w){ cur.wallet=w; did=true; }
         if(did) changed++;
       } else {
-        d.ops.push({id:id,wallet:w,kind:kind,transferred:transferred,paid:paid,label:label,src:'old',from:from,ts:Date.parse(at)||Date.now()});
+        d.ops.push({id:id,wallet:w,num:num||null,kind:kind,transferred:transferred,paid:paid,label:label,src:'old',from:from,ts:Date.parse(at)||Date.now()});
         added++;
       }
     }
+    var prev=(J.oldApp&&J.oldApp.wallets)?J.oldApp:null;
+    dropGoneWallets();
+    /* المحافظ تتسجّل قبل العمليات، عشان كل عملية تلاقي محفظتها من أول قراءة */
+    var addedW=ensureOldWallets(fwBal);
+    /* ولو عملية اتسجلت قبل كده من غير محفظة، بنربطها بمحفظتها لو رقمها موجود */
+    (d.ops||[]).forEach(function(o){ if(o&&!o.wallet&&o.num){ var w2=walletForNumber(o.num); if(w2) o.wallet=w2; } });
     svcRows.forEach(function(r){
       applyOp('fb:s:'+r.docId, fbKind(r.type, r.money-r.cost), r.cost, r.money, r.type, 'svc', r.number, r.at);
       svcMerged++;
@@ -670,9 +676,6 @@ function importOldApp(silent){
       applyOp('fb:'+r.docId, fbKind(r.type, r.profit), r.cost, r.price, r.type, 'bal', null, r.at);
       balMerged++;
     });
-    var prev=(J.oldApp&&J.oldApp.wallets)?J.oldApp:null;
-    dropGoneWallets();
-    var addedW=ensureOldWallets(fwBal);
     var ownAt={};
     (J.wallets||[]).forEach(function(w){ ownAt[wKey(w.id)]=ownEffect(d,wKey(w.id)); });
     if(fwBal){
@@ -1299,12 +1302,14 @@ function paintOps(iso){
   var list=document.getElementById('ymOpList');
   if(list){
     var ops=(d&&d.ops)||[];
-    list.innerHTML=ops.length?ops.map(function(o){
+    var noWallet=ops.filter(function(o){ return o&&!o.wallet&&o.from!=='bal'; }).length;
+    var warn=noWallet?'<div class="ym-note-line" style="color:#e8b04b">فيه '+noWallet+' عملية من غير محفظة. اختار المحفظة من القائمة اللي تحت العملية عشان تتحسب صح.</div>':'';
+    list.innerHTML=warn+(ops.length?ops.map(function(o){
       var prof=(Number(o.paid)||0)-(Number(o.transferred)||0);
       var cls=prof>0?'plus':(prof<0?'minus':'');
       var tag=o.wallet?esc(chLabel(o.wallet)):'بدون محفظة';
       var pick='';
-      if(o.src==='old'&&!o.wallet&&ws.length){
+      if(o.src==='old'&&!o.wallet&&o.from!=='bal'&&ws.length){
         pick='<select class="ym-input ym-op-pick" data-opwallet="'+esc(o.id)+'"><option value="">اختار المحفظة (اختياري)</option>'+
           ws.map(function(w){ return '<option value="'+esc(wKey(w.id))+'">'+esc(walletLabel(w))+'</option>'; }).join('')+'</select>';
       }
@@ -1315,7 +1320,7 @@ function paintOps(iso){
         '<span class="ym-mv-note">محول '+fmt(o.transferred)+' · مدفوع '+fmt(o.paid)+' · ربح <b class="'+cls+'">'+fmt(prof)+'</b></span>'+
         pick+
         '</div><button class="ym-del" type="button" data-opdel="'+esc(o.id)+'" aria-label="امسح">✕</button></div>';
-    }).join(''):'<div class="ym-empty">مفيش عمليات النهارده</div>';
+    }).join(''):'<div class="ym-empty">مفيش عمليات النهارده</div>');
   }
   var pr=document.getElementById('ymOpProfit');
   if(pr){ pr.textContent=money(dayProfit(iso)); }
