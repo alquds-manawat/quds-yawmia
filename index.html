@@ -155,16 +155,18 @@ html,body{margin:0;min-height:100%;background:#0f1722}
     <!-- ================= رأس المال ================= -->
     <div id="ymViewCap">
       <div class="ym-hero">
-        <div class="ym-hero-label">رأس المال الثابت</div>
+        <div class="ym-hero-label">المفروض يكون معاك</div>
         <div class="ym-hero-amt" id="ymCapTotal">— <small>ج.م</small></div>
         <div class="ym-hero-line" id="ymCapLine"></div>
         <div class="ym-hero-line" id="ymCapDiff"></div>
+        <div class="ym-hero-line" id="ymCapProfit"></div>
       </div>
       <div class="ym-card">
         <div class="ym-card-title">المكوّنات — والموجود في كل مكان</div>
         <div id="ymCapRows"></div>
-        <div class="ym-note-line">الأرقام دي هي اللي موجودة في كل مكان دلوقتي، ومجموعها هو اللي بيتقارن برأس المال الثابت. الرقم الثابت بتحطه انت مرة واحدة، ومش بيتحسب من الأرصدة.</div>
+        <div class="ym-note-line">الأرقام دي هي اللي موجودة في كل مكان دلوقتي، ومجموعها هو اللي بيتقارن بـ«المفروض يكون معاك». رأس المال الثابت بتحطه انت مرة واحدة، ومش بيتحسب من الأرصدة.</div>
         <div class="ym-note-line" id="ymCreditNote"></div>
+        <div class="ym-note-line" id="ymBaseNote"></div>
       </div>
       <div class="ym-card">
         <div class="ym-card-title">المحل عليه (اختياري)</div>
@@ -485,7 +487,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-10zf';
+var BUILD='2026-12-10zg';
 var CAP_WALLETS_OPEN=false, EXP_OPEN=false;
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, SERVER_SRC=false, LEDGER=null;
 var OUT_KIND='shop', WIZ={step:1,vals:{}}, WIZ_STEPS=4;
@@ -1007,7 +1009,7 @@ function incOldApp(){
 function saveJournal(){
   if(!KEY||!J) return Promise.resolve(false);
   var iv=rnd(12);
-  var plain=new TextEncoder().encode(JSON.stringify({v:J.v,channels:J.channels,wallets:(J.wallets||[]),days:J.days,owed:(OWED||{amount:0,note:''}),oldApp:(J.oldApp||{}),capitalTarget:Number(J.capitalTarget)||0}));
+  var plain=new TextEncoder().encode(JSON.stringify({v:J.v,channels:J.channels,wallets:(J.wallets||[]),days:J.days,owed:(OWED||{amount:0,note:''}),oldApp:(J.oldApp||{}),capitalTarget:Number(J.capitalTarget)||0,profitBase:Number(J.profitBase)||0,baseNote:!!J.baseNote}));
   return crypto.subtle.encrypt({name:'AES-GCM',iv:iv},KEY,plain).then(function(ct){
     var rec={v:1,iter:ITER,salt:J._saltB64,iv:b64(iv),ct:b64(new Uint8Array(ct)),at:Date.now()};
     try{ localStorage.setItem(LS_J,JSON.stringify(rec)); return true; }catch(e){ return false; }
@@ -1189,6 +1191,8 @@ function unlockWith(pin,fresh){
        days:(srv.payload.days||{}),
        oldApp:(srv.payload.oldApp||{}),
        capitalTarget:Number(srv.payload.capitalTarget)||0,
+       profitBase:(srv.payload.profitBase==null?undefined:Number(srv.payload.profitBase)||0),
+       baseNote:!!srv.payload.baseNote,
        _saltB64:srv.rec.salt};
     migrateJournal();
     SERVER_SRC=true;
@@ -1492,19 +1496,33 @@ function paintCap(){
   rows.unshift('<div class="ym-row"><span>رأس المال الثابت</span>'+
     '<input class="ym-input ym-capset" id="ymCapTarget" inputmode="numeric" value="'+(target?fmt(target):'')+'" placeholder="اكتب رأس المال" aria-label="رأس المال الثابت"></div>');
   document.getElementById('ymCapRows').innerHTML=rows.join('');
-  document.getElementById('ymCapTotal').innerHTML=(target?fmt(target):'—')+' <small>ج.م</small>';
-  document.getElementById('ymCapLine').textContent='الموجود في كل مكان دلوقتي: '+fmt(total)+' ج.م';
-  var dEl=document.getElementById('ymCapDiff');
+  var tIso=todayIso();
+  var pA=profitAccAll(), wA=withdrawAccAll(), exp=expectedNow();
+  document.getElementById('ymCapTotal').innerHTML=(target?fmt(exp):'—')+' <small>ج.م</small>';
+  document.getElementById('ymCapLine').textContent=target
+    ? 'رأس المال '+fmt(target)+' + أرباح '+fmt(pA)+' − سحب '+fmt(wA)
+    : 'اكتب رأس المال الثابت في الخانة اللي تحت عشان يتحسب.';
+  var dEl=document.getElementById('ymCapDiff'), pEl=document.getElementById('ymCapProfit');
   if(!target){
-    dEl.textContent='اكتب رأس المال الثابت في الخانة اللي تحت عشان تشوف الفرق.';
+    dEl.textContent='المفروض يكون معاك = رأس المال + الأرباح المتراكمة − السحب.';
     dEl.style.color='#9c8a68';
+    if(pEl){ pEl.textContent=''; }
   } else {
-    var diff=target-total;
-    var perC=personalTotal(todayIso());
-    var profit=(-diff)+perC;
-    if(Math.abs(profit)<0.5){ dEl.textContent='مطابق — اللي موجود هو رأس المال بالظبط.'; dEl.style.color='#7fe0a3'; }
-    else if(profit>0){ dEl.textContent='مكسب اليوم: '+fmt(profit)+' ج.م'+(perC?' (منها '+fmt(perC)+' سحب شخصي)':''); dEl.style.color='#7fe0a3'; }
-    else { dEl.textContent='عجز: '+fmt(-profit)+' ج.م'; dEl.style.color='#ff9b9b'; }
+    var gap=total-exp;
+    dEl.textContent='الموجود فعلاً: '+fmt(total)+' ج.م — '+(Math.abs(gap)<0.5?'مطابق':(gap>0?'زيادة '+fmt(gap)+' ج.م':'ناقص '+fmt(-gap)+' ج.م'));
+    dEl.style.color=(gap<-0.5?'#ff9b9b':'#7fe0a3');
+    var perC=personalTotal(tIso);
+    var profit=dayProfitAt(tIso,total);
+    if(pEl){
+      if(Math.abs(profit)<0.5){ pEl.textContent='مكسب اليوم: مطابق'; pEl.style.color='#7fe0a3'; }
+      else if(profit>0){ pEl.textContent='مكسب اليوم: '+fmt(profit)+' ج.م'+(perC?' (منها '+fmt(perC)+' سحب شخصي)':''); pEl.style.color='#7fe0a3'; }
+      else { pEl.textContent='عجز النهارده: '+fmt(-profit)+' ج.م'; pEl.style.color='#ff9b9b'; }
+    }
+  }
+  var bEl=document.getElementById('ymBaseNote');
+  if(bEl){
+    if(J.baseNote){ bEl.textContent='أرباح 1–9 ديسمبر من التطبيق القديم (9,931 ج.م) اتحسبت في سطر الأرباح المتراكمة، واتخصمت من رأس المال عشان ما تتحسبش مرتين. المجموع زي ما هو: '+fmt(capitalNow()+profitBase())+' ج.م.'; bEl.style.color='#e8d3a0'; }
+    else { bEl.textContent=''; }
   }
   var creditNote=document.getElementById('ymCreditNote');
   if(credit!==null){
@@ -1540,6 +1558,13 @@ function paintCap(){
 function migrateJournal(){
   if(!J) return;
   var changed=false, chs=J.channels||null;
+  /* أرباح 1–9 ديسمبر من التطبيق القديم: 9,931 كانت جوه رأس المال، فنقلناها لسطر الأرباح المتراكمة */
+  if(J.profitBase===undefined){
+    var ct0=Number(J.capitalTarget)||0;
+    if(ct0>9931){ J.profitBase=9931; J.capitalTarget=ct0-9931; J.baseNote=true; }
+    else { J.profitBase=0; }
+    changed=true;
+  }
   if(!J.insta||typeof J.insta!=='object'||!J.insta.accounts){
     /* حسابات انستاباي: الأرصدة دي اللي قالها هو الساعة 8:16 مساءً 9 ديسمبر، وبتتحرك من بعد الوقت ده بس */
     J.insta={mode:'per',accounts:[
@@ -1650,6 +1675,41 @@ function shopTotal(iso){
   return t;
 }
 
+/* ---------- الأرباح المتراكمة والسحب المتراكم ---------- */
+function profitBase(){ return Number(J&&J.profitBase)||0; }
+function bookedProfitOf(iso){ var d=dayRec(iso,false); return (d&&d.bookedProfit!=null)?Number(d.bookedProfit):null; }
+function profitAccBefore(iso){
+  var t=profitBase();
+  Object.keys((J&&J.days)||{}).forEach(function(k){ if(k<iso){ var b=bookedProfitOf(k); if(b!=null) t+=b; } });
+  return t;
+}
+function withdrawAccBefore(iso){
+  var t=0;
+  Object.keys((J&&J.days)||{}).forEach(function(k){ if(k<iso) t+=personalTotal(k); });
+  return t;
+}
+function profitAccAll(){
+  var t=profitBase();
+  Object.keys((J&&J.days)||{}).forEach(function(k){ var b=bookedProfitOf(k); if(b!=null) t+=b; });
+  return t;
+}
+function withdrawAccAll(){
+  var t=0;
+  Object.keys((J&&J.days)||{}).forEach(function(k){ t+=personalTotal(k); });
+  return t;
+}
+function capitalNow(){ return Number(J&&J.capitalTarget)||0; }
+/* المفروض يكون معاك في بداية اليوم ده (قبل أرباحه وسحبه) */
+function expectedStart(iso){ return capitalNow()+profitAccBefore(iso)-withdrawAccBefore(iso); }
+/* المفروض يكون معاك دلوقتي */
+function expectedNow(){ return capitalNow()+profitAccAll()-withdrawAccAll(); }
+/* مكسب اليوم: لو اليوم مقفول نرجع الرقم المسجل وقت الإقفال */
+function dayProfitAt(iso,actual){
+  var b=bookedProfitOf(iso);
+  if(b!=null) return b;
+  return (actual-expectedStart(iso))+personalTotal(iso);
+}
+
 /* ---------- ملخص اليوم ---------- */
 /* نفس حساب كارت «الموجود» بالظبط، عشان الملخص ما يخالفش الشاشة */
 function capSnapshot(){
@@ -1710,13 +1770,15 @@ function daySummaryText(){
   var target=Number(J.capitalTarget)||0;
   L.push('');
   if(target){
-    var diff=target-s.total;
     var perS=personalTotal(iso), shopS=shopTotal(iso);
-    var profitS=(-diff)+perS;
+    var profitS=dayProfitAt(iso,s.total);
     L.push('*رأس المال الثابت:* '+fmt(target));
+    L.push('*الأرباح المتراكمة:* '+fmt(profitAccAll())+' ج.م');
+    L.push('*السحب المتراكم:* '+fmt(withdrawAccAll())+' ج.م');
+    L.push('*المفروض يكون معاك:* '+fmt(expectedNow())+' ج.م');
     L.push('*مصروف المحل:* '+fmt(shopS)+' ج.م');
     L.push('*سحب شخصي:* '+fmt(perS)+' ج.م');
-    L.push(Math.abs(profitS)<0.5?'*الفرق:* مطابق':(profitS>0?'*مكسب اليوم:* '+fmt(profitS)+' ج.م':'*عجز:* '+fmt(-profitS)+' ج.م'));
+    L.push(Math.abs(profitS)<0.5?'*مكسب اليوم:* مطابق':(profitS>0?'*مكسب اليوم:* '+fmt(profitS)+' ج.م':'*عجز:* '+fmt(-profitS)+' ج.م'));
   } else {
     L.push('*رأس المال الثابت:* مش متحدد');
   }
@@ -2282,7 +2344,8 @@ function wizPark(){
   var iso=DAY||todayIso();
   wizCollect();
   var target=Number(J.capitalTarget)||0;
-  var surplus=Math.round((wizTotal()-target)*100)/100;
+  var es=expectedStart(iso);
+  var surplus=Math.round((wizTotal()-es)*100)/100;
   if(!(surplus>0.5)){ WIZ.parkMsg={t:'مفيش زيادة تركنها دلوقتي.',err:true}; wizPaint(); return; }
   var sel=document.getElementById('ymWizParkCh');
   var ch=(sel&&sel.value)?sel.value:'cash';
@@ -2295,7 +2358,7 @@ function wizPark(){
   WIZ.vals[ch]=Math.round((avail-surplus)*100)/100;
   var profit=Math.round((surplus+per)*100)/100;
   WIZ.parkMsg={t:(per>0?('ركّنت مكسب النهارده: '+money(profit)+' — منهم '+money(per)+' سحبتهم بنفسك، و'+money(surplus)+' خرجوا من '+chLabel(ch)+'.')
-                    :('ركّنت مكسب النهارده: '+money(profit)+' من '+chLabel(ch)+'.'))+' الموجود بقى زي رأس المال.',err:false};
+                    :('ركّنت مكسب النهارده: '+money(profit)+' من '+chLabel(ch)+'.'))+' دوس «اعتمدت» عشان الأرباح تتسجل.',err:false};
   saveJournal().then(function(){ wizPaint(); paintDay(); paintCap(); },function(){ wizPaint(); paintDay(); paintCap(); });
 }
 function wizPaint(){
@@ -2321,9 +2384,10 @@ function wizPaint(){
   } else {
     var t=wizTotal(), target=Number(J.capitalTarget)||0;
     var per=personalTotal(iso), shop=shopTotal(iso);
-    var profit=(t-target)+per;
+    var es=expectedStart(iso);
+    var profit=(t-es)+per;
     html+='<div class="ym-wiz-line">الموجود: <b>'+money(t)+'</b></div>'+
-      '<div class="ym-wiz-line">رأس المال الثابت: <b>'+(target?money(target):'مش متحدد')+'</b></div>'+
+      '<div class="ym-wiz-line">المفروض يكون معاك: <b>'+(target?money(es):'مش متحدد')+'</b></div>'+
       '<div class="ym-wiz-line">مصروف المحل: <b>'+money(shop)+'</b></div>'+
       '<div class="ym-wiz-line">سحب شخصي: <b>'+money(per)+'</b></div>';
     if(!target){ html+='<div class="ym-note-line" style="color:#e8b04b">اكتب رأس المال الثابت في كارت رأس المال الأول عشان يطلعلك المكسب.</div>'; }
@@ -2334,14 +2398,14 @@ function wizPaint(){
     html+='<div class="ym-wiz-line">حركات النهارده: <b>'+n+'</b></div>';
     var miss=wizMissing();
     if(miss.length){ html+='<div class="ym-note-line" style="color:#e8b04b">الخانات دي لسه زي ما هي (مش متعدّلة): '+esc(miss.join(' · '))+'</div>'; }
-    var surplus=Math.round((t-target)*100)/100;
+    var surplus=Math.round((t-es)*100)/100;
     if(target && surplus>0.5){
       var elig=[];
       leafChannels().forEach(function(c){ var a=wizAvail(c.id); if(a+0.001>=surplus) elig.push({id:c.id,label:c.label,avail:a}); });
       var defCh='';
       for(var ei=0;ei<elig.length;ei++){ if(elig[ei].id==='cash'){ defCh='cash'; break; } }
       if(!defCh&&elig.length) defCh=elig[0].id;
-      html+='<div class="ym-park"><div class="ym-note-line" style="color:#e8d3a0">فاضل فوق رأس المال: <b>'+money(surplus)+'</b>. تحب تركنها على جنب؟</div>';
+      html+='<div class="ym-park"><div class="ym-note-line" style="color:#e8d3a0">فاضل فوق المفروض: <b>'+money(surplus)+'</b>. تحب تركن مكسب اليوم على جنب؟</div>';
       if(elig.length){
         if(elig.length>1){
           html+='<div class="ym-wiz-row"><span>تخرج من</span><select id="ymWizParkCh" class="ym-input">'+
@@ -2384,9 +2448,12 @@ function wizBack(){
 }
 function wizCommit(){
   var iso=DAY||todayIso();
+  var t=wizTotal();
   var d=dayRec(iso,true);
   d.counted=d.counted||{};
   Object.keys(WIZ.vals).forEach(function(ch){ d.counted[ch]=Number(WIZ.vals[ch])||0; });
+  /* مكسب اليوم بيتسجل في الأرباح المتراكمة وقت الإقفال */
+  d.bookedProfit=Math.round(((t-expectedStart(iso))+personalTotal(iso))*100)/100;
   d.closedAt=Date.now();
   saveJournal().then(function(){ wizClose(); paintDay(); paintCap(); });
 }
@@ -2417,7 +2484,7 @@ function restoreFrom(rec){
     var hadOwed=!!(d.owed&&typeof d.owed.amount==='number');
     var prevJ=J, prevKey=KEY, prevOwed=OWED;
     KEY=usedKey;
-    J={v:d.v||1,channels:d.channels||blankJournal().channels,wallets:(d.wallets||[]),days:d.days,_saltB64:rec.salt};
+    J={v:d.v||1,channels:d.channels||blankJournal().channels,wallets:(d.wallets||[]),days:d.days,capitalTarget:Number(d.capitalTarget)||0,profitBase:(d.profitBase==null?undefined:Number(d.profitBase)||0),baseNote:!!d.baseNote,_saltB64:rec.salt};
     migrateJournal();
     if(hadOwed){ OWED={amount:Number(d.owed.amount)||0,note:String(d.owed.note||'')}; }
     return saveJournal().then(function(saved){
