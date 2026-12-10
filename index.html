@@ -519,7 +519,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-10zm';
+var BUILD='2026-12-10zn';
 var CAP_WALLETS_OPEN=false, EXP_OPEN=false;
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, SERVER_SRC=false, LEDGER=null;
 var OUT_KIND='shop', WIZ={step:1,vals:{}}, WIZ_STEPS=4;
@@ -747,7 +747,7 @@ function fbKind(type,profit){
    القراءة بتاخد التكلفة من النقدية، والسعر هو اللي دخل المكنة — فالحركة التلقاية بتحط السعر على فوري،
    والفرق بينهم هو العمولة اللي بتطلع في مكسب اليوم. */
 var AUTO_FAW_CH='fawry';
-var AUTO_FAW_WORDS=['فيزا','كارت','كردت','ماستر','ميزة','visa','card','credit'];
+var AUTO_FAW_WORDS=['فيزا','ڤيزا','كارت','كردت','ماستر','ميزة','visa','card','credit'];
 function isVisaWithdrawRow(label){
   var t=String(label||'').trim(); if(!t) return false;
   if(t.indexOf('سحب')<0) return false;
@@ -792,7 +792,7 @@ function autoFawrySync(d,balRows){
   var before=d.entries.length;
   d.entries=d.entries.filter(function(e){ return !(e&&e.auto&&e.srcRow&&!rows[e.srcRow]); });
   out.removed=before-d.entries.length;
-  if(dup&&!out.note){ out.note={t:'فيه «'+dup.label+'» من التطبيق القديم بـ'+fmt(dup.amt)+'، وعندك حركة على رصيد مكنة فوري بنفس المبلغ. مضفتش حاجة عشان ما يتحسبش مرتين — راجعها.',err:false}; }
+  if(dup&&!out.note){ out.note={t:'فيه «'+dup.label+'» من التطبيق القديم بـ'+fmt(dup.amt)+'، وعندك حركة على رصيد مكنة فوري بنفس المبلغ. مضفتش حاجة عشان ما يتحسبش مرتين. لو حركتك هي الصح سيبها، ولو عايز التلقائية امسح حركتك وهتتضاف لوحدها في القراءة اللي بعدها.',err:false}; }
   return out;
 }
 function walletKeyForNumber(num){
