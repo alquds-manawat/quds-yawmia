@@ -683,7 +683,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-10zt';
+var BUILD='2026-12-10zu';
 var CAP_WALLETS_OPEN=false, EXP_OPEN=false;
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, SERVER_SRC=false, LEDGER=null;
 var OUT_KIND='shop', WIZ={step:1,vals:{}}, WIZ_STEPS=4;
@@ -925,12 +925,16 @@ function fbKind(type,profit){
    القراءة بتاخد التكلفة من النقدية، والسعر هو اللي دخل المكنة — فالحركة التلقاية بتحط السعر على فوري،
    والفرق بينهم هو العمولة اللي بتطلع في مكسب اليوم. */
 var AUTO_FAW_CH='fawry';
-var AUTO_FAW_WORDS=['فيزا','ڤيزا','كارت','كردت','ماستر','ميزة','visa','card','credit'];
+var AUTO_FAW_WORDS=['فيزا','فبزا','ڤيزا','كارت','كردت','ماستر','ميزة','visa','card','credit'];
+/* البيان اللي هو كلمة فيزا لوحدها (زي ما بيسجّلها هو في التطبيق القديم) بيتحسب سحب فيزا */
+var AUTO_FAW_SOLO=['فيزا','فبزا','ڤيزا','visa','كارت','card'];
 function isVisaWithdrawRow(label){
   var t=String(label||'').trim(); if(!t) return false;
-  if(t.indexOf('سحب')<0) return false;
+  if(t.indexOf('إيداع')>=0||t.indexOf('ايداع')>=0) return false;
   var low=t.toLowerCase();
-  for(var i=0;i<AUTO_FAW_WORDS.length;i++){ if(low.indexOf(AUTO_FAW_WORDS[i])>=0) return true; }
+  for(var i=0;i<AUTO_FAW_SOLO.length;i++){ if(low===AUTO_FAW_SOLO[i]) return true; }
+  if(t.indexOf('سحب')<0) return false;
+  for(var j=0;j<AUTO_FAW_WORDS.length;j++){ if(low.indexOf(AUTO_FAW_WORDS[j])>=0) return true; }
   return false;
 }
 function autoFawrySync(d,balRows){
