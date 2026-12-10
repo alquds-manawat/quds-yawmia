@@ -335,6 +335,7 @@ html,body{margin:0;min-height:100%;background:#0f1722}
         <div class="ym-card-title">الأواجل — اللي على الناس</div>
         <div class="ym-row strong"><span>الإجمالي</span><b id="ymAwTotal">—</b></div>
         <div class="ym-note-line" id="ymAwFresh"></div>
+        <div class="ym-note-line" id="ymAwNeg" hidden></div>
       </div>
       <div class="ym-card">
         <div class="ym-card-title">الأسماء</div>
@@ -507,7 +508,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-10zh';
+var BUILD='2026-12-10zi';
 var CAP_WALLETS_OPEN=false, EXP_OPEN=false;
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, SERVER_SRC=false, LEDGER=null;
 var OUT_KIND='shop', WIZ={step:1,vals:{}}, WIZ_STEPS=4;
@@ -2093,9 +2094,14 @@ function paintAwagel(){
     return;
   }
   var list=c.list.slice().sort(function(a,b){ return (Number(b.r)||0)-(Number(a.r)||0); });
-  var sum=0;
-  list.forEach(function(x){ sum+=Number(x.r)||0; });
+  var sum=0, over=0;
+  list.forEach(function(x){ var r=Number(x.r)||0; sum+=r; if(r<0) over+=-r; });
   tot.innerHTML=fmt(sum)+' <small>ج.م</small>';
+  var negEl=document.getElementById('ymAwNeg');
+  if(negEl){
+    if(over>0){ negEl.hidden=false; negEl.textContent='فيه '+fmt(over)+' ج.م دفع زيادة، متخصومين من الإجمالي.'; }
+    else { negEl.hidden=true; negEl.textContent=''; }
+  }
   if(fresh){
     var t=new Date(Number(c.at)||Date.now());
     var hh=('0'+t.getHours()).slice(-2)+':'+('0'+t.getMinutes()).slice(-2);
@@ -2104,10 +2110,10 @@ function paintAwagel(){
   }
   if(!list.length){ rows.innerHTML='<div class="ym-empty">مفيش أواجل مسجلة في التطبيق القديم.</div>'; return; }
   rows.innerHTML=list.map(function(x){
-    var paid=Number(x.p)||0, amt=Number(x.a)||0;
+    var paid=Number(x.p)||0, amt=Number(x.a)||0, rem=Number(x.r)||0;
     return '<div class="ym-row"><span>'+esc(x.n||'—')+
       (amt?('<span class="ym-baltag">عليه '+fmt(amt)+' · دفع '+fmt(paid)+'</span>'):'')+
-      '</span><b>'+fmt(Number(x.r)||0)+'</b></div>';
+      '</span><b'+(rem<0?' style="color:#e8c07a"':'')+'>'+fmt(rem)+'</b></div>';
   }).join('');
 }
 function awagelRead(force){
