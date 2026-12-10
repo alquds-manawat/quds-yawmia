@@ -690,7 +690,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-11c';
+var BUILD='2026-12-11d';
 var CAP_WALLETS_OPEN=false, EXP_OPEN=false;
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, SERVER_SRC=false, LEDGER=null;
 var OUT_KIND='shop', WIZ={step:1,vals:{}}, WIZ_STEPS=4;
@@ -1788,8 +1788,12 @@ function paintCap(){
     rows.push('<div class="ym-row sub"><span>الأجل على الناس</span><b>—</b></div>');
   }
   var target=Number(J.capitalTarget)||0;
-  rows.unshift('<div class="ym-row"><span>رأس المال الثابت</span>'+
-    '<input class="ym-input ym-capset" id="ymCapTarget" inputmode="numeric" value="'+(target?fmt(target):'')+'" placeholder="اكتب رأس المال" aria-label="رأس المال الثابت"></div>');
+  var _prof=profitAccAll(), _tot=target+_prof;
+  var _dot='<span style="color:#d4a437;font-size:12px;margin-inline-end:6px">♦</span>';
+  rows.unshift('<div class="ym-row"><span>'+_dot+'رأس المال الثابت</span>'+
+    '<input class="ym-input ym-capset" id="ymCapTarget" inputmode="numeric" value="'+(target?fmt(target):'')+'" placeholder="اكتب رأس المال" aria-label="رأس المال الثابت"></div>',
+    '<div class="ym-row"><span>'+_dot+'الأرباح</span><b>'+money(_prof)+'</b></div>',
+    '<div class="ym-row"><span>'+_dot+'الإجمالي</span><b>'+(target?money(_tot):'—')+'</b></div>');
   document.getElementById('ymCapRows').innerHTML=rows.join('');
   var tIso=todayIso();
   var pA=profitAccAll(), wA=withdrawAccAll(), exp=expectedNow();
