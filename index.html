@@ -329,6 +329,22 @@ html,body{margin:0;min-height:100%;background:#0f1722}
       </div>
     </div>
 
+    <!-- ================= الأواجل ================= -->
+    <div id="ymViewAwagel" hidden>
+      <div class="ym-card">
+        <div class="ym-card-title">الأواجل — اللي على الناس</div>
+        <div class="ym-row strong"><span>الإجمالي</span><b id="ymAwTotal">—</b></div>
+        <div class="ym-note-line" id="ymAwFresh"></div>
+      </div>
+      <div class="ym-card">
+        <div class="ym-card-title">الأسماء</div>
+        <div id="ymAwRows"><div class="ym-empty">لسه مفيش قراءة. دوس «اقرأ الأسماء».</div></div>
+        <button id="ymAwRefresh" class="ym-btn-ghost" type="button">اقرأ الأسماء من التطبيق القديم</button>
+        <div class="ym-note-line" id="ymAwMsg"></div>
+        <div class="ym-note-line">قراءة بس من التطبيق القديم — اليومية مش بتكتب فيه ومش بتعدّل حاجة. الأسماء متخزنة مشفّرة مع اليومية على التليفون، وبتظهر بعد كلمة السر بس.</div>
+      </div>
+    </div>
+
     <div id="ymViewSet" hidden>
       <div class="ym-card">
         <div class="ym-card-title">المحافظ والحسابات</div>
@@ -382,6 +398,10 @@ html,body{margin:0;min-height:100%;background:#0f1722}
       <button class="ym-navbtn is-on" data-view="cap" type="button" aria-label="اليومية">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="2.5" y="6" width="19" height="13" rx="2.5"/><path d="M2.5 10.5h19"/><circle cx="17" cy="14.5" r="1.4"/></svg>
         <span>اليومية</span>
+      </button>
+      <button class="ym-navbtn" data-view="awagel" type="button" aria-label="الأواجل">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h9"/><circle cx="19" cy="18" r="2.2"/></svg>
+        <span>الأواجل</span>
       </button>
       <button class="ym-navbtn" data-view="sales" type="button" aria-label="المبيعات">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 2.5h12v19l-3-2-3 2-3-2-3 2z"/><path d="M9 7h6M9 11h6M9 15h4"/></svg>
@@ -487,7 +507,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-10zg';
+var BUILD='2026-12-10zh';
 var CAP_WALLETS_OPEN=false, EXP_OPEN=false;
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, SERVER_SRC=false, LEDGER=null;
 var OUT_KIND='shop', WIZ={step:1,vals:{}}, WIZ_STEPS=4;
@@ -1009,7 +1029,7 @@ function incOldApp(){
 function saveJournal(){
   if(!KEY||!J) return Promise.resolve(false);
   var iv=rnd(12);
-  var plain=new TextEncoder().encode(JSON.stringify({v:J.v,channels:J.channels,wallets:(J.wallets||[]),days:J.days,owed:(OWED||{amount:0,note:''}),oldApp:(J.oldApp||{}),capitalTarget:Number(J.capitalTarget)||0,profitBase:Number(J.profitBase)||0,baseNote:!!J.baseNote}));
+  var plain=new TextEncoder().encode(JSON.stringify({v:J.v,channels:J.channels,wallets:(J.wallets||[]),days:J.days,owed:(OWED||{amount:0,note:''}),oldApp:(J.oldApp||{}),capitalTarget:Number(J.capitalTarget)||0,profitBase:Number(J.profitBase)||0,baseNote:!!J.baseNote,awagel:(J.awagel||null)}));
   return crypto.subtle.encrypt({name:'AES-GCM',iv:iv},KEY,plain).then(function(ct){
     var rec={v:1,iter:ITER,salt:J._saltB64,iv:b64(iv),ct:b64(new Uint8Array(ct)),at:Date.now()};
     try{ localStorage.setItem(LS_J,JSON.stringify(rec)); return true; }catch(e){ return false; }
@@ -1193,6 +1213,7 @@ function unlockWith(pin,fresh){
        capitalTarget:Number(srv.payload.capitalTarget)||0,
        profitBase:(srv.payload.profitBase==null?undefined:Number(srv.payload.profitBase)||0),
        baseNote:!!srv.payload.baseNote,
+       awagel:(srv.payload.awagel||null),
        _saltB64:srv.rec.salt};
     migrateJournal();
     SERVER_SRC=true;
@@ -2058,6 +2079,62 @@ function addInsta(){
   if(nEl) nEl.value=''; if(cEl) cEl.value=''; if(bEl) bEl.value='';
   saveJournal().then(function(){ paintDay(); instaMsg('اتضاف رقم '+number+' بكود '+code+(bal>0?' ورصيد '+money(bal):'')); });
 }
+/* ---------- الأواجل: قراءة بس من التطبيق القديم ---------- */
+var AW_BUSY=false;
+function awagelCache(){ var a=J&&J.awagel; return (a&&Array.isArray(a.list))?a:null; }
+function paintAwagel(){
+  var rows=document.getElementById('ymAwRows'), tot=document.getElementById('ymAwTotal'), fresh=document.getElementById('ymAwFresh');
+  if(!rows||!tot) return;
+  var c=awagelCache();
+  if(!c){
+    tot.textContent='—';
+    rows.innerHTML='<div class="ym-empty">لسه مفيش قراءة. دوس «اقرأ الأسماء».</div>';
+    if(fresh) fresh.textContent='';
+    return;
+  }
+  var list=c.list.slice().sort(function(a,b){ return (Number(b.r)||0)-(Number(a.r)||0); });
+  var sum=0;
+  list.forEach(function(x){ sum+=Number(x.r)||0; });
+  tot.innerHTML=fmt(sum)+' <small>ج.م</small>';
+  if(fresh){
+    var t=new Date(Number(c.at)||Date.now());
+    var hh=('0'+t.getHours()).slice(-2)+':'+('0'+t.getMinutes()).slice(-2);
+    var wd=isoOf(t); if(wd!==todayIso()) hh=dayLabel(wd)+' '+hh;
+    fresh.textContent='عدد الأسماء: '+list.length+' · آخر قراءة من التطبيق القديم: '+hh;
+  }
+  if(!list.length){ rows.innerHTML='<div class="ym-empty">مفيش أواجل مسجلة في التطبيق القديم.</div>'; return; }
+  rows.innerHTML=list.map(function(x){
+    var paid=Number(x.p)||0, amt=Number(x.a)||0;
+    return '<div class="ym-row"><span>'+esc(x.n||'—')+
+      (amt?('<span class="ym-baltag">عليه '+fmt(amt)+' · دفع '+fmt(paid)+'</span>'):'')+
+      '</span><b>'+fmt(Number(x.r)||0)+'</b></div>';
+  }).join('');
+}
+function awagelRead(force){
+  var msg=document.getElementById('ymAwMsg');
+  function say(t,bad){ if(msg){ msg.style.color=bad?'#ff9b9b':''; msg.textContent=t; } }
+  var c=awagelCache();
+  if(!force&&c&&(Date.now()-(Number(c.at)||0))<60*60*1000){ paintAwagel(); return Promise.resolve(false); }
+  if(AW_BUSY) return Promise.resolve(false);
+  if(fbQuotaBlocked()){ say('التطبيق القديم مقفول دلوقتي (حصة القراءة) — هنقرأ تاني بعدين.',true); return Promise.resolve(false); }
+  AW_BUSY=true; say('بقرأ من التطبيق القديم…');
+  return fetch(FB_BASE+'/postpone?pageSize=300&key='+FB_KEY,{cache:'no-store'}).then(function(r){
+    if(!r.ok) throw new Error('awagel '+r.status);
+    return r.json();
+  }).then(function(j){
+    var list=((j&&j.documents)||[]).map(function(d){
+      var f=d.fields||{};
+      return {n:String(fbVal(f.name)||'').trim(), a:Number(fbVal(f.amount))||0, p:Number(fbVal(f.paidAmount))||0, r:Number(fbVal(f.remainingAmount))||0};
+    }).filter(function(x){ return x.n; });
+    J.awagel={at:Date.now(), list:list};
+    AW_BUSY=false;
+    return saveJournal().then(function(){ paintAwagel(); say('اتقرأت '+list.length+' اسم من التطبيق القديم.'); });
+  }).catch(function(){
+    AW_BUSY=false;
+    say('مش قادر أقرأ من التطبيق القديم دلوقتي. جرّب تاني بعد شوية.',true);
+  });
+}
+
 function paintChannelToggles(){
   var el=document.getElementById('ymChannelToggles');
   el.innerHTML=CHANNELS.map(function(c){
@@ -2071,7 +2148,7 @@ function paintChannelToggles(){
 var VIEW='cap';
 function view(v){
   VIEW=v||'cap';
-  var map={cap:'ymViewCap',sales:'ymViewSales',day:'ymViewDay',set:'ymViewSet'};
+  var map={cap:'ymViewCap',sales:'ymViewSales',day:'ymViewDay',set:'ymViewSet',awagel:'ymViewAwagel'};
   Object.keys(map).forEach(function(k){
     var el=document.getElementById(map[k]);
     if(el) el.hidden=(k!==VIEW);
@@ -2080,6 +2157,7 @@ function view(v){
   for(var i=0;i<btns.length;i++){ btns[i].classList.toggle('is-on', btns[i].getAttribute('data-view')===VIEW); }
   try{ window.scrollTo(0,0); }catch(e){}
   if(VIEW==='cap') paintCap();
+  else if(VIEW==='awagel'){ paintAwagel(); awagelRead(false); }
   else paintDay();
 }
 function setType(t){
@@ -2484,7 +2562,7 @@ function restoreFrom(rec){
     var hadOwed=!!(d.owed&&typeof d.owed.amount==='number');
     var prevJ=J, prevKey=KEY, prevOwed=OWED;
     KEY=usedKey;
-    J={v:d.v||1,channels:d.channels||blankJournal().channels,wallets:(d.wallets||[]),days:d.days,capitalTarget:Number(d.capitalTarget)||0,profitBase:(d.profitBase==null?undefined:Number(d.profitBase)||0),baseNote:!!d.baseNote,_saltB64:rec.salt};
+    J={v:d.v||1,channels:d.channels||blankJournal().channels,wallets:(d.wallets||[]),days:d.days,capitalTarget:Number(d.capitalTarget)||0,profitBase:(d.profitBase==null?undefined:Number(d.profitBase)||0),baseNote:!!d.baseNote,awagel:(d.awagel||null),_saltB64:rec.salt};
     migrateJournal();
     if(hadOwed){ OWED={amount:Number(d.owed.amount)||0,note:String(d.owed.note||'')}; }
     return saveJournal().then(function(saved){
@@ -2569,6 +2647,7 @@ function init(){
     var d=dayRec(DAY,true); if(!confirm('تفتح اليوم تاني للتعديل؟')) return;
     d.closedAt=null; saveJournal().then(function(){ paintDay(); });
   });
+  document.getElementById('ymAwRefresh').addEventListener('click',function(){ awagelRead(true); });
   document.getElementById('ymOwedSave').addEventListener('click',function(){
     var v=num(document.getElementById('ymOwed').value);
     OWED={amount:v,note:''}; saveOwed(); paintCap();
