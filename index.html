@@ -257,8 +257,9 @@ html,body{margin:0;min-height:100%;background:#0f1722}
           <input id="ymOwed" class="ym-input" inputmode="numeric" placeholder="المبلغ">
           <button id="ymOwedSave" class="ym-btn-sm" type="button">احفظ</button>
         </div>
-        <div class="ym-row sub"><span>لو كتبت اللي عليك، يظهر تحت الصافي</span><b id="ymOwedNow">—</b></div>
-        <div class="ym-note-line">ده مش داخل في رأس المال فوق. بيفضل لوحده عشان تشوف الصافي بعد اللي عليك.</div>
+        <div class="ym-row sub"><span>لو كتبت اللي عليك بإيدك، يظهر تحت الصافي</span><b id="ymOwedNow">—</b></div>
+        <div class="ym-row sub"><span>من دفتر الأواجل (رصيد للناس عند المحل)</span><b id="ymShopDue">—</b></div>
+        <div class="ym-note-line">رقم الدفتر بيتخصم جوه سطر «الأجل على الناس» في كارت رأس المال، فالسطر هناك صافي. ورقمك بإيدك هنا حاجة تانية — بيظهر في «الصافي بعد اللي عليه» لوحده.</div>
       </div>
       <div class="ym-card" id="ymNetCard" hidden>
         <div class="ym-card-title">الصافي بعد اللي عليه</div>
@@ -683,7 +684,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-10zu';
+var BUILD='2026-12-11a';
 var CAP_WALLETS_OPEN=false, EXP_OPEN=false;
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, SERVER_SRC=false, LEDGER=null;
 var OUT_KIND='shop', WIZ={step:1,vals:{}}, WIZ_STEPS=4;
@@ -1298,6 +1299,12 @@ function readLedgerSummary(){
   try{ var s=JSON.parse(localStorage.getItem(LS_LEDGER)||'null'); if(s&&typeof s.remaining==='number') return s; }catch(e){}
   return null;
 }
+/* المحل عليه للناس: بيتخصم جوه سطر «الأجل على الناس» نفسه (صافي)، مش من الموجود فعلاً */
+function shopDueAmt(){
+  var s=readLedgerSummary();
+  var sh=(s&&typeof s.shop==='number')?Number(s.shop):0;
+  return sh>0?sh:0;
+}
 /* فلوس الناس اللي جابت النهارده — بتيجي من الدفتر (دفتر الأواجل) ومبنحفظش ليها نسخة تانية هنا */
 var PAY_URL='https://alquds-manawat.github.io/quds-daftar-k7p2/payments.json';
 var LS_PAY='ym_pay_v1';
@@ -1765,9 +1772,12 @@ function paintCap(){
       '<input class="ym-input ym-bal" data-ch="'+c.id+'" inputmode="numeric" value="'+fmt(v2)+'" aria-label="رصيد '+esc(c.label)+'"></div>');
   });
   var credit=LEDGER&&typeof LEDGER.remaining==='number'?Number(LEDGER.remaining):null;
+  var shopDue=shopDueAmt();
   if(credit!==null){
-    total+=credit;
-    rows.push('<div class="ym-row"><span>الأجل على الناس</span><b>'+money(credit)+'</b></div>');
+    var netCredit=credit-shopDue;
+    total+=netCredit;
+    rows.push('<div class="ym-row"><span>الأجل على الناس</span><b>'+money(netCredit)+'</b></div>');
+    if(shopDue>0) rows.push('<div class="ym-row sub"><span>المحل عليه للناس</span><b>− '+money(shopDue)+'</b></div>');
   } else {
     rows.push('<div class="ym-row sub"><span>الأجل على الناس</span><b>—</b></div>');
   }
@@ -1827,6 +1837,8 @@ function paintCap(){
   var oi=document.getElementById('ymOwed');
   if(document.activeElement!==oi) oi.value=owed?String(owed):'';
   document.getElementById('ymOwedNow').textContent=owed?money(owed):'—';
+  var sdEl=document.getElementById('ymShopDue');
+  if(sdEl) sdEl.textContent=(shopDue>0)?money(shopDue):'—';
   var netCard=document.getElementById('ymNetCard');
   if(owed>0){
     netCard.hidden=false;
@@ -2009,8 +2021,10 @@ function capSnapshot(){
     parts[c.id]=v2; total+=v2;
   });
   var credit=(LEDGER&&typeof LEDGER.remaining==='number')?Number(LEDGER.remaining):null;
-  if(credit!==null) total+=credit;
-  return {parts:parts,total:total,credit:credit};
+  var shopDue=shopDueAmt();
+  var netCredit=(credit===null)?null:(credit-shopDue);
+  if(netCredit!==null) total+=netCredit;
+  return {parts:parts,total:total,credit:netCredit,creditGross:credit,shop:shopDue};
 }
 function daySummaryText(){
   var iso=todayIso(), d=dayRec(iso,false)||{}, ops=(d.ops||[]), ents=(d.entries||[]), L=[];
@@ -2046,6 +2060,7 @@ function daySummaryText(){
     L.push(c.label+': '+fmt(s.parts[c.id]||0));
   });
   L.push('الأجل على الناس: '+(s.credit!==null?fmt(s.credit):'—'));
+  if(s.shop>0) L.push('المحل عليه للناس: -'+fmt(s.shop));
   L.push('*الإجمالي: '+fmt(s.total)+' ج.م*');
   if(s.parts.cash!=null&&s.parts.cash<0) L.push('_النقدية بالسالب — فيه حركة ناقصة أو بداية الدرج مش مظبوطة_');
   var target=Number(J.capitalTarget)||0;
@@ -2508,7 +2523,8 @@ function awStore(data,fp){
   try{
     var prev=null; try{ prev=JSON.parse(localStorage.getItem('df_ledger_summary')||'null'); }catch(e0){}
     if(!(prev&&prev.date&&J.awagel.date&&String(prev.date)>String(J.awagel.date))){
-      localStorage.setItem('df_ledger_summary',JSON.stringify({remaining:J.awagel.total,total:Number(tt.total)||0,names:J.awagel.names,date:J.awagel.date,at:Date.now()}));
+      var shopSum=0; shop.forEach(function(x){ shopSum+=Number(x.credit)||0; });
+      localStorage.setItem('df_ledger_summary',JSON.stringify({remaining:J.awagel.total,total:Number(tt.total)||0,names:J.awagel.names,shop:shopSum,date:J.awagel.date,at:Date.now()}));
     }
   }catch(e){}
   return saveJournal();
