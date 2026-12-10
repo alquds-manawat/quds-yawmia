@@ -465,7 +465,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-10zb';
+var BUILD='2026-12-10zc';
 var CAP_WALLETS_OPEN=false, EXP_OPEN=false;
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, SERVER_SRC=false, LEDGER=null;
 
@@ -584,8 +584,9 @@ function expectedAt(iso,ch){
   if(base!=null){
     /* قراءة قديمة: بنعرض آخر رصيد معروف زي ما هو بدل ما يبان صفر */
     if(!fbSnapshotFresh()) return base;
-    var ownAt=(J.oldApp&&J.oldApp.ownAt&&Number(J.oldApp.ownAt[ch]))||0;
-    return base+(ownEffect(d,ch)-ownAt);
+    /* رصيد المحفظة = آخر رصيد في التطبيق القديم + حركات اليومية عليها.
+       مش بنطرح ownAt: ده كان بيبلع أي حركة يسجلها في اليومية بعد قراءة التطبيق القديم. */
+    return base+ownEffect(d,ch);
   }
   if(!d) return openingOf(iso,ch);
   return openingOf(iso,ch)+sumOf(d,'in',ch)-sumOf(d,'out',ch)+sumMovesIn(d,ch)-sumMovesOut(d,ch)+opsEffect(d,ch);
@@ -869,7 +870,7 @@ function importOldApp(silent){
     var ownAt={};
     (J.wallets||[]).forEach(function(w){ ownAt[wKey(w.id)]=ownEffect(d,wKey(w.id)); });
     if(fwBal){
-      J.oldApp={at:Date.now(),wAt:(gone?0:Date.now()),day:iso,wallets:fwBal,limit:WLIM,ownAt:ownAt,override:{},maxSvc:mxSvc,incAt:Date.now(),recAt:Date.now()};
+      J.oldApp={at:Date.now(),wAt:(gone?0:Date.now()),day:iso,wallets:fwBal,limit:WLIM,ownAt:ownAt,override:((prev&&prev.override)||{}),maxSvc:mxSvc,incAt:Date.now(),recAt:Date.now()};
     } else {
       var keep=(prev||{});
       J.oldApp={at:Date.now(),wAt:(gone?0:keep.wAt),day:iso,wallets:keep.wallets,limit:keep.limit||null,ownAt:keep.ownAt,override:keep.override||{},maxSvc:mxSvc,incAt:Date.now(),recAt:Date.now()};
