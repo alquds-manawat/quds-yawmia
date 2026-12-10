@@ -465,7 +465,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-10zc';
+var BUILD='2026-12-10zd';
 var CAP_WALLETS_OPEN=false, EXP_OPEN=false;
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, SERVER_SRC=false, LEDGER=null;
 
@@ -1480,8 +1480,8 @@ function paintCap(){
   } else {
     var diff=target-total;
     if(Math.abs(diff)<0.5){ dEl.textContent='مطابق — اللي موجود هو رأس المال بالظبط.'; dEl.style.color='#7fe0a3'; }
-    else if(diff>0){ dEl.textContent='عجز '+fmt(diff)+' ج.م'; dEl.style.color='#ff9b9b'; }
-    else { dEl.textContent='زيادة '+fmt(-diff)+' ج.م'; dEl.style.color='#7fe0a3'; }
+    else if(diff>0){ dEl.textContent='عجز: '+fmt(diff)+' ج.م'; dEl.style.color='#ff9b9b'; }
+    else { dEl.textContent='مكسب اليوم: '+fmt(-diff)+' ج.م'; dEl.style.color='#7fe0a3'; }
   }
   var creditNote=document.getElementById('ymCreditNote');
   if(credit!==null){
@@ -1677,7 +1677,7 @@ function daySummaryText(){
   if(target){
     var diff=target-s.total;
     L.push('*رأس المال الثابت:* '+fmt(target));
-    L.push('*الفرق:* '+(Math.abs(diff)<0.5?'مطابق':(diff>0?'عجز '+fmt(diff):'زيادة '+fmt(-diff))));
+    L.push(Math.abs(diff)<0.5?'*الفرق:* مطابق':(diff>0?'*عجز:* '+fmt(diff)+' ج.م':'*مكسب اليوم:* '+fmt(-diff)+' ج.م'));
   } else {
     L.push('*رأس المال الثابت:* مش متحدد');
   }
