@@ -465,7 +465,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-10za';
+var BUILD='2026-12-10zb';
 var CAP_WALLETS_OPEN=false, EXP_OPEN=false;
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, SERVER_SRC=false, LEDGER=null;
 
@@ -514,6 +514,7 @@ function openingOf(iso,ch){
    من غيره الرقم اللي بيتحسب من العمليات لوحده مش رصيد درج، فمبنعرضهوش كرصيد */
 function cashHasBasis(iso){
   var d=dayRec(iso,false);
+  if(d&&d.count) return true;
   if(d&&d.opening&&d.opening.cash!=null) return true;
   var p=prevDay(iso);
   if(p){ var r=J.days[p]; if(r&&r.closedAt&&r.counted&&r.counted.cash!=null) return true; }
@@ -577,6 +578,7 @@ function fbBaseFor(ch){
 }
 function expectedAt(iso,ch){
   if(ch==='wallets') return walletTotal(iso);
+  if(ch==='cash'){ var cc0=cashCounted(iso); if(cc0!==null) return cc0; }
   var d=dayRec(iso,false);
   var base=fbBaseFor(ch);
   if(base!=null){
@@ -1188,10 +1190,35 @@ function showApp(){
 }
 
 /* ---------- رأس المال ---------- */
+/* عدّ الكاش: بنحفظ اللحظة اللي عدّ فيها مع الرقم. النقدية = العدّ + الحركات اللي وصلت بعده بس،
+   عشان أي صف بيتقرأ من التطبيق القديم متأخر مايتحسبش تاني على عدّ كان فيه أصلاً */
+function cashCountOf(d){ return (d&&d.count&&typeof d.count.v==='number')?d.count:null; }
+function cashDeltaAfter(d,at){
+  var t=0;
+  ((d&&d.ops)||[]).forEach(function(o){ if((Number(o.ts)||0)>at) t+=opEffectOn(o,'cash'); });
+  ((d&&d.entries)||[]).forEach(function(e){
+    var ts=Number(e.ts)||0; if(ts<=at) return;
+    if(e.type==='in'&&e.channel==='cash') t+=Number(e.amount)||0;
+    else if(e.type==='out'&&e.channel==='cash') t-=Number(e.amount)||0;
+    else if(e.type==='move'){ if(e.to==='cash') t+=Number(e.amount)||0; if(e.channel==='cash') t-=Number(e.amount)||0; }
+  });
+  return t;
+}
+function cashCounted(iso){
+  var d=dayRec(iso,false), c=cashCountOf(d);
+  if(!d||!c) return null;
+  return c.v+cashDeltaAfter(d,Number(c.at)||0);
+}
+function setCashCount(v){
+  var d=dayRec(todayIso(),true);
+  d.count={v:Number(v)||0,at:Date.now()};
+  return d.count;
+}
 function currentCash(ch){
   var iso=todayIso();
   var d=dayRec(iso,false);
   if(d&&d.closedAt&&d.counted&&d.counted[ch]!=null) return Number(d.counted[ch])||0;
+  if(ch==='cash'){ var cc=cashCounted(iso); if(cc!==null) return cc; }
   var typed=!!(d&&d.opening&&d.opening[ch]!=null);
   var p=prevDay(todayIso()), v;
   if(p&&!d){
@@ -1575,6 +1602,7 @@ function setBalance(ch,val){
     d.opening[ch]=val-net;
     d.rule=d.rule||{};
     d.rule[ch]=2;
+    if(ch==='cash') setCashCount(val);
     if(J.oldApp&&J.oldApp.wallets){ J.oldApp.override=J.oldApp.override||{}; J.oldApp.override[ch]=1; }
   }
   return saveJournal().then(function(){ paintDay(); });
@@ -2480,6 +2508,10 @@ function init(){
       if(t.classList.contains('ym-count')){
         var d=dayRec(DAY||todayIso(),true);
         d.counted=readCounted();
+        if(!DAY||DAY===todayIso()){
+          var cIn=document.querySelector('.ym-count[data-ch="cash"]');
+          if(cIn&&String(cIn.value).trim()!=='') setCashCount(num(cIn.value));
+        }
       }
       saveJournal().then(function(){
         if(t.classList.contains('ym-open')){ paintDay(); }
