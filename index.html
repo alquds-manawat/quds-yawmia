@@ -129,6 +129,9 @@ html,body{margin:0;min-height:100%;background:#0f1722}
 .ym-park .ym-wiz-row select{width:160px;font-family:inherit;font-size:12.5px}
 .ym-park-btn{background:#16301f!important;border-color:#2f6b45!important;color:#9be8b6!important;font-weight:800}
 .ym-collapsed #ymExpectedRows{display:none}
+.ym-awpw{width:100%;text-align:right;font-family:inherit;font-size:15px;font-weight:700;color:#fff;background:#0f1722;border:1.5px solid #2a3a4c;border-radius:12px;padding:12px;outline:none;-webkit-appearance:none;appearance:none;margin-top:8px}
+.ym-chk{display:flex;align-items:center;gap:8px;font-size:12px;color:#9fb0c0;margin-top:10px}
+.ym-chk input{width:16px;height:16px;accent-color:#e0b463}
 </style>
 </head>
 <body>
@@ -332,17 +335,24 @@ html,body{margin:0;min-height:100%;background:#0f1722}
     <!-- ================= الأواجل ================= -->
     <div id="ymViewAwagel" hidden>
       <div class="ym-card">
-        <div class="ym-card-title">الأواجل — اللي على الناس</div>
-        <div class="ym-row strong"><span>الإجمالي</span><b id="ymAwTotal">—</b></div>
+        <div class="ym-card-title">الأواجل — من دفتر المحل</div>
+        <div class="ym-row strong"><span>الباقي على الناس</span><b id="ymAwTotal">—</b></div>
         <div class="ym-note-line" id="ymAwFresh"></div>
         <div class="ym-note-line" id="ymAwNeg" hidden></div>
       </div>
+      <div class="ym-card" id="ymAwLockCard">
+        <div class="ym-card-title">باسورد دفتر الأواجل</div>
+        <div class="ym-note-line">باسورد تطبيق أواجل القدس. الملف بيتفك هنا على التليفون، ومش بيتبعت لحاجة.</div>
+        <input class="ym-awpw" id="ymAwPw" type="password" autocomplete="current-password" placeholder="باسورد الدفتر">
+        <label class="ym-chk"><input type="checkbox" id="ymAwRemember" checked> افتكرها على الجهاز ده</label>
+        <button class="ym-btn-ghost" id="ymAwOpen" type="button">افتح الدفتر</button>
+        <div class="ym-note-line" id="ymAwMsg"></div>
+      </div>
       <div class="ym-card">
         <div class="ym-card-title">الأسماء</div>
-        <div id="ymAwRows"><div class="ym-empty">لسه مفيش قراءة. دوس «اقرأ الأسماء».</div></div>
-        <button id="ymAwRefresh" class="ym-btn-ghost" type="button">اقرأ الأسماء من التطبيق القديم</button>
-        <div class="ym-note-line" id="ymAwMsg"></div>
-        <div class="ym-note-line">قراءة بس من التطبيق القديم — اليومية مش بتكتب فيه ومش بتعدّل حاجة. الأسماء متخزنة مشفّرة مع اليومية على التليفون، وبتظهر بعد كلمة السر بس.</div>
+        <div id="ymAwRows"><div class="ym-empty">لسه مفيش قراءة من الدفتر.</div></div>
+        <button id="ymAwRefresh" class="ym-btn-ghost" type="button">اقرأ الدفتر تاني</button>
+        <div class="ym-note-line">قراءة بس من دفتر المحل — اليومية مش بتكتب فيه. الأسماء متخزنة مشفّرة على التليفون وبتظهر بعد كلمة السر بس.</div>
       </div>
     </div>
 
@@ -508,7 +518,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-10zj';
+var BUILD='2026-12-10zk';
 var CAP_WALLETS_OPEN=false, EXP_OPEN=false;
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, SERVER_SRC=false, LEDGER=null;
 var OUT_KIND='shop', WIZ={step:1,vals:{}}, WIZ_STEPS=4;
@@ -1030,7 +1040,7 @@ function incOldApp(){
 function saveJournal(){
   if(!KEY||!J) return Promise.resolve(false);
   var iv=rnd(12);
-  var plain=new TextEncoder().encode(JSON.stringify({v:J.v,channels:J.channels,wallets:(J.wallets||[]),days:J.days,owed:(OWED||{amount:0,note:''}),oldApp:(J.oldApp||{}),capitalTarget:Number(J.capitalTarget)||0,profitBase:Number(J.profitBase)||0,baseNote:!!J.baseNote,awagel:(J.awagel||null)}));
+  var plain=new TextEncoder().encode(JSON.stringify({v:J.v,channels:J.channels,wallets:(J.wallets||[]),days:J.days,owed:(OWED||{amount:0,note:''}),oldApp:(J.oldApp||{}),capitalTarget:Number(J.capitalTarget)||0,profitBase:Number(J.profitBase)||0,baseNote:!!J.baseNote,awagel:(J.awagel||null),ledgerPw:(J.ledgerPw||null)}));
   return crypto.subtle.encrypt({name:'AES-GCM',iv:iv},KEY,plain).then(function(ct){
     var rec={v:1,iter:ITER,salt:J._saltB64,iv:b64(iv),ct:b64(new Uint8Array(ct)),at:Date.now()};
     try{ localStorage.setItem(LS_J,JSON.stringify(rec)); return true; }catch(e){ return false; }
@@ -1215,6 +1225,7 @@ function unlockWith(pin,fresh){
        profitBase:(srv.payload.profitBase==null?undefined:Number(srv.payload.profitBase)||0),
        baseNote:!!srv.payload.baseNote,
        awagel:(srv.payload.awagel||null),
+       ledgerPw:(srv.payload.ledgerPw||null),
        _saltB64:srv.rec.salt};
     migrateJournal();
     SERVER_SRC=true;
@@ -2080,67 +2091,118 @@ function addInsta(){
   if(nEl) nEl.value=''; if(cEl) cEl.value=''; if(bEl) bEl.value='';
   saveJournal().then(function(){ paintDay(); instaMsg('اتضاف رقم '+number+' بكود '+code+(bal>0?' ورصيد '+money(bal):'')); });
 }
-/* ---------- الأواجل: قراءة بس من التطبيق القديم ---------- */
-var AW_BUSY=false;
+/* ---------- الأواجل: من دفتر المحل (قراءة بس) ---------- */
+var AW_BUSY=false, AW_DIR='https://alquds-manawat.github.io/quds-daftar-k7p2/';
 function awagelCache(){ var a=J&&J.awagel; return (a&&Array.isArray(a.list))?a:null; }
+function awMsg(t,bad){ var m=document.getElementById('ymAwMsg'); if(m){ m.style.color=bad?'#ff9b9b':''; m.textContent=t||''; } }
+function awLockPaint(){ var card=document.getElementById('ymAwLockCard'); if(card) card.hidden=!!(J&&J.ledgerPw); }
 function paintAwagel(){
-  var rows=document.getElementById('ymAwRows'), tot=document.getElementById('ymAwTotal'), fresh=document.getElementById('ymAwFresh');
+  var rows=document.getElementById('ymAwRows'), tot=document.getElementById('ymAwTotal');
+  var fresh=document.getElementById('ymAwFresh'), neg=document.getElementById('ymAwNeg');
   if(!rows||!tot) return;
+  awLockPaint();
   var c=awagelCache();
   if(!c){
     tot.textContent='—';
-    rows.innerHTML='<div class="ym-empty">لسه مفيش قراءة. دوس «اقرأ الأسماء».</div>';
+    rows.innerHTML='<div class="ym-empty">لسه مفيش قراءة من الدفتر.</div>';
     if(fresh) fresh.textContent='';
+    if(neg) neg.hidden=true;
     return;
   }
   var list=c.list.slice().sort(function(a,b){ return (Number(b.r)||0)-(Number(a.r)||0); });
-  var sum=0, over=0;
-  list.forEach(function(x){ var r=Number(x.r)||0; sum+=r; if(r<0) over+=-r; });
-  tot.innerHTML=fmt(sum)+' <small>ج.م</small>';
-  var negEl=document.getElementById('ymAwNeg');
-  if(negEl){
-    if(over>0){ negEl.hidden=false; negEl.textContent='فيه '+fmt(over)+' ج.م دفع زيادة، متخصومين من الإجمالي.'; }
-    else { negEl.hidden=true; negEl.textContent=''; }
-  }
+  var over=0;
+  list.forEach(function(x){ var r=Number(x.r)||0; if(r<0) over+=-r; });
+  tot.innerHTML=fmt(Number(c.total)||0)+' <small>ج.م</small>';
   if(fresh){
     var t=new Date(Number(c.at)||Date.now());
     var hh=('0'+t.getHours()).slice(-2)+':'+('0'+t.getMinutes()).slice(-2);
-    var wd=isoOf(t); if(wd!==todayIso()) hh=dayLabel(wd)+' '+hh;
-    fresh.textContent='عدد الأسماء: '+list.length+' · آخر قراءة من التطبيق القديم: '+hh;
+    var rd=isoOf(t); if(rd!==todayIso()) hh=dayLabel(rd)+' '+hh;
+    fresh.textContent='عدد الأسماء: '+(Number(c.names)||list.length)+' · آخر تحديث للدفتر: '+(c.date?dayLabel(c.date):'—')+' · اتقرأ '+hh;
   }
-  if(!list.length){ rows.innerHTML='<div class="ym-empty">مفيش أواجل مسجلة في التطبيق القديم.</div>'; return; }
+  if(neg){
+    if(over>0){ neg.hidden=false; neg.textContent='فيه '+fmt(over)+' ج.م دفع زيادة، متخصومين من الإجمالي.'; }
+    else { neg.hidden=true; neg.textContent=''; }
+  }
+  if(!list.length){ rows.innerHTML='<div class="ym-empty">مفيش أواجل مسجلة في الدفتر.</div>'; return; }
   rows.innerHTML=list.map(function(x){
-    var paid=Number(x.p)||0, amt=Number(x.a)||0, rem=Number(x.r)||0;
+    var paid=Number(x.p)||0, amt=Number(x.t)||0, rem=Number(x.r)||0;
     return '<div class="ym-row"><span>'+esc(x.n||'—')+
       (amt?('<span class="ym-baltag">عليه '+fmt(amt)+' · دفع '+fmt(paid)+'</span>'):'')+
       '</span><b dir="ltr"'+(rem<0?' style="color:#e8c07a;text-align:left"':'')+'>'+fmt(rem)+'</b></div>';
   }).join('');
 }
-function awagelRead(force){
-  var msg=document.getElementById('ymAwMsg');
-  function say(t,bad){ if(msg){ msg.style.color=bad?'#ff9b9b':''; msg.textContent=t; } }
-  var c=awagelCache();
-  if(!force&&c&&(Date.now()-(Number(c.at)||0))<60*60*1000){ paintAwagel(); return Promise.resolve(false); }
-  if(AW_BUSY) return Promise.resolve(false);
-  if(fbQuotaBlocked()){ say('التطبيق القديم مقفول دلوقتي (حصة القراءة) — هنقرأ تاني بعدين.',true); return Promise.resolve(false); }
-  AW_BUSY=true; say('بقرأ من التطبيق القديم…');
-  return fetch(FB_BASE+'/postpone?pageSize=300&key='+FB_KEY,{cache:'no-store'}).then(function(r){
-    if(!r.ok) throw new Error('awagel '+r.status);
+function awFp(b){ try{ return (b&&b.ciphertext)?(String(b.ciphertext.length)+'.'+String(b.salt||'')+'.'+String(b.iv||'')):''; }catch(e){ return ''; } }
+function awLoad(){
+  return fetch(AW_DIR+'daftar.json?v='+Date.now()+'.'+Math.random().toString(36).slice(2,7),{cache:'no-store'}).then(function(r){
+    if(!r.ok) throw new Error('net '+r.status);
     return r.json();
-  }).then(function(j){
-    var list=((j&&j.documents)||[]).map(function(d){
-      var f=d.fields||{};
-      return {n:String(fbVal(f.name)||'').trim(), a:Number(fbVal(f.amount))||0, p:Number(fbVal(f.paidAmount))||0, r:Number(fbVal(f.remainingAmount))||0};
-    }).filter(function(x){ return x.n; });
-    J.awagel={at:Date.now(), list:list};
-    AW_BUSY=false;
-    return saveJournal().then(function(){ paintAwagel(); say('اتقرأت '+list.length+' اسم من التطبيق القديم.'); });
-  }).catch(function(){
-    AW_BUSY=false;
-    say('مش قادر أقرأ من التطبيق القديم دلوقتي. جرّب تاني بعد شوية.',true);
+  }).then(function(b){
+    if(!b||!b.ciphertext||!b.salt||!b.iv) throw new Error('badblob');
+    return b;
   });
 }
-
+function awDecrypt(pw,blob){
+  return deriveIter(pw,unb64(blob.salt),Number(blob.iter)||210000).then(function(key){
+    return crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(blob.iv)},key,unb64(blob.ciphertext));
+  }).then(function(buf){ return JSON.parse(new TextDecoder().decode(buf)); });
+}
+function awStore(data,fp){
+  var ppl=((data&&data.people)||[]).map(function(p){
+    return {n:String(p.name||''), t:Number(p.total)||0, p:Number(p.paid)||0, r:Number(p.remaining)||0};
+  }).filter(function(x){ return x.n; });
+  var tt=(data&&data.totals)||{};
+  J.awagel={at:Date.now(), fp:fp, date:String((data&&data.date)||''), total:Number(tt.remaining)||0,
+            paid:Number(tt.paid)||0, names:Number(tt.names)||ppl.length, list:ppl};
+  try{
+    var prev=null; try{ prev=JSON.parse(localStorage.getItem('df_ledger_summary')||'null'); }catch(e0){}
+    if(!(prev&&prev.date&&J.awagel.date&&String(prev.date)>String(J.awagel.date))){
+      localStorage.setItem('df_ledger_summary',JSON.stringify({remaining:J.awagel.total,total:Number(tt.total)||0,names:J.awagel.names,date:J.awagel.date,at:Date.now()}));
+    }
+  }catch(e){}
+  return saveJournal();
+}
+function awagelRead(force){
+  if(AW_BUSY) return Promise.resolve(false);
+  var c=awagelCache();
+  if(!force&&c&&(Date.now()-(Number(c.at)||0))<30*60*1000){ paintAwagel(); return Promise.resolve(false); }
+  if(!J||!J.ledgerPw){ awLockPaint(); if(!c) awMsg('اكتب باسورد الدفتر الأول.'); return Promise.resolve(false); }
+  AW_BUSY=true; awMsg('بفتح الدفتر…');
+  return awLoad().then(function(blob){
+    return awDecrypt(J.ledgerPw,blob).then(function(data){ return awStore(data,awFp(blob)).then(function(){ return data; }); });
+  }).then(function(data){
+    AW_BUSY=false; paintAwagel();
+    awMsg('اتقرأ '+fmt(((data&&data.totals&&data.totals.names)||0))+' اسم من الدفتر.');
+  }).catch(function(err){
+    AW_BUSY=false;
+    if(err&&err.name==='OperationError'){
+      J.ledgerPw=null; awLockPaint(); saveJournal();
+      awMsg('كلمة السر مش مظبوطة (أو اتغيرت في الدفتر). اكتبها تاني.',true);
+    } else {
+      awMsg('مش قادر أقرا الدفتر دلوقتي. جرّب تاني بعد شوية.',true);
+    }
+  });
+}
+function awagelOpenFromInput(){
+  var inp=document.getElementById('ymAwPw'), rem=document.getElementById('ymAwRemember');
+  var pw=inp?String(inp.value||''):'';
+  if(!pw){ awMsg('اكتب باسورد الدفتر.',true); return; }
+  if(AW_BUSY) return;
+  AW_BUSY=true; awMsg('بفتح الدفتر…');
+  awLoad().then(function(blob){
+    return awDecrypt(pw,blob).then(function(data){ return {blob:blob,data:data}; });
+  }).then(function(res){
+    J.ledgerPw=(rem&&rem.checked)?pw:null;
+    if(inp) inp.value='';
+    return awStore(res.data,awFp(res.blob)).then(function(){ return res.data; });
+  }).then(function(data){
+    AW_BUSY=false; paintAwagel();
+    awMsg('اتقرأ '+fmt(((data&&data.totals&&data.totals.names)||0))+' اسم من الدفتر.');
+  }).catch(function(err){
+    AW_BUSY=false;
+    if(err&&err.name==='OperationError') awMsg('كلمة السر مش مظبوطة. جرّب تاني.',true);
+    else awMsg('مش قادر أقرا الدفتر دلوقتي. جرّب تاني بعد شوية.',true);
+  });
+}
 function paintChannelToggles(){
   var el=document.getElementById('ymChannelToggles');
   el.innerHTML=CHANNELS.map(function(c){
@@ -2568,7 +2630,7 @@ function restoreFrom(rec){
     var hadOwed=!!(d.owed&&typeof d.owed.amount==='number');
     var prevJ=J, prevKey=KEY, prevOwed=OWED;
     KEY=usedKey;
-    J={v:d.v||1,channels:d.channels||blankJournal().channels,wallets:(d.wallets||[]),days:d.days,capitalTarget:Number(d.capitalTarget)||0,profitBase:(d.profitBase==null?undefined:Number(d.profitBase)||0),baseNote:!!d.baseNote,awagel:(d.awagel||null),_saltB64:rec.salt};
+    J={v:d.v||1,channels:d.channels||blankJournal().channels,wallets:(d.wallets||[]),days:d.days,capitalTarget:Number(d.capitalTarget)||0,profitBase:(d.profitBase==null?undefined:Number(d.profitBase)||0),baseNote:!!d.baseNote,awagel:(d.awagel||null),ledgerPw:(d.ledgerPw||null),_saltB64:rec.salt};
     migrateJournal();
     if(hadOwed){ OWED={amount:Number(d.owed.amount)||0,note:String(d.owed.note||'')}; }
     return saveJournal().then(function(saved){
@@ -2654,6 +2716,7 @@ function init(){
     d.closedAt=null; saveJournal().then(function(){ paintDay(); });
   });
   document.getElementById('ymAwRefresh').addEventListener('click',function(){ awagelRead(true); });
+  document.getElementById('ymAwOpen').addEventListener('click',function(){ awagelOpenFromInput(); });
   document.getElementById('ymOwedSave').addEventListener('click',function(){
     var v=num(document.getElementById('ymOwed').value);
     OWED={amount:v,note:''}; saveOwed(); paintCap();
