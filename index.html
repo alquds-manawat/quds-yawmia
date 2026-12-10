@@ -125,6 +125,9 @@ html,body{margin:0;min-height:100%;background:#0f1722}
 .ym-wiz-row input{width:120px}
 .ym-wiz-line{font-size:13.5px;color:#c7d6e2;margin:7px 0}
 .ym-wiz-line b{color:#fff;font-size:14.5px}
+.ym-park{border:1px dashed #3a4b5c;border-radius:12px;padding:10px;margin:12px 0 4px}
+.ym-park .ym-wiz-row select{width:160px;font-family:inherit;font-size:12.5px}
+.ym-park-btn{background:#16301f!important;border-color:#2f6b45!important;color:#9be8b6!important;font-weight:800}
 .ym-collapsed #ymExpectedRows{display:none}
 </style>
 </head>
@@ -482,7 +485,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-10ze';
+var BUILD='2026-12-10zf';
 var CAP_WALLETS_OPEN=false, EXP_OPEN=false;
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, SERVER_SRC=false, LEDGER=null;
 var OUT_KIND='shop', WIZ={step:1,vals:{}}, WIZ_STEPS=4;
@@ -2268,6 +2271,33 @@ function wizMissing(){
   });
   return miss;
 }
+function wizAvail(ch){
+  if(WIZ.vals[ch]!=null) return Number(WIZ.vals[ch])||0;
+  var v=currentCash(ch);
+  if(ch==='cash') v+=ledgerPaidFor(DAY||todayIso()).total;
+  return v;
+}
+/* اركن المكسب: بينقل الزيادة اللي فوق رأس المال برة المحل كسحب شخصي، فالموجود يرجع يساوي رأس المال */
+function wizPark(){
+  var iso=DAY||todayIso();
+  wizCollect();
+  var target=Number(J.capitalTarget)||0;
+  var surplus=Math.round((wizTotal()-target)*100)/100;
+  if(!(surplus>0.5)){ WIZ.parkMsg={t:'مفيش زيادة تركنها دلوقتي.',err:true}; wizPaint(); return; }
+  var sel=document.getElementById('ymWizParkCh');
+  var ch=(sel&&sel.value)?sel.value:'cash';
+  var avail=wizAvail(ch);
+  if(avail+0.001<surplus){ WIZ.parkMsg={t:'اللي في '+chLabel(ch)+' ('+money(avail)+') أقل من الزيادة. غيّر الخانة أو عدّل الرقم.',err:true}; wizPaint(); return; }
+  var per=personalTotal(iso);
+  var d=dayRec(iso,true);
+  d.entries.push({id:String(Date.now())+'-'+Math.random().toString(36).slice(2,7),type:'out',amount:surplus,channel:ch,kind:'personal',note:'ركن المكسب',ts:Date.now()});
+  if(d.closedAt&&d.counted&&d.counted[ch]!=null){ d.counted[ch]=Math.max(0,(Number(d.counted[ch])||0)-surplus); }
+  WIZ.vals[ch]=Math.round((avail-surplus)*100)/100;
+  var profit=Math.round((surplus+per)*100)/100;
+  WIZ.parkMsg={t:(per>0?('ركّنت مكسب النهارده: '+money(profit)+' — منهم '+money(per)+' سحبتهم بنفسك، و'+money(surplus)+' خرجوا من '+chLabel(ch)+'.')
+                    :('ركّنت مكسب النهارده: '+money(profit)+' من '+chLabel(ch)+'.'))+' الموجود بقى زي رأس المال.',err:false};
+  saveJournal().then(function(){ wizPaint(); paintDay(); paintCap(); },function(){ wizPaint(); paintDay(); paintCap(); });
+}
 function wizPaint(){
   var step=WIZ.step, iso=DAY||todayIso();
   document.getElementById('ymWizTitle').textContent='قفل اليوم — خطوة '+step+' من '+WIZ_STEPS;
@@ -2304,11 +2334,33 @@ function wizPaint(){
     html+='<div class="ym-wiz-line">حركات النهارده: <b>'+n+'</b></div>';
     var miss=wizMissing();
     if(miss.length){ html+='<div class="ym-note-line" style="color:#e8b04b">الخانات دي لسه زي ما هي (مش متعدّلة): '+esc(miss.join(' · '))+'</div>'; }
+    var surplus=Math.round((t-target)*100)/100;
+    if(target && surplus>0.5){
+      var elig=[];
+      leafChannels().forEach(function(c){ var a=wizAvail(c.id); if(a+0.001>=surplus) elig.push({id:c.id,label:c.label,avail:a}); });
+      var defCh='';
+      for(var ei=0;ei<elig.length;ei++){ if(elig[ei].id==='cash'){ defCh='cash'; break; } }
+      if(!defCh&&elig.length) defCh=elig[0].id;
+      html+='<div class="ym-park"><div class="ym-note-line" style="color:#e8d3a0">فاضل فوق رأس المال: <b>'+money(surplus)+'</b>. تحب تركنها على جنب؟</div>';
+      if(elig.length){
+        if(elig.length>1){
+          html+='<div class="ym-wiz-row"><span>تخرج من</span><select id="ymWizParkCh" class="ym-input">'+
+            elig.map(function(e){ return '<option value="'+esc(e.id)+'"'+(e.id===defCh?' selected':'')+'>'+esc(e.label)+' — '+fmt(e.avail)+'</option>'; }).join('')+
+            '</select></div>';
+        }
+        html+='<button id="ymWizPark" class="ym-btn-ghost ym-park-btn" type="button">اركن المكسب — '+money(surplus)+'</button>';
+      } else {
+        html+='<div class="ym-note-line" style="color:#e8b04b">الزيادة موزّعة على أكتر من مكان، ومفيش خانة واحدة فيها '+money(surplus)+' كلها. حوّلها للنقدية الأول من تاب الحركة.</div>';
+      }
+      html+='</div>';
+    }
+    if(WIZ.parkMsg){ html+='<div class="ym-note-line" style="color:'+(WIZ.parkMsg.err?'#ff9b9b':'#7fe0a3')+';font-weight:700">'+esc(WIZ.parkMsg.t)+'</div>'; }
   }
   body.innerHTML=html;
+  var pb=document.getElementById('ymWizPark'); if(pb) pb.addEventListener('click',wizPark);
 }
 function wizOpen(){
-  WIZ={step:1,vals:{}};
+  WIZ={step:1,vals:{},parkMsg:null};
   var el=document.getElementById('ymWiz'); if(!el) return;
   el.hidden=false; wizPaint();
 }
