@@ -1,5 +1,5 @@
 <!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>يومية المحل — محل القدس</title>
+<title>يومية المحل — حسابات القدس</title>
 <meta name="robots" content="noindex, nofollow, noarchive, nosnippet">
 <meta name="googlebot" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
@@ -132,23 +132,55 @@ html,body{margin:0;min-height:100%;background:#0f1722}
 .ym-awpw{width:100%;text-align:right;font-family:inherit;font-size:15px;font-weight:700;color:#fff;background:#0f1722;border:1.5px solid #2a3a4c;border-radius:12px;padding:12px;outline:none;-webkit-appearance:none;appearance:none;margin-top:8px}
 .ym-chk{display:flex;align-items:center;gap:8px;font-size:12px;color:#9fb0c0;margin-top:10px}
 .ym-chk input{width:16px;height:16px;accent-color:#e0b463}
+
+/* ---------- هوية صفحة الهَب ---------- */
+.hq-head{text-align:center;padding:30px 16px 20px;background:linear-gradient(160deg,#16222f 0%,#0f1722 100%);border-bottom:1px solid #22303f}
+.hq-sub{font-size:14px;color:#9db0c3;margin-top:6px}
+.hq-sub2{font-size:12px;color:#6e8296;margin-top:3px}
+.hq-card{margin:20px auto 0;width:calc(100% - 32px);max-width:420px;box-sizing:border-box;background:#16222f;border:1px solid #2a3a4c;border-radius:18px;padding:16px;text-align:right;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+.hq-card-top{display:flex;align-items:center;gap:14px;margin-bottom:12px}
+.hq-ico{flex:0 0 46px;width:46px;height:46px;border-radius:13px;display:flex;align-items:center;justify-content:center;background:linear-gradient(160deg,#1d3350,#132234);border:1px solid #33475e;color:#e8b04b}
+.hq-ico svg{width:24px;height:24px;display:block}
+.hq-text{flex:1 1 auto;min-width:0}
+.hq-label{display:block;font-size:17px;font-weight:800;color:#fff}
+.hq-desc{display:block;font-size:12.5px;color:#8fa4b8;margin-top:3px}
+.hq-brand{text-align:center;color:#5f7386;font-size:12px;padding:24px 18px 26px;margin-top:auto}
+
+.ym-lock{padding:0;display:flex;flex-direction:column;min-height:100vh}
+.ym-lock[hidden]{display:none!important}
+.ym-lock .hq-card h2{display:none}
+.ym-lock .hq-card p{margin:0 0 14px;text-align:right}
+.ym-lock .hq-card .ym-pin{max-width:none;width:100%;box-sizing:border-box}
+.ym-lock .hq-card .ym-btn{width:100%;margin-top:14px;box-sizing:border-box}
+.ym-lock .hq-brand{margin-top:auto}
 </style>
 </head>
 <body>
 <div class="ym-root">
 
   <div class="ym-lock" id="ymLock">
-    <div class="ym-logo"><img src="/quds-hub/2-icon-192.png" alt="شعار محل القدس" width="104" height="104"></div>
-    <h1>محل القدس</h1>
-    <div class="ym-sub">يومية المحل</div>
-    <div id="ymLockBody"></div>
-    <div class="ym-err" id="ymLockErr"></div>
+    <div class="hq-head">
+      <div class="ym-logo"><img src="/quds-hub/2-icon-192.png" alt="شعار محل القدس" width="104" height="104"></div>
+      <h1>حسابات القدس</h1>
+      <div class="ym-sub">يومية المحل</div>
+      <div class="hq-sub">النقدية والأرصدة وفرق اليوم</div>
+      <div class="hq-sub2">المنوات - الجيزة</div>
+    </div>
+    <div class="hq-card">
+      <div class="hq-card-top">
+        <span class="hq-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/><circle cx="12" cy="15.5" r="1.4" fill="currentColor" stroke="none"/></svg></span>
+        <span class="hq-text"><span class="hq-label">افتح اليومية</span><span class="hq-desc">بكلمة السر بتاعتك</span></span>
+      </div>
+      <div id="ymLockBody"></div>
+      <div class="ym-err" id="ymLockErr"></div>
+    </div>
+    <div class="hq-brand">محل القدس © 2026</div>
   </div>
 
   <div id="ymApp" hidden>
     <header class="ym-header">
       <div class="ym-logo"><img src="/quds-hub/2-icon-192.png" alt="شعار محل القدس" width="104" height="104"></div>
-      <h1>محل القدس</h1>
+      <h1>حسابات القدس</h1>
       <div class="ym-sub">يومية المحل</div>
       <div class="ym-date" id="ymDate"></div>
     </header>
@@ -519,7 +551,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-10zn';
+var BUILD='2026-12-10zp';
 var CAP_WALLETS_OPEN=false, EXP_OPEN=false;
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, SERVER_SRC=false, LEDGER=null;
 var OUT_KIND='shop', WIZ={step:1,vals:{}}, WIZ_STEPS=4;
