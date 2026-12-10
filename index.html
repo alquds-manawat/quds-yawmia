@@ -484,6 +484,7 @@ html,body{margin:0;min-height:100%;background:#0f1722}
         <div class="ym-note-line" id="ymIMsg"></div>
         <div id="ymInstaLegacy" hidden>
           <div class="ym-row sub"><span>انستاباي قبل التقسيم</span><b id="ymInstaLegacyVal">0</b></div>
+          <div class="ym-note-line">حركات اتسجلت على «انستاباي» ككل بعد ما قسّمنا الحسابات، ولسه مش على حساب معيّن. بتنضاف على الإجمالي، وتقدر تنقلها لحساب من الزرار اللي تحت.</div>
           <div class="ym-add">
             <select id="ymInstaLegacyTo" class="ym-input wide"></select>
           </div>
@@ -576,11 +577,15 @@ function instaPlaces(){
 }
 /* السلة: كل اللي اتسجل على «انستاباي» ككل قبل التقسيم */
 function instaLegacyBal(){
-  var t=0;
+  /* سلة «انستاباي قبل التقسيم»: الحركات اللي اتسجلت على «انستاباي» ككل بعد ما الحسابات اتقسمت.
+     أرصدة الحسابات بدأت من الأرقام اللي هو كتبها، فأي حاجة قبل الوقت ده محسوبة جواها ومش بتتحسب تاني. */
+  var base=instaBaseAt(), t=0;
   Object.keys((J&&J.days)||{}).forEach(function(k){
     var d=J.days[k]; if(!d) return;
-    if(d.opening&&d.opening.insta!=null) t+=Number(d.opening.insta)||0;
     ((d.entries)||[]).forEach(function(e){
+      if(!e) return;
+      var ts=Number(e.ts)||0;
+      if(ts<=base) return;
       var amt=Number(e.amount)||0;
       if(e.type==='in'&&e.channel==='insta') t+=amt;
       else if(e.type==='out'&&e.channel==='insta') t-=amt;
@@ -678,7 +683,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-10zs';
+var BUILD='2026-12-10zt';
 var CAP_WALLETS_OPEN=false, EXP_OPEN=false;
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, SERVER_SRC=false, LEDGER=null;
 var OUT_KIND='shop', WIZ={step:1,vals:{}}, WIZ_STEPS=4;
