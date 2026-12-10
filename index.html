@@ -78,6 +78,7 @@ html,body{margin:0;min-height:100%;background:#0f1722}
 .ym-chip.on{border-color:#d4a437;color:#e8b04b;background:#241f12}
 .ym-add{display:flex;gap:8px;margin-top:10px}
 .ym-add .ym-input{flex:0 0 92px;width:92px}
+.ym-add .ym-input.wide{flex:1 1 auto;width:100%;min-width:0}
 .ym-mv{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid #22303f}
 .ym-mv:first-child{border-top:0}
 .ym-mv-main{flex:1;min-width:0}
@@ -462,7 +463,7 @@ html,body{margin:0;min-height:100%;background:#0f1722}
         <div id="ymWalletList"></div>
         <div class="ym-row sub"><span>ضيف محفظة</span><b></b></div>
         <div class="ym-add">
-          <input id="ymWName" class="ym-input wide" type="text" placeholder="اسم المحفظة (فودافون كاش)">
+          <input id="ymWName" class="ym-input wide" type="text" placeholder="اسم المحفظة">
           <input id="ymWNum" class="ym-input" inputmode="numeric" placeholder="الرقم">
           <input id="ymWBal" class="ym-input" inputmode="numeric" placeholder="الرصيد">
         </div>
@@ -481,7 +482,15 @@ html,body{margin:0;min-height:100%;background:#0f1722}
         </div>
         <button id="ymIAdd" class="ym-btn-ghost" type="button">ضيف الرقم</button>
         <div class="ym-note-line" id="ymIMsg"></div>
-        <div class="ym-note-line">الكود رقم واحد من 1 لـ 9، بتكتبه في البيان بعد كلمة انستا («انستا 4») والصف بيتحسب على الرقم ده. ولو كتبت الرقم كامل في البيان بيتحسب عليه برضه. الأرقام اللي عندك دلوقتي زي ما هي.</div>
+        <div id="ymInstaLegacy" hidden>
+          <div class="ym-row sub"><span>انستاباي قبل التقسيم</span><b id="ymInstaLegacyVal">0</b></div>
+          <div class="ym-add">
+            <select id="ymInstaLegacyTo" class="ym-input wide"></select>
+          </div>
+          <button id="ymInstaLegacyGo" class="ym-btn-ghost" type="button">انقل السلة للحساب ده</button>
+          <div class="ym-note-line" id="ymInstaLegacyMsg"></div>
+        </div>
+        <div class="ym-note-line">الكود رقم واحد من 1 لـ 9، بتكتبه في البيان بعد كلمة انستا («انستا 4») والصف بيتحسب على الرقم ده. ولو كتبت الرقم كامل في البيان بيتحسب عليه برضه. اسم الحساب اللي بتكتبه هنا هو اللي بيظهر في الحركة والتحويل وفي رأس المال.</div>
       </div>
       <div class="ym-card">
         <div class="ym-card-title">نسخة احتياطية</div>
@@ -555,6 +564,51 @@ var OLD_INSTA=['ip'];
 function walletById(id){ var ws=(J&&J.wallets)||[]; for(var i=0;i<ws.length;i++){ if(ws[i].id===id) return ws[i]; } return null; }
 function activeWallets(){ return ((J&&J.wallets)||[]).filter(function(w){ return !w.archived&&!(w.fromOld&&fbGone(w.number)); }); }
 function wKey(id){ return 'w:'+id; }
+/* ---------- حسابات انستاباي كأماكن لوحدها ---------- */
+function instaKey(a){ return 'insta:'+(a&&a.id||''); }
+function instaAccFromCh(ch){ if(!ch||String(ch).indexOf('insta:')!==0) return null; return instaById(String(ch).slice(6)); }
+function instaLabel(a){
+  var n=String((a&&a.name)||'').trim(); if(n) return n;
+  var c=String((a&&a.code)||'').trim(); return 'انستاباي'+(c?' '+c:'');
+}
+function instaPlaces(){
+  return instaAccounts().map(function(a){ return {id:instaKey(a),label:instaLabel(a),insta:a.id,number:a.number,code:a.code}; });
+}
+/* السلة: كل اللي اتسجل على «انستاباي» ككل قبل التقسيم */
+function instaLegacyBal(){
+  var t=0;
+  Object.keys((J&&J.days)||{}).forEach(function(k){
+    var d=J.days[k]; if(!d) return;
+    if(d.opening&&d.opening.insta!=null) t+=Number(d.opening.insta)||0;
+    ((d.entries)||[]).forEach(function(e){
+      var amt=Number(e.amount)||0;
+      if(e.type==='in'&&e.channel==='insta') t+=amt;
+      else if(e.type==='out'&&e.channel==='insta') t-=amt;
+      else if(e.type==='move'&&e.to==='insta') t+=amt;
+      else if(e.type==='move'&&e.channel==='insta') t-=amt;
+    });
+  });
+  return t;
+}
+function instaFlowToday(a){
+  var k=instaKey(a), d=dayRec(todayIso(),false);
+  if(!d) return 0;
+  return sumOf(d,'in',k)-sumOf(d,'out',k)+sumMovesIn(d,k)-sumMovesOut(d,k);
+}
+function instaAccNow(a){ return instaBalance(a)+instaFlowToday(a); }
+function instaBalAt(a,uptoMs){
+  var base=Number(a&&a.open&&a.open.v)||0, at=Date.parse((a&&a.open&&a.open.at)||'')||0, t=0;
+  Object.keys((J&&J.days)||{}).forEach(function(k){
+    ((J.days[k]||{}).ops||[]).forEach(function(o){
+      if(!o||o.insta!==a.id) return;
+      var ts=Number(o.ts)||0;
+      if(ts<=at) return;
+      if(uptoMs!=null&&ts>=uptoMs) return;
+      t+=instaEffect(o);
+    });
+  });
+  return base+t;
+}
 function walletLabel(w){
   if(!w) return 'محفظة';
   var name=String(w.name||'').trim(), num=String(w.number||'').trim();
@@ -563,6 +617,8 @@ function walletLabel(w){
 }
 function chLabel(id){
   if(id&&String(id).indexOf('w:')===0){ var w=walletById(String(id).slice(2)); return w?walletLabel(w):'محفظة'; }
+  if(id&&String(id).indexOf('insta:')===0){ var ia=instaAccFromCh(id); return ia?instaLabel(ia):'انستاباي'; }
+  if(id==='insta'&&instaAccounts().length) return 'انستاباي قبل التقسيم';
   for(var i=0;i<CHANNELS.length;i++){ if(CHANNELS[i].id===id) return CHANNELS[i].label; }
   return id;
 }
@@ -571,6 +627,9 @@ function leafChannels(){
   activeChannels().forEach(function(c){
     if(c.id==='wallets'){
       activeWallets().forEach(function(w){ out.push({id:wKey(w.id),label:walletLabel(w),wallet:true}); });
+    } else if(c.id==='insta'&&instaAccounts().length){
+      instaPlaces().forEach(function(p){ out.push({id:p.id,label:p.label,insta:p.insta}); });
+      if(Math.abs(instaLegacyBal())>0.004) out.push({id:'insta',label:'انستاباي قبل التقسيم',legacy:true});
     } else {
       out.push({id:c.id,label:c.label});
     }
@@ -619,7 +678,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-10zr';
+var BUILD='2026-12-10zs';
 var CAP_WALLETS_OPEN=false, EXP_OPEN=false;
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, SERVER_SRC=false, LEDGER=null;
 var OUT_KIND='shop', WIZ={step:1,vals:{}}, WIZ_STEPS=4;
@@ -663,6 +722,8 @@ function openingOf(iso,ch){
     if(r.closedAt&&r.counted&&r.counted[ch]!=null) return Number(r.counted[ch])||0;
     return expectedAt(p,ch);
   }
+  var accO=instaAccFromCh(ch);
+  if(accO) return instaBalAt(accO, Date.parse(iso+'T00:00:00')||null);
   return 0;
 }
 /* هل فيه أساس حقيقي لنقدية اليوم؟ (افتتاحي مكتوب، أو يوم قبله مقفول بعدّ)
@@ -686,6 +747,8 @@ function sumMovesOut(d,ch){
   return t;
 }
 function opEffectOn(o,ch){
+  var accI=instaAccFromCh(ch);
+  if(accI) return (o&&o.insta===accI.id)?instaEffect(o):0;
   var T=Number(o.transferred)||0, P=Number(o.paid)||0;
   /* إيداع: العميل بيدفع كاش للدرج (المدفوع) وإحنا بنحوّل من محفظتنا (المحول) — الكاش يزيد والمحفظة تنقص
      سحب: العميل بيحوّل لمحفظتنا (المدفوع) وإحنا بندفع كاش من الدرج (المحول) — المحفظة تزيد والكاش ينقص
@@ -732,6 +795,16 @@ function fbBaseFor(ch){
   return Number(oa.wallets[n]);
 }
 function expectedAt(iso,ch){
+  var accE=instaAccFromCh(ch);
+  if(accE){
+    var dE=dayRec(iso,false), kE=instaKey(accE), flowE=0, opsE=0;
+    if(dE){
+      flowE=sumOf(dE,'in',kE)-sumOf(dE,'out',kE)+sumMovesIn(dE,kE)-sumMovesOut(dE,kE);
+      (dE.ops||[]).forEach(function(o){ if(o&&o.insta===accE.id) opsE+=instaEffect(o); });
+    }
+    var dayEnd=(Date.parse(iso+'T00:00:00')||0)+86400000;
+    return instaBalAt(accE, dayEnd)+flowE+opsE;
+  }
   if(ch==='wallets') return walletTotal(iso);
   if(ch==='cash'){ var cc0=cashCounted(iso); if(cc0!==null) return cc0; }
   var d=dayRec(iso,false);
@@ -1437,6 +1510,7 @@ function currentCash(ch){
   var d=dayRec(iso,false);
   if(d&&d.closedAt&&d.counted&&d.counted[ch]!=null) return Number(d.counted[ch])||0;
   if(ch==='cash'){ var cc=cashCounted(iso); if(cc!==null) return cc; }
+  if(ch==='insta'&&instaAccounts().length) return instaLegacyBal();
   var typed=!!(d&&d.opening&&d.opening[ch]!=null);
   var p=prevDay(todayIso()), v;
   if(p&&!d){
@@ -1648,21 +1722,25 @@ function paintCap(){
     if(c.id==='insta'&&instaAccounts().length){
       var as=instaAccounts();
       var wait=instaWaiting(todayIso()).length;
-      var dI=dayRec(todayIso(),false), flowI=0;
-      if(dI){ flowI=sumOf(dI,'in','insta')-sumOf(dI,'out','insta')+sumMovesIn(dI,'insta')-sumMovesOut(dI,'insta'); }
-      var totI=instaTotal()+flowI;
+      var totI=0;
+      as.forEach(function(a){ totI+=instaAccNow(a); });
+      var legI=instaLegacyBal();
+      if(Math.abs(legI)>0.004) totI+=legI;
       total+=totI;
       rows.push('<div class="ym-row ym-taprow" id="ymInstaRow"><span>'+esc(c.label)+' <span class="ym-caret">'+(INSTA_OPEN?'▲':'▼')+'</span></span><b>'+money(totI)+'</b></div>');
       if(wait) rows.push('<div class="ym-note-line" style="color:#e8b04b">فيه '+wait+' صف انستاباي من غير رقم — مش داخل في الرصيد اللي فوق. حدده من «المبيعات».</div>');
       if(!INSTA_OPEN){
-        rows.push('<div class="ym-note-line">دوس على «'+esc(c.label)+'» تشوف الـ'+as.length+' رقم برصيد كل واحد.</div>');
+        rows.push('<div class="ym-note-line">دوس على «'+esc(c.label)+'» تشوف الـ'+as.length+' حساب برصيد كل واحد.</div>');
         return;
       }
       as.forEach(function(a){
-        rows.push('<div class="ym-row sub"><span>انستاباي '+esc(a.number)+' <span class="ym-baltag">كود '+esc(a.code)+'</span></span>'+
-          '<b>'+fmt(instaBalance(a))+'</b></div>');
+        rows.push('<div class="ym-row sub"><span>'+esc(instaLabel(a))+' <span class="ym-baltag">كود '+esc(a.code)+' · '+esc(a.number)+'</span></span>'+
+          '<b>'+fmt(instaAccNow(a))+'</b></div>');
       });
-      rows.push('<div class="ym-note-line">الأرصدة دي من عندك (آخر تحديث '+esc(instaWhenTxt())+')، وبتتحرك لوحدها مع صفوف «انستا» اللي بتكتب كودها في البيان. نفس الأرقام دي محافظ فودافون كاش في التطبيق القديم — حساب مختلف، ومابيتخلطوش.</div>');
+      if(Math.abs(legI)>0.004){
+        rows.push('<div class="ym-row sub"><span>انستاباي قبل التقسيم</span><b>'+fmt(legI)+'</b></div>');
+      }
+      rows.push('<div class="ym-note-line">كل حساب رصيده لوحده، وبيتحرك من حركاته وصفوف «انستا» اللي بتكتب كودها في البيان. رصيد البداية من عندك (آخر تحديث '+esc(instaWhenTxt())+'). نفس الأرقام دي محافظ فودافون كاش في التطبيق القديم — حساب مختلف، ومابيتخلطوش.</div>');
       return;
     }
     if(c.id==='cash'&&!cashHasBasis(todayIso())){
@@ -1910,9 +1988,11 @@ function capSnapshot(){
   activeChannels().forEach(function(c){
     if(c.id==='wallets'){ var gt=0; activeWallets().forEach(function(w){ gt+=currentCash(wKey(w.id)); }); parts.wallets=gt; total+=gt; return; }
     if(c.id==='insta'&&instaAccounts().length){
-      var dI=dayRec(todayIso(),false), flowI=0;
-      if(dI){ flowI=sumOf(dI,'in','insta')-sumOf(dI,'out','insta')+sumMovesIn(dI,'insta')-sumMovesOut(dI,'insta'); }
-      var totI=instaTotal()+flowI; parts.insta=totI; total+=totI; return;
+      var totI=0;
+      instaAccounts().forEach(function(a){ totI+=instaAccNow(a); });
+      var legI=instaLegacyBal();
+      if(Math.abs(legI)>0.004) totI+=legI;
+      parts.insta=totI; total+=totI; return;
     }
     if(c.id==='cash'&&!cashHasBasis(todayIso())){ parts.cash=null; return; }
     var v2=currentCash(c.id);
@@ -2228,15 +2308,32 @@ function paintInsta(){
   var as=instaAccounts();
   if(!as.length){ el.innerHTML='<div class="ym-empty">مفيش أرقام انستاباي.</div>'; return; }
   el.innerHTML=as.map(function(a){
-    return '<div class="ym-row"><span>انستاباي '+esc(a.number)+' <span class="ym-baltag">كود '+esc(a.code)+'</span></span>'+
-      '<b>'+money(instaBalance(a))+'</b>'+
+    return '<div class="ym-row"><span>'+esc(instaLabel(a))+' <span class="ym-baltag">كود '+esc(a.code)+' · '+esc(a.number)+'</span></span>'+
+      '<b>'+money(instaAccNow(a))+'</b>'+
       '<button class="ym-del" type="button" data-idel="'+esc(a.id)+'" aria-label="امسح الرقم">✕</button></div>'+
       '<div class="ym-add">'+
+      '<input class="ym-input wide ym-iname" data-iid="'+esc(a.id)+'" type="text" value="'+esc(a.name||'')+'" placeholder="اسم الحساب (انستاباي '+esc(a.code||'')+')" aria-label="اسم حساب انستاباي">'+
+      '</div>'+
+      '<div class="ym-add">'+
       '<input class="ym-input wide ym-inum" data-iid="'+esc(a.id)+'" inputmode="numeric" value="'+esc(a.number||'')+'" placeholder="الرقم" aria-label="رقم انستاباي">'+
+      '</div>'+
+      '<div class="ym-add">'+
       '<input class="ym-input ym-icode" data-iid="'+esc(a.id)+'" inputmode="numeric" value="'+esc(a.code||'')+'" placeholder="الكود" aria-label="الكود">'+
-      '<input class="ym-input ym-ibal" data-iid="'+esc(a.id)+'" inputmode="numeric" placeholder="الرصيد دلوقتي" aria-label="الرصيد دلوقتي">'+
+      '<input class="ym-input wide ym-ibal" data-iid="'+esc(a.id)+'" inputmode="numeric" placeholder="الرصيد دلوقتي" aria-label="الرصيد دلوقتي">'+
       '</div>';
   }).join('');
+  var legEl=document.getElementById('ymInstaLegacy');
+  if(legEl){
+    var lv=instaLegacyBal();
+    legEl.hidden=!(Math.abs(lv)>0.004);
+    var lvEl=document.getElementById('ymInstaLegacyVal'); if(lvEl) lvEl.textContent=money(lv);
+    var sel=document.getElementById('ymInstaLegacyTo');
+    if(sel){
+      var cur=sel.value;
+      sel.innerHTML=as.map(function(a){ return '<option value="'+esc(a.id)+'">'+esc(instaLabel(a))+'</option>'; }).join('');
+      if(cur) sel.value=cur;
+    }
+  }
 }
 function addInsta(){
   var nEl=document.getElementById('ymINum'), cEl=document.getElementById('ymICode'), bEl=document.getElementById('ymIBal');
@@ -2590,11 +2687,11 @@ function paintOps(iso){
     list.innerHTML=warn+(ops.length?ops.map(function(o){
       var prof=(Number(o.paid)||0)-(Number(o.transferred)||0);
       var cls=prof>0?'plus':(prof<0?'minus':'');
-      var tag=o.wallet?esc(chLabel(o.wallet)):(o.insta?('انستاباي '+esc((instaById(o.insta)||{}).number||'')):'بدون محفظة');
+      var tag=o.wallet?esc(chLabel(o.wallet)):(o.insta?(esc(instaLabel(instaById(o.insta)||{}))+' · '+esc((instaById(o.insta)||{}).number||'')):'بدون محفظة');
       var pick='';
       if(o.from==='bal'&&instaWord(o.label)&&!o.insta&&(Number(o.ts)||0)>instaBaseAt()&&instaAccounts().length){
         pick='<select class="ym-input ym-op-pick" data-opinsta="'+esc(o.id)+'"><option value="">انستاباي: اختار الرقم</option>'+
-          instaAccounts().map(function(a){ return '<option value="'+esc(a.id)+'">كود '+esc(a.code)+' · '+esc(a.number)+'</option>'; }).join('')+'</select>';
+          instaAccounts().map(function(a){ return '<option value="'+esc(a.id)+'">'+esc(instaLabel(a))+' · كود '+esc(a.code)+' · '+esc(a.number)+'</option>'; }).join('')+'</select>';
       }
       if(o.src==='old'&&!o.wallet&&o.from!=='bal'&&ws.length){
         pick='<select class="ym-input ym-op-pick" data-opwallet="'+esc(o.id)+'"><option value="">اختار المحفظة (اختياري)</option>'+
@@ -2717,7 +2814,11 @@ function wizChanList(step){
   var out=[];
   activeChannels().forEach(function(c){
     if(c.id==='cash'||c.id==='wallets') return;
-    if(c.id==='insta'&&!instaAccounts().length) return;
+    if(c.id==='insta'&&instaAccounts().length){
+      instaPlaces().forEach(function(p){ out.push({ch:p.id,label:p.label}); });
+      if(Math.abs(instaLegacyBal())>0.004) out.push({ch:'insta',label:'انستاباي قبل التقسيم'});
+      return;
+    }
     out.push({ch:c.id,label:c.label});
   });
   return out;
@@ -2952,6 +3053,23 @@ function init(){
   document.getElementById('ymModeWdr').addEventListener('click',function(){ setMoveMode('wdr'); });
   document.getElementById('ymWAdd').addEventListener('click',addWallet);
   document.getElementById('ymIAdd').addEventListener('click',addInsta);
+  (function(){
+    var g=document.getElementById('ymInstaLegacyGo'); if(!g) return;
+    g.addEventListener('click',function(){
+      var sel=document.getElementById('ymInstaLegacyTo');
+      var acc=instaById(sel?String(sel.value||''):'');
+      var msgEl=document.getElementById('ymInstaLegacyMsg');
+      function say(t){ if(msgEl) msgEl.textContent=t||''; }
+      if(!acc){ say('اختار حساب الأول.'); return; }
+      var lv=instaLegacyBal();
+      if(Math.abs(lv)<0.004){ say('مفيش حاجة تتنقل.'); return; }
+      var d=dayRec(todayIso(),true);
+      var id=String(Date.now())+'-lg';
+      if(lv>0){ d.entries.push({id:id,type:'move',amount:lv,channel:'insta',to:instaKey(acc),note:'نقل انستاباي قبل التقسيم',ts:Date.now()}); }
+      else { d.entries.push({id:id,type:'move',amount:-lv,channel:instaKey(acc),to:'insta',note:'نقل انستاباي قبل التقسيم',ts:Date.now()}); }
+      saveJournal().then(function(){ paintDay(); paintCap(); instaMsg('اتنقلت لـ '+instaLabel(acc)); say(''); });
+    });
+  })();
   var opc=document.getElementById('ymOpClear'); if(opc) opc.addEventListener('click',clearDayOps);
   document.getElementById('ymOpAdd').addEventListener('click',addOp);
   document.getElementById('ymOpWithdraw').addEventListener('click',function(){ OP_KIND='withdraw'; paintOps(DAY||todayIso()); });
@@ -3257,6 +3375,13 @@ function init(){
       return;
     }
     var ii=ev.target;
+    if(ii&&ii.classList&&ii.classList.contains('ym-iname')){
+      var nacc=instaById(ii.getAttribute('data-iid'));
+      if(!nacc){ paintInsta(); return; }
+      nacc.name=String(ii.value||'').trim();
+      saveJournal().then(function(){ paintDay(); paintInsta(); instaMsg('الاسم بقى '+instaLabel(nacc)); });
+      return;
+    }
     if(ii&&ii.classList&&(ii.classList.contains('ym-inum')||ii.classList.contains('ym-icode')||ii.classList.contains('ym-ibal'))){
       var iacc=instaById(ii.getAttribute('data-iid'));
       if(!iacc){ paintInsta(); return; }
