@@ -335,6 +335,19 @@ html,body{margin:0;min-height:100%;background:#0f1722}
         <div class="ym-note-line">كل محفظة ليها رصيدها وحركاتها لوحدها، والمحافظ الإلكترونية في رأس المال بتجمعهم. المحفظة اللي بتأرشفها بتختفي من اليوم، ورصيدها وتاريخها بيفضلوا.</div>
       </div>
       <div class="ym-card">
+        <div class="ym-card-title">أرقام انستاباي</div>
+        <div id="ymInstaList"></div>
+        <div class="ym-row sub"><span>ضيف رقم انستاباي</span><b></b></div>
+        <div class="ym-add">
+          <input id="ymINum" class="ym-input wide" inputmode="numeric" placeholder="رقم انستاباي">
+          <input id="ymICode" class="ym-input" inputmode="numeric" placeholder="الكود">
+          <input id="ymIBal" class="ym-input" inputmode="numeric" placeholder="الرصيد">
+        </div>
+        <button id="ymIAdd" class="ym-btn-ghost" type="button">ضيف الرقم</button>
+        <div class="ym-note-line" id="ymIMsg"></div>
+        <div class="ym-note-line">الكود رقم واحد من 1 لـ 9، بتكتبه في البيان بعد كلمة انستا («انستا 4») والصف بيتحسب على الرقم ده. ولو كتبت الرقم كامل في البيان بيتحسب عليه برضه. الأرقام اللي عندك دلوقتي زي ما هي.</div>
+      </div>
+      <div class="ym-card">
         <div class="ym-card-title">نسخة احتياطية</div>
         <button id="ymExport" class="ym-btn-ghost" type="button">نزّل نسخة من اليومية</button>
         <button id="ymImportBtn" class="ym-btn-ghost" type="button">استرجع من نسخة</button>
@@ -452,7 +465,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-09zh';
+var BUILD='2026-12-10za';
 var CAP_WALLETS_OPEN=false, EXP_OPEN=false;
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, SERVER_SRC=false, LEDGER=null;
 
@@ -1775,6 +1788,7 @@ function paintDay(){
   paintHistory();
   paintChannelToggles();
   paintWallets();
+  paintInsta();
   paintCap();
 }
 function diffHtml(diff){
@@ -1876,6 +1890,48 @@ function addWallet(){
     paintDay();
     if(msg){ msg.style.color='#7fe0a3'; msg.textContent=(bal>0?'اتضافت المحفظة برصيد '+money(bal):'اتضافت المحفظة، واكتب رصيدها من رأس المال'); setTimeout(function(){ if(msg) msg.textContent=''; },2200); }
   });
+}
+function instaMsg(txt,bad){
+  var el=document.getElementById('ymIMsg'); if(!el) return;
+  el.style.color=bad?'#e8b04b':'#7fe0a3';
+  el.textContent=txt||'';
+  if(txt) setTimeout(function(){ if(el.textContent===txt) el.textContent=''; },2600);
+}
+function nextInstaCode(){
+  var used={}; instaAccounts().forEach(function(a){ used[String(a.code)]=1; });
+  for(var i=1;i<=9;i++){ if(!used[String(i)]) return String(i); }
+  return '';
+}
+function paintInsta(){
+  var el=document.getElementById('ymInstaList'); if(!el) return;
+  var as=instaAccounts();
+  if(!as.length){ el.innerHTML='<div class="ym-empty">مفيش أرقام انستاباي.</div>'; return; }
+  el.innerHTML=as.map(function(a){
+    return '<div class="ym-row"><span>انستاباي '+esc(a.number)+' <span class="ym-baltag">كود '+esc(a.code)+'</span></span>'+
+      '<b>'+money(instaBalance(a))+'</b>'+
+      '<button class="ym-del" type="button" data-idel="'+esc(a.id)+'" aria-label="امسح الرقم">✕</button></div>'+
+      '<div class="ym-add">'+
+      '<input class="ym-input wide ym-inum" data-iid="'+esc(a.id)+'" inputmode="numeric" value="'+esc(a.number||'')+'" placeholder="الرقم" aria-label="رقم انستاباي">'+
+      '<input class="ym-input ym-icode" data-iid="'+esc(a.id)+'" inputmode="numeric" value="'+esc(a.code||'')+'" placeholder="الكود" aria-label="الكود">'+
+      '<input class="ym-input ym-ibal" data-iid="'+esc(a.id)+'" inputmode="numeric" placeholder="الرصيد دلوقتي" aria-label="الرصيد دلوقتي">'+
+      '</div>';
+  }).join('');
+}
+function addInsta(){
+  var nEl=document.getElementById('ymINum'), cEl=document.getElementById('ymICode'), bEl=document.getElementById('ymIBal');
+  var number=fbDigits((nEl&&nEl.value)||''), code=String((cEl&&cEl.value)||'').trim(), bal=num((bEl&&bEl.value)||'');
+  if(!/^01[0-9]{9}$/.test(number)){ instaMsg('اكتب رقم موبايل صح (11 رقم)',1); if(nEl) nEl.focus(); return; }
+  var as=instaAccounts();
+  for(var i=0;i<as.length;i++){ if(fbDigits(as[i].number)===number){ instaMsg('الرقم ده موجود بالفعل',1); return; } }
+  if(!code) code=nextInstaCode();
+  if(!/^[1-9]$/.test(code)){ instaMsg('الكود رقم واحد من 1 لـ 9',1); return; }
+  for(var j=0;j<as.length;j++){ if(String(as[j].code)===code){ instaMsg('الكود '+code+' مستعمل في رقم تاني',1); return; } }
+  var id='ip'+String(Date.now()).slice(-6);
+  if(!J.insta||typeof J.insta!=='object') J.insta={mode:'per',accounts:[]};
+  if(!Array.isArray(J.insta.accounts)) J.insta.accounts=[];
+  J.insta.accounts.push({id:id,number:number,code:code,open:{v:(bal>0?bal:0),at:new Date().toISOString(),by:'typed'}});
+  if(nEl) nEl.value=''; if(cEl) cEl.value=''; if(bEl) bEl.value='';
+  saveJournal().then(function(){ paintDay(); instaMsg('اتضاف رقم '+number+' بكود '+code+(bal>0?' ورصيد '+money(bal):'')); });
 }
 function paintChannelToggles(){
   var el=document.getElementById('ymChannelToggles');
@@ -2170,6 +2226,7 @@ function init(){
   document.getElementById('ymModeMove').addEventListener('click',function(){ setMoveMode('move'); });
   document.getElementById('ymModeWdr').addEventListener('click',function(){ setMoveMode('wdr'); });
   document.getElementById('ymWAdd').addEventListener('click',addWallet);
+  document.getElementById('ymIAdd').addEventListener('click',addInsta);
   var opc=document.getElementById('ymOpClear'); if(opc) opc.addEventListener('click',clearDayOps);
   document.getElementById('ymOpAdd').addEventListener('click',addOp);
   document.getElementById('ymOpWithdraw').addEventListener('click',function(){ OP_KIND='withdraw'; paintOps(DAY||todayIso()); });
@@ -2330,6 +2387,17 @@ function init(){
       saveJournal().then(paintDay);
       return;
     }
+    var idel=t.getAttribute('data-idel');
+    if(idel){
+      var acc=instaById(idel);
+      if(!acc) return;
+      var attached=0;
+      Object.keys((J&&J.days)||{}).forEach(function(k){ ((J.days[k]||{}).ops||[]).forEach(function(o){ if(o&&o.insta===idel) attached++; }); });
+      if(!confirm('تمسح رقم انستاباي '+acc.number+'؟ رصيده هيتشال من الموجود.'+(attached?' وفيه '+attached+' صف متسجل على الرقم ده هيرجع من غير رقم.':''))) return;
+      J.insta.accounts=instaAccounts().filter(function(a){ return a.id!==idel; });
+      saveJournal().then(function(){ paintDay(); instaMsg('اتمسح رقم '+acc.number); });
+      return;
+    }
     var tog=t.getAttribute('data-tog');
     if(tog){ J.channels[tog]=(J.channels[tog]===false); saveJournal().then(paintDay); return; }
     if(t.classList.contains('ym-del')){
@@ -2365,6 +2433,35 @@ function init(){
         if(!ww.name) ww.name=ww.number||'محفظة';
         saveJournal().then(paintDay);
       }
+      return;
+    }
+    var ii=ev.target;
+    if(ii&&ii.classList&&(ii.classList.contains('ym-inum')||ii.classList.contains('ym-icode')||ii.classList.contains('ym-ibal'))){
+      var iacc=instaById(ii.getAttribute('data-iid'));
+      if(!iacc){ paintInsta(); return; }
+      if(ii.classList.contains('ym-ibal')){
+        var nv=num(ii.value);
+        if(String(ii.value||'').trim()!==''&&nv!==instaBalance(iacc)&&confirm('رصيد انستاباي '+iacc.number+' يبقى '+money(nv)+'؟')){
+          iacc.open={v:nv,at:new Date().toISOString(),by:'typed'};
+          saveJournal().then(function(){ paintDay(); instaMsg('اتظبط رصيد '+iacc.number+' على '+money(nv)); });
+        } else { paintInsta(); }
+        return;
+      }
+      if(ii.classList.contains('ym-icode')){
+        var nc=String(ii.value||'').trim();
+        var clash=false;
+        instaAccounts().forEach(function(a){ if(a.id!==iacc.id&&String(a.code)===nc) clash=true; });
+        if(!/^[1-9]$/.test(nc)||clash){ instaMsg(clash?('الكود '+nc+' مستعمل في رقم تاني'):'الكود رقم واحد من 1 لـ 9',1); paintInsta(); return; }
+        iacc.code=nc;
+        saveJournal().then(function(){ paintDay(); instaMsg('كود '+iacc.number+' بقى '+nc); });
+        return;
+      }
+      var nn=fbDigits(ii.value||'');
+      var dup=false;
+      instaAccounts().forEach(function(a){ if(a.id!==iacc.id&&fbDigits(a.number)===nn) dup=true; });
+      if(!/^01[0-9]{9}$/.test(nn)||dup){ instaMsg(dup?'الرقم ده موجود بالفعل':'اكتب رقم موبايل صح (11 رقم)',1); paintInsta(); return; }
+      iacc.number=nn;
+      saveJournal().then(function(){ paintDay(); instaMsg('الرقم بقى '+nn); });
       return;
     }
     var tb=ev.target;
