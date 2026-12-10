@@ -113,6 +113,18 @@ html,body{margin:0;min-height:100%;background:#0f1722}
 .ym-limbar.unk i{background:#5b6b7a;width:100%!important}
 .ym-limval{font-size:12px;font-weight:800;color:#dfe8f0;white-space:nowrap}
 .ym-baltag{font-size:10.5px;color:#6f8598;margin-inline-start:5px}
+.ym-wiz{position:fixed;inset:0;background:rgba(3,10,18,.78);z-index:80;display:flex;align-items:flex-end;justify-content:center}
+.ym-wiz[hidden]{display:none}
+.ym-wiz-box{background:#0f1b26;border:1px solid #22323f;border-radius:16px 16px 0 0;width:100%;max-width:540px;max-height:88vh;overflow:auto;padding:14px 14px 20px;box-shadow:0 -8px 30px rgba(0,0,0,.5)}
+.ym-wiz-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;color:#e8d3a0;font-weight:700;font-size:15px}
+.ym-wiz-head button{background:none;border:0;color:#8fa6ba;font-size:20px;line-height:1;padding:0 4px}
+.ym-wiz-foot{display:flex;gap:8px;margin-top:14px}
+.ym-wiz-foot button{flex:1}
+.ym-wiz-row{display:flex;align-items:center;gap:10px;margin:8px 0}
+.ym-wiz-row span{flex:1;font-size:13.5px;color:#c7d6e2}
+.ym-wiz-row input{width:120px}
+.ym-wiz-line{font-size:13.5px;color:#c7d6e2;margin:7px 0}
+.ym-wiz-line b{color:#fff;font-size:14.5px}
 .ym-collapsed #ymExpectedRows{display:none}
 </style>
 </head>
@@ -214,6 +226,11 @@ html,body{margin:0;min-height:100%;background:#0f1722}
           <button class="ym-chip" type="button" data-note="شحن رصيد المكنة">شحن رصيد مكنة</button>
           <button class="ym-chip" type="button" data-note="سحب رصيد من المكنة">سحب رصيد مكنة</button>
         </div>
+        <div class="ym-seg" id="ymOutKind" hidden>
+          <button id="ymKindShop" class="on" type="button">مصروف المحل</button>
+          <button id="ymKindPersonal" type="button">سحب شخصي</button>
+        </div>
+        <div class="ym-note-line" id="ymKindHint" hidden>السحب الشخصي مش خسارة — بيتزوّد على مكسب اليوم في الآخر.</div>
         <button id="ymAdd" class="ym-btn-ghost" type="button">ضيف الحركة</button>
         <div class="ym-note-line" id="ymAddMsg"></div>
         <div id="ymMoveBox" hidden>
@@ -253,7 +270,7 @@ html,body{margin:0;min-height:100%;background:#0f1722}
       <div class="ym-card" id="ymCloseCard">
         <div class="ym-card-title">إقفال اليوم</div>
         <div id="ymCountRows"></div>
-        <button id="ymClose" class="ym-btn-ghost" type="button">اقفل اليوم</button>
+        <button id="ymClose" class="ym-btn-ghost" type="button">اقفل اليوم — 4 خطوات</button>
         <div class="ym-diff" id="ymDiff" hidden></div>
         <div class="ym-note-line" id="ymCloseMsg"></div>
         <div class="ym-note-line">كل مكان بيتقارن لوحده. لو نسيت تسجّل تحويل، هتلاقي مكان زيادة ومكان ناقص بنفس المبلغ.</div>
@@ -465,9 +482,10 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-10zd';
+var BUILD='2026-12-10ze';
 var CAP_WALLETS_OPEN=false, EXP_OPEN=false;
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, SERVER_SRC=false, LEDGER=null;
+var OUT_KIND='shop', WIZ={step:1,vals:{}}, WIZ_STEPS=4;
 
 function blankJournal(){
   var chs={}; CHANNELS.forEach(function(c){ chs[c.id]=!!c.def; });
@@ -1479,9 +1497,11 @@ function paintCap(){
     dEl.style.color='#9c8a68';
   } else {
     var diff=target-total;
-    if(Math.abs(diff)<0.5){ dEl.textContent='مطابق — اللي موجود هو رأس المال بالظبط.'; dEl.style.color='#7fe0a3'; }
-    else if(diff>0){ dEl.textContent='عجز: '+fmt(diff)+' ج.م'; dEl.style.color='#ff9b9b'; }
-    else { dEl.textContent='مكسب اليوم: '+fmt(-diff)+' ج.م'; dEl.style.color='#7fe0a3'; }
+    var perC=personalTotal(todayIso());
+    var profit=(-diff)+perC;
+    if(Math.abs(profit)<0.5){ dEl.textContent='مطابق — اللي موجود هو رأس المال بالظبط.'; dEl.style.color='#7fe0a3'; }
+    else if(profit>0){ dEl.textContent='مكسب اليوم: '+fmt(profit)+' ج.م'+(perC?' (منها '+fmt(perC)+' سحب شخصي)':''); dEl.style.color='#7fe0a3'; }
+    else { dEl.textContent='عجز: '+fmt(-profit)+' ج.م'; dEl.style.color='#ff9b9b'; }
   }
   var creditNote=document.getElementById('ymCreditNote');
   if(credit!==null){
@@ -1615,6 +1635,18 @@ function paintExpOpen(){
   card.classList.toggle('ym-collapsed', !EXP_OPEN);
   var c=document.getElementById('ymExpCaret'); if(c) c.textContent=EXP_OPEN?'▲':'▼';
 }
+/* ---------- مصروف المحل / سحب شخصي ---------- */
+function personalTotal(iso){
+  var d=dayRec(iso,false); if(!d) return 0;
+  var t=0; (d.entries||[]).forEach(function(e){ if(e.type==='out'&&e.kind==='personal') t+=Number(e.amount)||0; });
+  return t;
+}
+function shopTotal(iso){
+  var d=dayRec(iso,false); if(!d) return 0;
+  var t=0; (d.entries||[]).forEach(function(e){ if(e.type==='out'&&e.kind!=='personal') t+=Number(e.amount)||0; });
+  return t;
+}
+
 /* ---------- ملخص اليوم ---------- */
 /* نفس حساب كارت «الموجود» بالظبط، عشان الملخص ما يخالفش الشاشة */
 function capSnapshot(){
@@ -1676,8 +1708,12 @@ function daySummaryText(){
   L.push('');
   if(target){
     var diff=target-s.total;
+    var perS=personalTotal(iso), shopS=shopTotal(iso);
+    var profitS=(-diff)+perS;
     L.push('*رأس المال الثابت:* '+fmt(target));
-    L.push(Math.abs(diff)<0.5?'*الفرق:* مطابق':(diff>0?'*عجز:* '+fmt(diff)+' ج.م':'*مكسب اليوم:* '+fmt(-diff)+' ج.م'));
+    L.push('*مصروف المحل:* '+fmt(shopS)+' ج.م');
+    L.push('*سحب شخصي:* '+fmt(perS)+' ج.م');
+    L.push(Math.abs(profitS)<0.5?'*الفرق:* مطابق':(profitS>0?'*مكسب اليوم:* '+fmt(profitS)+' ج.م':'*عجز:* '+fmt(-profitS)+' ج.م'));
   } else {
     L.push('*رأس المال الثابت:* مش متحدد');
   }
@@ -1772,7 +1808,7 @@ function paintDay(){
     var sign=e.type==='in'?'+':'−';
     return '<div class="ym-mv"><div class="ym-mv-main">'+
       '<span class="ym-mv-amt '+(e.type==='in'?'in':'out')+'">'+sign+' '+fmt(e.amount)+
-      '<span class="ym-tag">'+esc(chLabel(e.channel))+'</span></span>'+
+      '<span class="ym-tag">'+esc(chLabel(e.channel))+(e.type==='out'?(e.kind==='personal'?' · سحب شخصي':' · مصروف المحل'):'')+'</span></span>'+
       (e.note?'<span class="ym-mv-note">'+esc(e.note)+'</span>':'')+
       '</div><button class="ym-del" type="button" data-id="'+esc(e.id)+'" aria-label="امسح">✕</button></div>';
   }).join('') : '<div class="ym-empty">مفيش حركات النهارده</div>';
@@ -1805,13 +1841,8 @@ function paintDay(){
     parts.push(diffHtml(diff));
     document.getElementById('ymClosedBody').innerHTML=parts.join('');
   } else {
-    var inputs=leafChannels().map(function(c){
-      var v=(d&&d.counted&&d.counted[c.id]!=null)?d.counted[c.id]:'';
-      return '<div class="ym-row"><span>عدّيت '+esc(c.label)+'</span>'+
-        '<input class="ym-input ym-count" data-ch="'+c.id+'" inputmode="numeric" value="'+(v===''?'':fmt(v))+'" placeholder="0"></div>';
-    }).join('');
-    document.getElementById('ymCountRows').innerHTML=inputs;
-    diffPreview();
+    document.getElementById('ymCountRows').innerHTML='<div class="ym-note-line">4 خطوات: النقدية، المحافظ، المكن، وبعدين الملخص. بتكتب اللي عدّيته، والباقي بيفضل زي ما هو.</div>';
+    var dl=document.getElementById('ymDiff'); if(dl){ dl.hidden=true; }
   }
   paintOps(iso);
   paintHistory();
@@ -1990,6 +2021,16 @@ function setType(t){
   ADD_TYPE=t;
   document.getElementById('ymTypeIn').className=(t==='in'?'on':'');
   document.getElementById('ymTypeOut').className=(t==='out'?'on out':'');
+  var seg=document.getElementById('ymOutKind'), hint=document.getElementById('ymKindHint');
+  if(seg){ seg.hidden = (t!=='out'); }
+  if(hint){ hint.hidden = (t!=='out'||OUT_KIND!=='personal'); }
+}
+function setOutKind(k){
+  OUT_KIND=k;
+  var a=document.getElementById('ymKindShop'), b=document.getElementById('ymKindPersonal'), hint=document.getElementById('ymKindHint');
+  if(a){ a.className=(k==='shop'?'on':''); }
+  if(b){ b.className=(k==='personal'?'on':''); }
+  if(hint){ hint.hidden=(k!=='personal'); }
 }
 function addMove(){
   var amtEl=document.getElementById('ymAmt'), noteEl=document.getElementById('ymNote'), msg=document.getElementById('ymAddMsg');
@@ -1998,7 +2039,9 @@ function addMove(){
   if(!(amt>0)){ msg.textContent='اكتب مبلغ أكبر من صفر'; amtEl.focus(); return; }
   var d=dayRec(DAY||todayIso(),true);
   if(d.closedAt){ msg.textContent='اليوم ده مقفول. افتحه الأول لو عايز تضيف.'; return; }
-  d.entries.push({id:String(Date.now())+'-'+Math.random().toString(36).slice(2,7),type:ADD_TYPE,amount:amt,channel:ADD_CH,note:(noteEl.value||'').trim(),ts:Date.now()});
+  var rec={id:String(Date.now())+'-'+Math.random().toString(36).slice(2,7),type:ADD_TYPE,amount:amt,channel:ADD_CH,note:(noteEl.value||'').trim(),ts:Date.now()};
+  if(ADD_TYPE==='out'){ rec.kind=(OUT_KIND==='personal'?'personal':'shop'); }
+  d.entries.push(rec);
   amtEl.value=''; noteEl.value='';
   saveJournal().then(function(){ paintDay(); msg.textContent='اتسجلت'; setTimeout(function(){ msg.textContent=''; },1600); });
 }
@@ -2185,6 +2228,116 @@ function addTransfer(){
   var okMsg=(MOV_MODE==='wdr'?(comm>0?'اتسجل السحب والعمولة':'اتسجل السحب'):'اتسجل التحويل');
   saveJournal().then(function(){ paintDay(); msg.textContent=okMsg; setTimeout(function(){ msg.textContent=''; },1800); });
 }
+/* ---------- قفل اليوم: 4 خطوات ---------- */
+function wizChanList(step){
+  if(step===1) return [{ch:'cash',label:'النقدية'}];
+  if(step===2) return activeWallets().map(function(w){ return {ch:wKey(w.id),label:walletLabel(w)}; });
+  var out=[];
+  activeChannels().forEach(function(c){
+    if(c.id==='cash'||c.id==='wallets') return;
+    if(c.id==='insta'&&!instaAccounts().length) return;
+    out.push({ch:c.id,label:c.label});
+  });
+  return out;
+}
+function wizVal(ch){
+  if(WIZ.vals[ch]!=null) return WIZ.vals[ch];
+  var v=currentCash(ch);
+  return v;
+}
+function wizTotal(){
+  var iso=DAY||todayIso(), t=0;
+  activeChannels().forEach(function(c){
+    if(c.id==='wallets'){
+      activeWallets().forEach(function(w){ var ch=wKey(w.id); t+=(WIZ.vals[ch]!=null?(Number(WIZ.vals[ch])||0):currentCash(ch)); });
+      return;
+    }
+    if(c.id==='insta'&&!instaAccounts().length) return;
+    if(WIZ.vals[c.id]!=null){ t+=Number(WIZ.vals[c.id])||0; return; }
+    if(c.id==='cash'&&!cashHasBasis(iso)) return;
+    var v=currentCash(c.id);
+    if(c.id==='cash'){ v+=ledgerPaidFor(iso).total; }
+    t+=v;
+  });
+  return t;
+}
+function wizMissing(){
+  var miss=[];
+  [2,3].forEach(function(st){
+    wizChanList(st).forEach(function(c){ if(WIZ.vals[c.ch]==null) miss.push(c.label); });
+  });
+  return miss;
+}
+function wizPaint(){
+  var step=WIZ.step, iso=DAY||todayIso();
+  document.getElementById('ymWizTitle').textContent='قفل اليوم — خطوة '+step+' من '+WIZ_STEPS;
+  var body=document.getElementById('ymWizBody');
+  document.getElementById('ymWizMsg').textContent='';
+  document.getElementById('ymWizBack').hidden=(step===1);
+  var next=document.getElementById('ymWizNext');
+  next.textContent=(step<WIZ_STEPS?'اللي بعده':'اعتمدت، اقفل اليوم');
+  var html='';
+  if(step===1){
+    html='<div class="ym-note-line">اكتب الكاش اللي عدّيته في الدرج دلوقتي.</div>'+
+      '<div class="ym-wiz-row"><span>النقدية</span><input class="ym-input ym-wiz-in" data-ch="cash" inputmode="numeric" value="'+fmt(wizVal('cash'))+'"></div>';
+  } else if(step===2||step===3){
+    var list=wizChanList(step);
+    html=(step===2?'<div class="ym-note-line">عدّل اللي تحب، وسيب الباقي زي ما هو.</div>'
+                  :'<div class="ym-note-line">أرصدة المكن والحسابات. عدّل اللي تحب.</div>');
+    if(!list.length){ html+='<div class="ym-empty">مفيش حاجة متسجلة هنا.</div>'; }
+    list.forEach(function(c){
+      html+='<div class="ym-wiz-row"><span>'+esc(c.label)+'</span><input class="ym-input ym-wiz-in" data-ch="'+esc(c.ch)+'" inputmode="numeric" value="'+fmt(wizVal(c.ch))+'"></div>';
+    });
+  } else {
+    var t=wizTotal(), target=Number(J.capitalTarget)||0;
+    var per=personalTotal(iso), shop=shopTotal(iso);
+    var profit=(t-target)+per;
+    html+='<div class="ym-wiz-line">الموجود: <b>'+money(t)+'</b></div>'+
+      '<div class="ym-wiz-line">رأس المال الثابت: <b>'+(target?money(target):'مش متحدد')+'</b></div>'+
+      '<div class="ym-wiz-line">مصروف المحل: <b>'+money(shop)+'</b></div>'+
+      '<div class="ym-wiz-line">سحب شخصي: <b>'+money(per)+'</b></div>';
+    if(!target){ html+='<div class="ym-note-line" style="color:#e8b04b">اكتب رأس المال الثابت في كارت رأس المال الأول عشان يطلعلك المكسب.</div>'; }
+    else if(Math.abs(profit)<0.5){ html+='<div class="ym-wiz-line" style="color:#7fe0a3">مطابق — مفيش مكسب ولا عجز.</div>'; }
+    else if(profit>0){ html+='<div class="ym-wiz-line" style="color:#7fe0a3"><b>مكسب اليوم: '+money(profit)+'</b></div>'; }
+    else { html+='<div class="ym-wiz-line" style="color:#ff9b9b"><b>عجز: '+money(-profit)+'</b></div>'; }
+    var n=((dayRec(iso,false)||{}).entries||[]).length;
+    html+='<div class="ym-wiz-line">حركات النهارده: <b>'+n+'</b></div>';
+    var miss=wizMissing();
+    if(miss.length){ html+='<div class="ym-note-line" style="color:#e8b04b">الخانات دي لسه زي ما هي (مش متعدّلة): '+esc(miss.join(' · '))+'</div>'; }
+  }
+  body.innerHTML=html;
+}
+function wizOpen(){
+  WIZ={step:1,vals:{}};
+  var el=document.getElementById('ymWiz'); if(!el) return;
+  el.hidden=false; wizPaint();
+}
+function wizClose(){ var el=document.getElementById('ymWiz'); if(el) el.hidden=true; }
+function wizCollect(){
+  document.querySelectorAll('.ym-wiz-in').forEach(function(inp){
+    var ch=inp.getAttribute('data-ch'), raw=String(inp.value||'').trim();
+    if(raw===''){ delete WIZ.vals[ch]; } else { WIZ.vals[ch]=num(raw); }
+  });
+}
+function wizNext(){
+  var msg=document.getElementById('ymWizMsg');
+  wizCollect();
+  if(WIZ.step===1 && WIZ.vals['cash']==null){ msg.textContent='اكتب الكاش اللي في الدرج الأول.'; return; }
+  if(WIZ.step<WIZ_STEPS){ WIZ.step++; wizPaint(); return; }
+  wizCommit();
+}
+function wizBack(){
+  wizCollect();
+  if(WIZ.step>1){ WIZ.step--; wizPaint(); }
+}
+function wizCommit(){
+  var iso=DAY||todayIso();
+  var d=dayRec(iso,true);
+  d.counted=d.counted||{};
+  Object.keys(WIZ.vals).forEach(function(ch){ d.counted[ch]=Number(WIZ.vals[ch])||0; });
+  d.closedAt=Date.now();
+  saveJournal().then(function(){ wizClose(); paintDay(); paintCap(); });
+}
 function closeDay(){
   var d=dayRec(DAY||todayIso(),true);
   var counted=readCounted();
@@ -2250,6 +2403,13 @@ function init(){
     var n=addDays(DAY||todayIso(),1); if(n>todayIso()) n=todayIso(); DAY=n; paintDay(); });
   document.getElementById('ymTypeIn').addEventListener('click',function(){ setType('in'); });
   document.getElementById('ymTypeOut').addEventListener('click',function(){ setType('out'); });
+  var kShop=document.getElementById('ymKindShop'), kPer=document.getElementById('ymKindPersonal');
+  if(kShop){ kShop.addEventListener('click',function(){ setOutKind('shop'); }); }
+  if(kPer){ kPer.addEventListener('click',function(){ setOutKind('personal'); }); }
+  var wNext=document.getElementById('ymWizNext'), wBack=document.getElementById('ymWizBack'), wX=document.getElementById('ymWizX');
+  if(wNext){ wNext.addEventListener('click',wizNext); }
+  if(wBack){ wBack.addEventListener('click',wizBack); }
+  if(wX){ wX.addEventListener('click',wizClose); }
   document.getElementById('ymAdd').addEventListener('click',addMove);
   document.getElementById('ymMoveAdd').addEventListener('click',addTransfer);
   document.getElementById('ymModeMove').addEventListener('click',function(){ setMoveMode('move'); });
@@ -2285,7 +2445,7 @@ function init(){
     op.wallet=t.value||null;
     saveJournal().then(function(){ paintDay(); });
   });
-  document.getElementById('ymClose').addEventListener('click',closeDay);
+  document.getElementById('ymClose').addEventListener('click',wizOpen);
   document.getElementById('ymReopen').addEventListener('click',function(){
     var d=dayRec(DAY,true); if(!confirm('تفتح اليوم تاني للتعديل؟')) return;
     d.closedAt=null; saveJournal().then(function(){ paintDay(); });
@@ -2555,4 +2715,15 @@ addEventListener('load',function(){ ymPaintBuild(); });
 if('serviceWorker' in navigator){ addEventListener('load',function(){ navigator.serviceWorker.register('sw.js',{scope:'./',updateViaCache:'none'}).catch(function(){}); setTimeout(ymUpdateCheck,5000); }); }
 document.addEventListener('DOMContentLoaded',init);
 </script>
+<div class="ym-wiz" id="ymWiz" hidden>
+  <div class="ym-wiz-box">
+    <div class="ym-wiz-head"><b id="ymWizTitle">قفل اليوم</b><button id="ymWizX" type="button" aria-label="قفل">✕</button></div>
+    <div id="ymWizBody"></div>
+    <div class="ym-wiz-foot">
+      <button id="ymWizBack" class="ym-btn-ghost" type="button">رجوع</button>
+      <button id="ymWizNext" class="ym-btn-ghost" type="button">اللي بعده</button>
+    </div>
+    <div class="ym-note-line" id="ymWizMsg"></div>
+  </div>
+</div>
 </body></html>
