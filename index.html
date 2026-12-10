@@ -508,7 +508,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-10zi';
+var BUILD='2026-12-10zj';
 var CAP_WALLETS_OPEN=false, EXP_OPEN=false;
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, SERVER_SRC=false, LEDGER=null;
 var OUT_KIND='shop', WIZ={step:1,vals:{}}, WIZ_STEPS=4;
@@ -2113,7 +2113,7 @@ function paintAwagel(){
     var paid=Number(x.p)||0, amt=Number(x.a)||0, rem=Number(x.r)||0;
     return '<div class="ym-row"><span>'+esc(x.n||'—')+
       (amt?('<span class="ym-baltag">عليه '+fmt(amt)+' · دفع '+fmt(paid)+'</span>'):'')+
-      '</span><b'+(rem<0?' style="color:#e8c07a"':'')+'>'+fmt(rem)+'</b></div>';
+      '</span><b dir="ltr"'+(rem<0?' style="color:#e8c07a;text-align:left"':'')+'>'+fmt(rem)+'</b></div>';
   }).join('');
 }
 function awagelRead(force){
