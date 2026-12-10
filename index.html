@@ -273,6 +273,7 @@ html,body{margin:0;min-height:100%;background:#0f1722}
       <div class="ym-card">
         <div class="ym-card-title">حركات اليوم</div>
         <div id="ymMoves"></div>
+        <div class="ym-note-line" id="ymAutoNote" hidden></div>
       </div>
 
       <div class="ym-card" id="ymCloseCard">
@@ -518,7 +519,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-10zl';
+var BUILD='2026-12-10zm';
 var CAP_WALLETS_OPEN=false, EXP_OPEN=false;
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, SERVER_SRC=false, LEDGER=null;
 var OUT_KIND='shop', WIZ={step:1,vals:{}}, WIZ_STEPS=4;
@@ -741,6 +742,59 @@ function fbKind(type,profit){
   if(t.indexOf('ايداع')===0||t.indexOf('إيداع')===0) return 'deposit';
   return profit<0?'deposit':'withdraw';
 }
+/* ---------- سحب فيزا على مكنة فوري: النص التاني بيتسجل لوحده ---------- */
+/* القديم بيسجّل السحب في balance ببيان فيه «سحب فيزا» (سعر 505 وتكلفة 501 مثلًا).
+   القراءة بتاخد التكلفة من النقدية، والسعر هو اللي دخل المكنة — فالحركة التلقاية بتحط السعر على فوري،
+   والفرق بينهم هو العمولة اللي بتطلع في مكسب اليوم. */
+var AUTO_FAW_CH='fawry';
+var AUTO_FAW_WORDS=['فيزا','كارت','كردت','ماستر','ميزة','visa','card','credit'];
+function isVisaWithdrawRow(label){
+  var t=String(label||'').trim(); if(!t) return false;
+  if(t.indexOf('سحب')<0) return false;
+  var low=t.toLowerCase();
+  for(var i=0;i<AUTO_FAW_WORDS.length;i++){ if(low.indexOf(AUTO_FAW_WORDS[i])>=0) return true; }
+  return false;
+}
+function autoFawrySync(d,balRows){
+  var out={added:0,updated:0,removed:0,note:null};
+  if(!d||!balRows) return out;
+  if(!d.entries) d.entries=[];
+  if(!d.autoSkip) d.autoSkip={};
+  var rows={}, dup=null, closed=!!d.closedAt, chOff=!!(J&&J.channels&&J.channels[AUTO_FAW_CH]===false);
+  balRows.forEach(function(r){
+    if(!isVisaWithdrawRow(r.type)) return;
+    var amt=r2(r.price);
+    if(!(amt>0)) return;
+    var rowId='fb:'+r.docId, id='auto:'+rowId;
+    rows[rowId]=1;
+    if(d.autoSkip[rowId]) return;
+    var cur=null;
+    d.entries.forEach(function(e){ if(e&&e.id===id) cur=e; });
+    if(cur){
+      if(Math.abs((Number(cur.amount)||0)-amt)>0.001){ cur.amount=amt; out.updated++; }
+      return;
+    }
+    if(closed){ out.note={t:'اليوم ده مقفول، فمش هضيف «'+String(r.type)+'» ('+fmt(amt)+') لوحده. لو محتاجه، افتح اليوم وسجله.',err:true}; return; }
+    if(chOff){ out.note={t:'«رصيد مكنة فوري» مقفول من الإعدادات، فمش هضيف «'+String(r.type)+'» ('+fmt(amt)+') عليه.',err:true}; return; }
+    var dupHit=d.entries.some(function(e){
+      if(!e||e.auto) return false;
+      var a=Number(e.amount)||0;
+      if(e.type==='in'&&e.channel===AUTO_FAW_CH&&Math.abs(a-amt)<0.5) return true;
+      if(e.type==='move'&&e.to===AUTO_FAW_CH&&Math.abs(a-amt)<0.5) return true;
+      if(e.type==='move'&&e.to===AUTO_FAW_CH&&e.pair) return true;
+      return false;
+    });
+    if(dupHit){ dup={label:String(r.type),amt:amt}; return; }
+    d.entries.push({id:id,auto:true,srcRow:rowId,type:'in',amount:amt,channel:AUTO_FAW_CH,note:'سحب فيزا (تلقائي)',ts:Date.now()});
+    out.added++;
+  });
+  /* الحركة التلقائية تتمشي لو صفها اتشال أو بيانه اتغيّر في التطبيق القديم */
+  var before=d.entries.length;
+  d.entries=d.entries.filter(function(e){ return !(e&&e.auto&&e.srcRow&&!rows[e.srcRow]); });
+  out.removed=before-d.entries.length;
+  if(dup&&!out.note){ out.note={t:'فيه «'+dup.label+'» من التطبيق القديم بـ'+fmt(dup.amt)+'، وعندك حركة على رصيد مكنة فوري بنفس المبلغ. مضفتش حاجة عشان ما يتحسبش مرتين — راجعها.',err:false}; }
+  return out;
+}
 function walletKeyForNumber(num){
   if(!num) return null;
   var n=fbDigits(num); if(!n) return null;
@@ -921,6 +975,8 @@ function importOldApp(silent){
     d.reconAt=Date.now();
     return reconGhostOps().then(function(g2){
     gone+=g2;
+    var af=autoFawrySync(d,balRows);
+    d.autoNote=af.note||null;
     var ownAt={};
     (J.wallets||[]).forEach(function(w){ ownAt[wKey(w.id)]=ownEffect(d,wKey(w.id)); });
     if(fwBal){
@@ -937,6 +993,8 @@ function importOldApp(silent){
       if(gone) msg+=' · '+gone+' اتشالت (مش موجودة في التطبيق القديم)';
       msg+=' · '+svcMerged+' من المحافظ · '+balMerged+' من غير محفظة';
       if(addedW) msg+=' · '+addedW+' محفظة اتضافت من التطبيق القديم';
+      if(af.added) msg+=' · '+af.added+' حركة تلقائية على رصيد مكنة فوري';
+      if(af.removed) msg+=' · '+af.removed+' حركة تلقائية اتشالت';
       if(!silent||added||changed||gone) oldMsg(msg);
       return {added:added,changed:changed,svc:svcMerged,bal:balMerged,gone:gone};
     });
@@ -1906,10 +1964,14 @@ function paintDay(){
     var sign=e.type==='in'?'+':'−';
     return '<div class="ym-mv"><div class="ym-mv-main">'+
       '<span class="ym-mv-amt '+(e.type==='in'?'in':'out')+'">'+sign+' '+fmt(e.amount)+
-      '<span class="ym-tag">'+esc(chLabel(e.channel))+(e.type==='out'?(e.kind==='personal'?' · سحب شخصي':' · مصروف المحل'):'')+'</span></span>'+
+      '<span class="ym-tag">'+esc(chLabel(e.channel))+(e.type==='out'?(e.kind==='personal'?' · سحب شخصي':' · مصروف المحل'):'')+'</span>'+
+      (e.auto?'<span class="ym-baltag">تلقائي</span>':'')+'</span>'+
       (e.note?'<span class="ym-mv-note">'+esc(e.note)+'</span>':'')+
       '</div><button class="ym-del" type="button" data-id="'+esc(e.id)+'" aria-label="امسح">✕</button></div>';
   }).join('') : '<div class="ym-empty">مفيش حركات النهارده</div>';
+
+  var anEl=document.getElementById('ymAutoNote');
+  if(anEl){ var an=d&&d.autoNote; anEl.hidden=!an; anEl.textContent=an?an.t:''; anEl.style.color=(an&&an.err)?'#e8b04b':'#c7d4e0'; }
 
   var act=leafChannels();
   if(!act.some(function(c){ return c.id===ADD_CH; })){ ADD_CH=act[0].id; }
@@ -2863,6 +2925,7 @@ function init(){
       var target=null;
       (d.entries||[]).forEach(function(e){ if(e.id===id) target=e; });
       var pair=target&&target.pair;
+      if(target&&target.auto&&target.srcRow){ d.autoSkip=d.autoSkip||{}; d.autoSkip[target.srcRow]=Date.now(); }
       if(!confirm(pair?'تمسح السحب ده ومعاه العمولة؟':'تمسح الحركة دي؟')) return;
       d.entries=d.entries.filter(function(e){ return e.id!==id&&(!pair||e.pair!==pair); });
       saveJournal().then(paintDay); return;
