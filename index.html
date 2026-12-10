@@ -392,6 +392,12 @@ html,body{margin:0;min-height:100%;background:#0f1722}
     </div>
 
     <div id="ymViewSales" hidden>
+      <div class="ym-daybar">
+        <button class="ym-nav" id="ymPrevS" type="button" aria-label="اليوم اللي فات">›</button>
+        <div class="ym-daylabel"><b id="ymDayNameS"></b><span id="ymDayDateS"></span></div>
+        <button class="ym-nav" id="ymNextS" type="button" aria-label="اليوم اللي بعده">‹</button>
+      </div>
+      <div class="ym-note-line" id="ymSalesClosed" hidden></div>
       <div class="ym-card">
         <div class="ym-card-title">عمليات المحل (من تقرير اليوم)</div>
         <div class="ym-row sub"><span>المحفظة</span><b></b></div>
@@ -684,7 +690,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-11b';
+var BUILD='2026-12-11c';
 var CAP_WALLETS_OPEN=false, EXP_OPEN=false;
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, SERVER_SRC=false, LEDGER=null;
 var OUT_KIND='shop', WIZ={step:1,vals:{}}, WIZ_STEPS=4;
@@ -2099,6 +2105,12 @@ function paintDay(){
   document.getElementById('ymDayName').textContent=(iso===todayIso()?'النهارده · ':'')+dayName(iso);
   document.getElementById('ymDayDate').textContent=dayLabel(iso);
   document.getElementById('ymNext').disabled=(iso>=todayIso());
+  var nS=document.getElementById('ymDayNameS'), dS=document.getElementById('ymDayDateS');
+  if(nS) nS.textContent=(iso===todayIso()?'النهارده · ':'')+dayName(iso);
+  if(dS) dS.textContent=dayLabel(iso);
+  var nxS=document.getElementById('ymNextS'); if(nxS) nxS.disabled=(iso>=todayIso());
+  var cS=document.getElementById('ymSalesClosed');
+  if(cS){ if(closed){ cS.hidden=false; cS.textContent='اليوم ده مقفول — افتحه من تاب «اليوم» («افتح اليوم تاني») قبل ما تضيف عملية.'; cS.style.color='#e8b04b'; } else { cS.hidden=true; cS.textContent=''; } }
   var sBtn=document.getElementById('ymSumBtn');
   if(sBtn){ var isT=(iso===todayIso()); sBtn.disabled=!isT; sBtn.textContent=isT?'اعمل ملخص النهارده':'الملخص بيتعمل النهارده بس'; }
   var sBox=document.getElementById('ymSumBox');
@@ -3069,6 +3081,8 @@ function init(){
   var dli=document.getElementById('ymDailyLimit');
   if(dli){ dli.addEventListener('keydown',function(ev){ if(ev.key==='Enter') saveDailyLimit(); }); }
   document.getElementById('ymPrev').addEventListener('click',function(){ DAY=addDays(DAY||todayIso(),-1); paintDay(); });
+  var pS=document.getElementById('ymPrevS'); if(pS) pS.addEventListener('click',function(){ DAY=addDays(DAY||todayIso(),-1); paintDay(); });
+  var nS2=document.getElementById('ymNextS'); if(nS2) nS2.addEventListener('click',function(){ var n=addDays(DAY||todayIso(),1); if(n>todayIso()) n=todayIso(); DAY=n; paintDay(); });
   document.getElementById('ymNext').addEventListener('click',function(){
     var n=addDays(DAY||todayIso(),1); if(n>todayIso()) n=todayIso(); DAY=n; paintDay(); });
   document.getElementById('ymTypeIn').addEventListener('click',function(){ setType('in'); });
