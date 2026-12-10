@@ -518,7 +518,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-10zk';
+var BUILD='2026-12-10zl';
 var CAP_WALLETS_OPEN=false, EXP_OPEN=false;
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, SERVER_SRC=false, LEDGER=null;
 var OUT_KIND='shop', WIZ={step:1,vals:{}}, WIZ_STEPS=4;
@@ -2164,7 +2164,8 @@ function awStore(data,fp){
 function awagelRead(force){
   if(AW_BUSY) return Promise.resolve(false);
   var c=awagelCache();
-  if(!force&&c&&(Date.now()-(Number(c.at)||0))<30*60*1000){ paintAwagel(); return Promise.resolve(false); }
+  /* الكاش دقيقتين بس: لو الدفتر اتحدّث، الشاشة تجيب الجديد أول ما تفتح */
+  if(!force&&c&&(Date.now()-(Number(c.at)||0))<2*60*1000){ paintAwagel(); return Promise.resolve(false); }
   if(!J||!J.ledgerPw){ awLockPaint(); if(!c) awMsg('اكتب باسورد الدفتر الأول.'); return Promise.resolve(false); }
   AW_BUSY=true; awMsg('بفتح الدفتر…');
   return awLoad().then(function(blob){
