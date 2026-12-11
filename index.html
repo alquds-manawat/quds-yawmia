@@ -700,7 +700,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-11i';
+var BUILD='2026-12-11j';
 var CAP_WALLETS_OPEN=false, EXP_OPEN=false;
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, SERVER_SRC=false, LEDGER=null;
 var OUT_KIND='shop', WIZ={step:1,vals:{}}, WIZ_STEPS=4;
@@ -2037,11 +2037,15 @@ function profitOfDay(iso){
   if(!d&&!opsOfBizDay(iso).length) return 0;
   return dayProfit(iso);
 }
+/* الأرباح مصدر واحد: profitBase (أرباح 1–9 ديسمبر من التطبيق القديم) + أيام الشغل اللي بعده بس.
+   أيام الأساس مابتتجمعش تاني، وإلا بتتحسب مرتين. */
+var BASE_UNTIL='2026-12-09';
+function inBase(iso){ return String(iso)<=BASE_UNTIL; }
 function profitAccBefore(iso){
   var t=profitBase(), seen={};
   Object.keys((J&&J.days)||{}).forEach(function(k){ seen[k]=1; });
   Object.keys(opsIndex()).forEach(function(k){ seen[k]=1; });
-  Object.keys(seen).forEach(function(k){ if(k<iso) t+=profitOfDay(k); });
+  Object.keys(seen).forEach(function(k){ if(k<iso&&!inBase(k)) t+=profitOfDay(k); });
   return t;
 }
 function withdrawAccBefore(iso){
@@ -2053,7 +2057,7 @@ function profitAccAll(){
   var t=profitBase(), seen={};
   Object.keys((J&&J.days)||{}).forEach(function(k){ seen[k]=1; });
   Object.keys(opsIndex()).forEach(function(k){ seen[k]=1; });
-  Object.keys(seen).forEach(function(k){ t+=profitOfDay(k); });
+  Object.keys(seen).forEach(function(k){ if(!inBase(k)) t+=profitOfDay(k); });
   return t;
 }
 function withdrawAccAll(){
@@ -2818,7 +2822,11 @@ function paintOps(iso){
     /* نفس دالة الأرباح اللي كل حتة في التطبيق بتستخدمها: يوم مقفول = رقمه المثبت، يوم مفتوح = الحي */
     pr.textContent=money(profitOfDay(iso));
     var lbl=document.getElementById('ymOpProfitLbl');
-    if(lbl){ var dpr=dayRec(iso,false); lbl.textContent=(dpr&&dpr.closedAt)?'مجموع أرباح اليوم (مثبت)':'مجموع أرباح اليوم'; }
+    if(lbl){
+      var dpr=dayRec(iso,false);
+      lbl.textContent=inBase(iso)?'مجموع أرباح اليوم (جوّه أساس الأرباح — مش بيتضاف تاني)'
+        :((dpr&&dpr.closedAt)?'مجموع أرباح اليوم (مثبت)':'مجموع أرباح اليوم');
+    }
   }
   var wd=document.getElementById('ymOpWithdraw'), dp=document.getElementById('ymOpDeposit');
   if(wd){ wd.className=(OP_KIND==='withdraw'?'on':''); }
