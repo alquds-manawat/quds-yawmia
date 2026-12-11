@@ -399,6 +399,10 @@ html,body{margin:0;min-height:100%;background:#0f1722}
       </div>
       <div class="ym-note-line" id="ymSalesClosed" hidden></div>
       <div class="ym-card">
+        <div class="ym-card-title">ملخص السحب والإيداع</div>
+        <div id="ymOpsSum"></div>
+      </div>
+      <div class="ym-card">
         <div class="ym-card-title">عمليات المحل (من تقرير اليوم)</div>
         <div class="ym-row sub"><span>المحفظة</span><b></b></div>
         <div class="ym-chips" id="ymOpWalletChips"></div>
@@ -507,6 +511,14 @@ html,body{margin:0;min-height:100%;background:#0f1722}
         <input id="ymImportFile" type="file" accept="application/json,.json" hidden>
         <div class="ym-note-line">اليومية متخزنة مشفّرة على التليفون بكلمة السر، والنسخة الاحتياطية ملف مشفّر برضه، وفيها اليومية والأرصدة واللي عليك.</div>
         <div class="ym-note-line" id="ymBackupMsg"></div>
+      </div>
+      <div class="ym-card">
+        <div class="ym-card-title">النسخ الاحتياطية</div>
+        <div class="ym-note-line" id="ymBkPersist"></div>
+        <button id="ymBkNow" class="ym-btn-ghost" type="button">اعمل نسخة دلوقتي</button>
+        <div class="ym-note-line">بتتعمل نسخة لوحدها مرة كل يوم أول ما تفتح اليومية، وبتنزل ملف في «الملفات»، وفي نفس الوقت بتتحفظ على التليفون (آخر 7 نسخ).</div>
+        <div id="ymBkList"></div>
+        <div class="ym-note-line" id="ymBkMsg"></div>
       </div>
       <div class="ym-card">
         <div class="ym-card-title">كلمة السر</div>
@@ -700,7 +712,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-11l';
+var BUILD='2026-12-11n';
 var CAP_WALLETS_OPEN=false, EXP_OPEN=false;
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, SERVER_SRC=false, LEDGER=null;
 var OUT_KIND='shop', WIZ={step:1,vals:{}}, WIZ_STEPS=4;
@@ -1343,6 +1355,126 @@ function saveOwed(){
   try{ localStorage.setItem(LS_OWED,JSON.stringify(OWED||{amount:0,note:''})); }catch(e){}
   return saveJournal();
 }
+
+/* ---------- نسخ احتياطية: ملف مشفّر بينزل لوحده كل يوم + آخر 7 نسخ على التليفون ---------- */
+var BK_DB='ym_bk_v1', BK_STORE='snaps', BK_KEEP=7, LS_BK_LAST='ym_bk_last';
+function idbOpen(){
+  return new Promise(function(res,rej){
+    if(!window.indexedDB) return rej(new Error('noidb'));
+    var r=indexedDB.open(BK_DB,1);
+    r.onupgradeneeded=function(){ try{ r.result.createObjectStore(BK_STORE,{keyPath:'at'}); }catch(e){} };
+    r.onsuccess=function(){ res(r.result); };
+    r.onerror=function(){ rej(r.error||new Error('idb')); };
+  });
+}
+function bkPut(rec){
+  return idbOpen().then(function(db){
+    return new Promise(function(res,rej){
+      var tx=db.transaction(BK_STORE,'readwrite');
+      tx.objectStore(BK_STORE).put({at:Number(rec.at)||Date.now(),rec:rec});
+      tx.oncomplete=function(){ res(true); };
+      tx.onerror=function(){ rej(tx.error); };
+    });
+  });
+}
+function bkList(){
+  return idbOpen().then(function(db){
+    return new Promise(function(res,rej){
+      var tx=db.transaction(BK_STORE,'readonly'), st=tx.objectStore(BK_STORE), out=[];
+      st.openCursor().onsuccess=function(ev){
+        var c=ev.target.result;
+        if(c){ out.push(c.value); c.continue(); } else { res(out.sort(function(a,b){ return Number(b.at)-Number(a.at); })); }
+      };
+      tx.onerror=function(){ rej(tx.error); };
+    });
+  });
+}
+function bkPrune(){
+  return bkList().then(function(list){
+    if(list.length<=BK_KEEP) return list.length;
+    var old=list.slice(BK_KEEP);
+    return idbOpen().then(function(db){
+      return new Promise(function(res){
+        var tx=db.transaction(BK_STORE,'readwrite'), st=tx.objectStore(BK_STORE);
+        old.forEach(function(x){ st.delete(x.at); });
+        tx.oncomplete=function(){ res(BK_KEEP); };
+        tx.onerror=function(){ res(-1); };
+      });
+    });
+  }).catch(function(){ return -1; });
+}
+function bkWhen(ms){
+  try{ var d=new Date(Number(ms)||0); return dayLabel(isoOf(d))+' '+('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2); }catch(e){ return ''; }
+}
+function bkDownload(rec){
+  try{
+    var blob=new Blob([JSON.stringify(rec)],{type:'application/json'});
+    var a=document.createElement('a');
+    a.href=URL.createObjectURL(blob); a.download='quds-yawmia-'+isoOf(new Date())+'.json';
+    document.body.appendChild(a); a.click();
+    setTimeout(function(){ try{ URL.revokeObjectURL(a.href); a.remove(); }catch(e){} },1500);
+    return true;
+  }catch(e){ return false; }
+}
+function bkMake(opts){
+  var raw=null; try{ raw=localStorage.getItem(LS_J); }catch(e){}
+  if(!raw) return Promise.resolve(null);
+  var rec=null; try{ rec=JSON.parse(raw); }catch(e){ rec=null; }
+  if(!rec||!rec.ct) return Promise.resolve(null);
+  var at=Date.now(); rec.at=at; rec.bk=1;
+  return bkPut(rec).then(function(){ return bkPrune(); }).then(function(){
+    try{ localStorage.setItem(LS_BK_LAST,String(at)); }catch(e){}
+    if(!(opts&&opts.noFile)) bkDownload(rec);
+    bkPaint();
+    return rec;
+  }).catch(function(){ return rec; });
+}
+function bkDue(){
+  var t=0; try{ t=Number(localStorage.getItem(LS_BK_LAST))||0; }catch(e){}
+  return !t || (Date.now()-t)>24*60*60*1000;
+}
+function bkAuto(){
+  if(!J||!KEY) return;
+  if(!bkDue()) return;
+  bkMake({}).then(function(r){
+    var m=document.getElementById('ymBackupMsg');
+    if(r&&m){ m.style.color='#7fe0a3'; m.textContent='اتعملت نسخة احتياطية لوحدها ('+bkWhen(r.at)+') ونزلت في ملفات التليفون.'; }
+  }).catch(function(){});
+}
+function bkPersist(){
+  try{
+    if(!navigator.storage||!navigator.storage.persist) return Promise.resolve(false);
+    return navigator.storage.persisted().then(function(p){ return p?true:navigator.storage.persist(); }).catch(function(){ return false; });
+  }catch(e){ return Promise.resolve(false); }
+}
+function bkPaint(){
+  var box=document.getElementById('ymBkList');
+  var st=document.getElementById('ymBkPersist');
+  if(st){
+    if(!navigator.storage||!navigator.storage.persisted){ st.textContent='المتصفح ده مش بيدعم التخزين الدائم.'; }
+    else navigator.storage.persisted().then(function(p){ st.textContent=p?'التخزين الدائم مفعّل — المتصفح مش هيمسح البيانات لوحده.':'التخزين الدائم مش مفعّل لسه.'; }).catch(function(){});
+  }
+  if(!box) return;
+  bkList().then(function(list){
+    if(!list.length){ box.innerHTML='<div class="ym-note-line">مفيش نسخ محفوظة على التليفون لحد دلوقتي.</div>'; return; }
+    box.innerHTML=list.map(function(x){
+      return '<div class="ym-row"><span>'+esc(bkWhen(x.at))+' <span class="ym-baltag">'+Math.max(1,Math.round((JSON.stringify(x.rec||{}).length)/1024))+' ك</span></span>'+
+        '<button class="ym-btn-ghost ym-bk-restore" data-at="'+x.at+'" type="button">استرجع</button></div>';
+    }).join('');
+    Array.prototype.forEach.call(box.querySelectorAll('.ym-bk-restore'),function(b){
+      b.addEventListener('click',function(){
+        var at=Number(b.getAttribute('data-at'));
+        bkList().then(function(l2){
+          var hit=null; l2.forEach(function(x){ if(Number(x.at)===at) hit=x; });
+          var msg=document.getElementById('ymBkMsg');
+          if(!hit){ if(msg){ msg.style.color='#ff9b9b'; msg.textContent='النسخة دي مش موجودة.'; } return; }
+          if(!confirm('ترجع النسخة بتاعة '+bkWhen(at)+'؟ اللي في اليومية دلوقتي هيتغيّر بالنسخة دي.')) return;
+          restoreFrom(hit.rec);
+        });
+      });
+    });
+  }).catch(function(){ box.innerHTML='<div class="ym-note-line">مش قادر أقرأ النسخ على المتصفح ده.</div>'; });
+}
 function readOwed(){
   try{ var o=JSON.parse(localStorage.getItem(LS_OWED)||'null'); if(o&&typeof o.amount==='number') return o; }catch(e){}
   return {amount:0,note:''};
@@ -1435,6 +1567,60 @@ function lockScreen(){
     var p1=document.getElementById('ymP1');
     if(p1){ p1.addEventListener('keydown',function(ev){ if(ev.key==='Enter') openWithPin(); }); p1.focus(); }
   }
+  if(!document.getElementById('ymBkOpen')){
+    var wrap=document.createElement('div');
+    wrap.innerHTML='<div style="height:10px"></div>'+
+      '<button class="ym-btn-ghost" id="ymBkOpen" type="button">عندي نسخة احتياطية</button>'+
+      '<div id="ymBkBox" hidden>'+
+        '<div style="height:8px"></div>'+
+        '<input id="ymBkPin" class="ym-pin" type="password" autocomplete="off" placeholder="كلمة السر بتاعة النسخة">'+
+        '<div style="height:8px"></div>'+
+        '<button class="ym-btn-ghost" id="ymBkPick" type="button">اختار ملف النسخة</button>'+
+        '<input id="ymBkFile" type="file" accept="application/json,.json" hidden>'+
+      '</div>';
+    box.appendChild(wrap);
+    document.getElementById('ymBkOpen').addEventListener('click',function(){
+      var b=document.getElementById('ymBkBox'); if(b) b.hidden=!b.hidden;
+    });
+    document.getElementById('ymBkPick').addEventListener('click',function(){ document.getElementById('ymBkFile').click(); });
+    document.getElementById('ymBkFile').addEventListener('change',function(ev){
+      var f=ev.target.files&&ev.target.files[0]; if(!f) return;
+      var fr=new FileReader();
+      fr.onload=function(){
+        var rec=null; try{ rec=JSON.parse(String(fr.result)); }catch(e){ rec=null; }
+        ev.target.value='';
+        lockRestore(rec);
+      };
+      fr.readAsText(f);
+    });
+  }
+}
+function lockRestore(rec){
+  var err=document.getElementById('ymLockErr');
+  if(!rec||!rec.ct||!rec.salt||!rec.iv){ if(err) err.textContent='الملف ده مش نسخة يومية.'; return; }
+  var pinEl=document.getElementById('ymBkPin');
+  var pin=(pinEl&&pinEl.value||'').trim();
+  if(!pin){ if(err) err.textContent='اكتب كلمة السر بتاعة النسخة الأول.'; return; }
+  if(err) err.textContent='بفتح النسخة…';
+  deriveIter(pin,unb64(rec.salt),Number(rec.iter)||ITER).then(function(key){
+    return crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(rec.iv)},key,unb64(rec.ct)).then(function(buf){
+      var d=JSON.parse(new TextDecoder().decode(buf));
+      if(!d||!d.days||typeof d.days!=='object') throw new Error('shape');
+      KEY=key; PIN=pin;
+      J={v:d.v||1,channels:d.channels||blankJournal().channels,wallets:(d.wallets||[]),days:d.days,
+         oldApp:(d.oldApp||{}),capitalTarget:Number(d.capitalTarget)||0,
+         profitBase:(d.profitBase==null?undefined:Number(d.profitBase)||0),baseNote:!!d.baseNote,
+         awagel:(d.awagel||null),ledgerPw:(d.ledgerPw||null),_saltB64:rec.salt};
+      migrateJournal();
+      return checkOf(pin,rec.salt).then(function(chk){
+        try{ localStorage.setItem(LS_AUTH,JSON.stringify({v:1,salt:rec.salt,chk:chk,at:Date.now()})); }catch(e){}
+        return saveJournal();
+      });
+    });
+  }).then(function(){
+    SERVER_SRC=false;
+    afterOpen(PIN);
+  }).catch(function(){ if(err) err.textContent='مش بتتفتح بكلمة السر دي، أو الملف ناقص. مفيش حاجة اتغيرت.'; });
 }
 function createPin(){
   var a=document.getElementById('ymP1'), b=document.getElementById('ymP2');
@@ -1483,6 +1669,8 @@ function afterOpen(pin){
   DAY=todayIso();
   showApp();
   try{ awagelRead(false); }catch(e){}
+  try{ bkPersist().then(function(){ try{ bkPaint(); }catch(e){} }); }catch(e){}
+  try{ setTimeout(function(){ bkAuto(); },2000); }catch(e){}
 }
 function openLocal(pin){
   var jrec=null;
@@ -2704,6 +2892,7 @@ function view(v){
   if(VIEW==='cap') paintCap();
   else if(VIEW==='awagel'){ paintAwagel(); awagelRead(false); }
   else paintDay();
+  if(VIEW==='set'){ try{ bkPaint(); }catch(e){} }
 }
 function setType(t){
   ADD_TYPE=t;
@@ -2777,7 +2966,58 @@ function setMoveMode(m){
   if(addBtn){ addBtn.textContent=(m==='wdr'?'سجّل السحب':'سجّل التحويل'); }
   paintMovePreview();
 }
+/* ملخص السحب والإيداع لعمليات اليوم اللي في القايمة تحت.
+   صفوف الأرصدة (انستاباي/فيزا) بتتحسب في سطر لوحدها — مش سحب ولا إيداع — بس بتدخل في صافي الدرج والمحافظ وفي الربح. */
+function opsSumHtml(iso){
+  var d=dayRec(iso,false), ops=(d&&d.ops)||[];
+  var w={n:0,t:0,p:0}, dep={n:0,t:0,p:0}, bal={n:0,t:0,p:0};
+  var cashIn=0, cashOut=0, walIn=0, walOut=0, nCr=0, instaN=0;
+  ops.forEach(function(o){
+    if(!o) return;
+    var t=Number(o.transferred)||0, p=Number(o.paid)||0;
+    if(o.kind==='withdraw'){
+      walIn+=p; cashOut+=t;
+    } else {
+      cashIn+=(o.noCash?0:p); walOut+=t;
+    }
+    if(o.from==='bal'){ bal.n++; bal.t+=t; bal.p+=p; }
+    else if(o.kind==='withdraw'){ w.n++; w.t+=t; w.p+=p; }
+    else { dep.n++; dep.t+=t; dep.p+=p; }
+    if(o.noCash) nCr++;
+    if(o.insta) instaN++;
+  });
+  var profW=w.p-w.t, profD=dep.p-dep.t, profB=bal.p-bal.t;
+  var profAll=profW+profD+profB;
+  var netCash=cashIn-cashOut, netWal=walIn-walOut;
+  function ex(v){ try{ return fmtEx(v); }catch(e){ return String(v); } }
+  function sg(v){ return (v>0?'+':(v<0?'\u2212':''))+ex(Math.abs(v)); }
+  function cls(v){ return v>0?'plus':(v<0?'minus':''); }
+  function block(title,x,prof,lblT,lblP){
+    if(!x.n) return '<div class="ym-row"><span>'+title+'</span><b>مفيش عمليات</b></div>';
+    return '<div class="ym-row strong"><span>'+title+' · '+x.n+' عملية</span><b class="'+cls(prof)+'">'+sg(prof)+' ج.م</b></div>'+
+      '<div class="ym-row sub"><span>'+lblT+'</span><b>'+money(x.t)+'</b></div>'+
+      '<div class="ym-row sub"><span>'+lblP+'</span><b>'+money(x.p)+'</b></div>'+
+      '<div class="ym-row sub"><span>الربح</span><b class="'+cls(prof)+'">'+sg(prof)+'</b></div>';
+  }
+  var h='';
+  h+=block('السحب',w,profW,'المحول — كاش خرج من الدرج','المدفوع — دخل المحافظ');
+  h+=block('الإيداع',dep,profD,'المحول — خرج من المحافظ','المدفوع — كاش دخل الدرج');
+  if(bal.n) h+=block('أرصدة (انستاباي/فيزا) — مش سحب ولا إيداع',bal,profB,'المحول','المدفوع');
+  h+='<div class="ym-row sub"><span>الدرج (كاش): دخل '+fmt(cashIn)+' · خرج '+fmt(cashOut)+'</span><b class="'+cls(netCash)+'">صافي '+sg(netCash)+'</b></div>';
+  h+='<div class="ym-row sub"><span>المحافظ: دخل '+fmt(walIn)+' · خرج '+fmt(walOut)+'</span><b class="'+cls(netWal)+'">صافي '+sg(netWal)+'</b></div>';
+  h+='<div class="ym-row strong"><span>إجمالي ربح العمليات</span><b class="'+cls(profAll)+'">'+sg(profAll)+' ج.م</b></div>';
+  var notes=[];
+  if(nCr) notes.push(nCr+' عملية آجلة');
+  if(instaN) notes.push(instaN+' عملية على انستاباي');
+  if(notes.length) h+='<div class="ym-note-line">'+notes.join(' · ')+'</div>';
+  return h;
+}
+function paintOpsSum(iso){
+  var el=document.getElementById('ymOpsSum');
+  if(el) el.innerHTML=opsSumHtml(iso);
+}
 function paintOps(iso){
+  paintOpsSum(iso);
   var d=dayRec(iso,false);
   var ws=activeWallets();
   if(!OP_WALLET||!ws.some(function(w){ return wKey(w.id)===OP_WALLET; })){ OP_WALLET=ws.length?wKey(ws[0].id):null; }
@@ -3285,6 +3525,15 @@ function init(){
     }
     if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(txt).then(ok).catch(fallback); }
     else fallback();
+  });
+  document.getElementById('ymBkNow').addEventListener('click',function(){
+    var msg=document.getElementById('ymBkMsg');
+    if(msg){ msg.style.color=''; msg.textContent='بعمل نسخة…'; }
+    bkMake({}).then(function(r){
+      if(!msg) return;
+      if(r){ msg.style.color='#7fe0a3'; msg.textContent='اتعملت نسخة ('+bkWhen(r.at)+') ونزلت في ملفات التليفون.'; }
+      else { msg.style.color='#ff9b9b'; msg.textContent='مفيش يومية محفوظة أنسخها.'; }
+    }).catch(function(){ if(msg){ msg.style.color='#ff9b9b'; msg.textContent='مش قادر أعمل نسخة دلوقتي.'; } });
   });
   document.getElementById('ymImportBtn').addEventListener('click',function(){ document.getElementById('ymImportFile').click(); });
   document.getElementById('ymImportFile').addEventListener('change',function(ev){
