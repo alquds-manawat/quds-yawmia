@@ -665,6 +665,8 @@ function leafChannels(){
   return out;
 }
 function walletTotal(iso){
+  var d=dayRec(iso,false);
+  if(d&&d.countedTotal&&d.countedTotal.wallets!=null) return Number(d.countedTotal.wallets)||0;
   var t=0; activeWallets().forEach(function(w){ t+=expectedAt(iso,wKey(w.id)); });
   return t;
 }
@@ -717,10 +719,10 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-11v';
+var BUILD='2026-12-11w';
 var CAP_WALLETS_OPEN=false, EXP_OPEN=false;
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, SERVER_SRC=false, LEDGER=null;
-var OUT_KIND='shop', WIZ={step:1,vals:{}}, WIZ_STEPS=4;
+var OUT_KIND='shop', WIZ={step:1,vals:{},wTotal:null,wOpen:false}, WIZ_STEPS=4;
 
 function blankJournal(){
   var chs={}; CHANNELS.forEach(function(c){ chs[c.id]=!!c.def; });
@@ -2357,7 +2359,7 @@ function capSnapshot(){
   LEDGER=readLedgerSummary();
   var parts={}, total=0;
   activeChannels().forEach(function(c){
-    if(c.id==='wallets'){ var gt=0; activeWallets().forEach(function(w){ gt+=currentCash(wKey(w.id)); }); parts.wallets=gt; total+=gt; return; }
+    if(c.id==='wallets'){ var gt=walletTotal(todayIso()); parts.wallets=gt; total+=gt; return; }
     if(c.id==='insta'&&instaAccounts().length){
       var totI=0;
       instaAccounts().forEach(function(a){ totI+=instaAccNow(a); });
@@ -3309,6 +3311,8 @@ function wizTotal(){
   var iso=DAY||todayIso(), t=0;
   activeChannels().forEach(function(c){
     if(c.id==='wallets'){
+      /* لو كتب الإجمالي، هو اللي داخل في المقارنة؛ وإلا مجموع المحافظ اللي كتبها */
+      if(WIZ.wTotal!=null){ t+=Number(WIZ.wTotal)||0; return; }
       activeWallets().forEach(function(w){ var ch=wKey(w.id); t+=(WIZ.vals[ch]!=null?(Number(WIZ.vals[ch])||0):currentCash(ch)); });
       return;
     }
@@ -3323,6 +3327,7 @@ function wizTotal(){
 function wizMissing(){
   var miss=[];
   [2,3].forEach(function(st){
+    if(st===2&&WIZ.wTotal!=null) return;
     wizChanList(st).forEach(function(c){ if(WIZ.vals[c.ch]==null) miss.push(c.label); });
   });
   return miss;
@@ -3366,12 +3371,26 @@ function wizPaint(){
   if(step===1){
     html='<div class="ym-note-line">اكتب الكاش اللي عدّيته في الدرج دلوقتي.</div>'+
       '<div class="ym-wiz-row"><span>النقدية</span><input class="ym-input ym-wiz-in" data-ch="cash" inputmode="numeric" value="'+fmt(wizVal('cash'))+'"></div>';
-  } else if(step===2||step===3){
-    var list=wizChanList(step);
-    html=(step===2?'<div class="ym-note-line">عدّل اللي تحب، وسيب الباقي زي ما هو.</div>'
-                  :'<div class="ym-note-line">أرصدة المكن والحسابات. عدّل اللي تحب.</div>');
-    if(!list.length){ html+='<div class="ym-empty">مفيش حاجة متسجلة هنا.</div>'; }
-    list.forEach(function(c){
+  } else if(step===2){
+    var wsum=0; activeWallets().forEach(function(w){ var ch2=wKey(w.id); wsum+=(WIZ.vals[ch2]!=null?(Number(WIZ.vals[ch2])||0):currentCash(ch2)); });
+    var shownTotal=(WIZ.wTotal!=null?WIZ.wTotal:Math.round(wsum*100)/100);
+    html='<div class="ym-note-line">اكتب إجمالي اللي في المحافظ مرة واحدة وخلاص — ده اللي داخل في المقارنة.</div>'+
+      '<div class="ym-wiz-row"><span>إجمالي المحافظ</span><input id="ymWizWTotal" class="ym-input ym-wiz-total" inputmode="numeric" value="'+fmt(shownTotal)+'"></div>'+
+      '<div class="ym-note-line" style="color:#e8c15a">الرقم اللي في الخانة دي هو اللي بيتقارن بـ«المفروض يكون معاك».</div>'+
+      '<button id="ymWizWDetails" class="ym-btn-ghost" type="button" style="width:100%;margin:8px 0">'+(WIZ.wOpen?'اقفل التفاصيل':'أو اكتبهم محفظة محفظة')+'</button>';
+    if(WIZ.wOpen){
+      var list2=wizChanList(2);
+      if(!list2.length){ html+='<div class="ym-empty">مفيش محافظ مسجلة.</div>'; }
+      list2.forEach(function(c){
+        html+='<div class="ym-wiz-row"><span>'+esc(c.label)+'</span><input class="ym-input ym-wiz-in" data-ch="'+esc(c.ch)+'" inputmode="numeric" value="'+(WIZ.vals[c.ch]!=null?fmt(WIZ.vals[c.ch]):'')+'" placeholder="'+fmt(currentCash(c.ch))+'"></div>';
+      });
+      html+='<div class="ym-note-line">لو كتبتهم واحد واحد، مجموعهم بيحل محل الإجمالي فوق.</div>';
+    }
+  } else if(step===3){
+    var list3=wizChanList(3);
+    html='<div class="ym-note-line">أرصدة المكن والحسابات. عدّل اللي تحب.</div>';
+    if(!list3.length){ html+='<div class="ym-empty">مفيش حاجة متسجلة هنا.</div>'; }
+    list3.forEach(function(c){
       html+='<div class="ym-wiz-row"><span>'+esc(c.label)+'</span><input class="ym-input ym-wiz-in" data-ch="'+esc(c.ch)+'" inputmode="numeric" value="'+fmt(wizVal(c.ch))+'"></div>';
     });
   } else {
@@ -3419,7 +3438,7 @@ function wizPaint(){
   var pb=document.getElementById('ymWizPark'); if(pb) pb.addEventListener('click',wizPark);
 }
 function wizOpen(){
-  WIZ={step:1,vals:{},parkMsg:null};
+  WIZ={step:1,vals:{},parkMsg:null,wTotal:null,wOpen:false};
   var el=document.getElementById('ymWiz'); if(!el) return;
   el.hidden=false; wizPaint();
 }
@@ -3429,6 +3448,8 @@ function wizCollect(){
     var ch=inp.getAttribute('data-ch'), raw=String(inp.value||'').trim();
     if(raw===''){ delete WIZ.vals[ch]; } else { WIZ.vals[ch]=num(raw); }
   });
+  var wt=document.getElementById('ymWizWTotal');
+  if(wt){ var r=String(wt.value||'').trim(); WIZ.wTotal=(r==='')?null:num(r); }
 }
 function wizNext(){
   var msg=document.getElementById('ymWizMsg');
@@ -3447,6 +3468,10 @@ function wizCommit(){
   var d=dayRec(iso,true);
   d.counted=d.counted||{};
   Object.keys(WIZ.vals).forEach(function(ch){ d.counted[ch]=Number(WIZ.vals[ch])||0; });
+  /* إجمالي المحافظ: لو كتبه ومكتبش المحافظ واحدة واحدة، بنسجّله كإجمالي اليوم */
+  var anyWallet=activeWallets().some(function(w){ return WIZ.vals[wKey(w.id)]!=null; });
+  if(WIZ.wTotal!=null && !anyWallet){ d.countedTotal=d.countedTotal||{}; d.countedTotal.wallets=Number(WIZ.wTotal)||0; }
+  else if(d.countedTotal&&d.countedTotal.wallets!=null){ delete d.countedTotal.wallets; }
   /* مكسب اليوم = أرباح عمليات النهارده (المدفوع − المحول). بيتحسب في الأرباح لحظيًا، والإقفال بيثبته بنفس الرقم */
   d.bookedProfit=Math.round(profitOfDay(iso)*100)/100;
   d.closedAt=Date.now();
@@ -3586,6 +3611,10 @@ function init(){
     if(!op) return;
     op.wallet=t.value||null;
     saveJournal().then(function(){ paintDay(); });
+  });
+  document.getElementById('ymWiz').addEventListener('click',function(ev){
+    var t=ev.target;
+    if(t&&t.id==='ymWizWDetails'){ wizCollect(); WIZ.wOpen=!WIZ.wOpen; wizPaint(); }
   });
   document.getElementById('ymClose').addEventListener('click',wizOpen);
   document.getElementById('ymReopen').addEventListener('click',function(){
