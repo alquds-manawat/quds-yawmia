@@ -416,7 +416,7 @@ html,body{margin:0;min-height:100%;background:#0f1722}
         <button id="ymOpClear" class="ym-btn-ghost" type="button">امسح عمليات اليوم</button>
         <div class="ym-note-line" id="ymOpClearMsg"></div>
         <div id="ymOpList"></div>
-        <div class="ym-row strong"><span>مجموع أرباح اليوم</span><b id="ymOpProfit">0</b></div>
+        <div class="ym-row strong"><span id="ymOpProfitLbl">مجموع أرباح اليوم</span><b id="ymOpProfit">0</b></div>
       </div>
     </div>
 
@@ -700,7 +700,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-11h';
+var BUILD='2026-12-11i';
 var CAP_WALLETS_OPEN=false, EXP_OPEN=false;
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, SERVER_SRC=false, LEDGER=null;
 var OUT_KIND='shop', WIZ={step:1,vals:{}}, WIZ_STEPS=4;
@@ -2068,9 +2068,8 @@ function expectedStart(iso){ return capitalNow()+profitAccBefore(iso)-withdrawAc
 function expectedNow(){ return capitalNow()+profitAccAll()-withdrawAccAll(); }
 /* مكسب اليوم: لو اليوم مقفول نرجع الرقم المسجل وقت الإقفال */
 function dayProfitAt(iso,actual){
-  var b=bookedProfitOf(iso);
-  if(b!=null) return b;
-  return dayProfit(iso);
+  /* مفيش حساب تاني: نفس دالة profitOfDay */
+  return profitOfDay(iso);
 }
 
 /* ---------- ملخص اليوم ---------- */
@@ -2104,13 +2103,14 @@ function daySummaryText(){
   L.push('*محل القدس — يومية '+dayName(iso)+' '+Number(p[2])+' '+AR_MONTHS[Number(p[1])-1]+'*');
   var oa=J.oldApp||{}, at=Number(oa.at)||0;
   if(at){ var t=new Date(at); L.push('_قراءة التطبيق القديم: '+('0'+t.getHours()).slice(-2)+':'+('0'+t.getMinutes()).slice(-2)+'_'); }
-  var nDep=0,nWd=0,cashIn=0,cashOut=0,profit=0;
+  var nDep=0,nWd=0,cashIn=0,cashOut=0;
   ops.forEach(function(o){
     if(!o) return;
     if(o.kind==='deposit') nDep++; else nWd++;
     var ce=opEffectOn(o,'cash'); if(ce>0) cashIn+=ce; else cashOut-=ce;
-    profit+=(Number(o.paid)||0)-(Number(o.transferred)||0);
   });
+  /* الأرباح من الدالة الواحدة، مش محسوبة هنا تاني */
+  var profit=profitOfDay(iso);
   var eIn=0,eOut=0;
   ents.forEach(function(e){ if(e.type==='in') eIn+=Number(e.amount)||0; else if(e.type==='out') eOut+=Number(e.amount)||0; });
   L.push('');
@@ -2814,7 +2814,12 @@ function paintOps(iso){
     }).join(''):'<div class="ym-empty">مفيش عمليات النهارده</div>');
   }
   var pr=document.getElementById('ymOpProfit');
-  if(pr){ pr.textContent=money(dayProfit(iso)); }
+  if(pr){
+    /* نفس دالة الأرباح اللي كل حتة في التطبيق بتستخدمها: يوم مقفول = رقمه المثبت، يوم مفتوح = الحي */
+    pr.textContent=money(profitOfDay(iso));
+    var lbl=document.getElementById('ymOpProfitLbl');
+    if(lbl){ var dpr=dayRec(iso,false); lbl.textContent=(dpr&&dpr.closedAt)?'مجموع أرباح اليوم (مثبت)':'مجموع أرباح اليوم'; }
+  }
   var wd=document.getElementById('ymOpWithdraw'), dp=document.getElementById('ymOpDeposit');
   if(wd){ wd.className=(OP_KIND==='withdraw'?'on':''); }
   if(dp){ dp.className=(OP_KIND==='deposit'?'on out':''); }
@@ -3010,7 +3015,7 @@ function wizPaint(){
     var t=wizTotal(), target=Number(J.capitalTarget)||0;
     var per=personalTotal(iso), shop=shopTotal(iso);
     var es=expectedStart(iso);
-    var opsP=dayProfit(iso);
+    var opsP=profitOfDay(iso);
     var cashGap=Math.round(((t-es)+per-opsP)*100)/100;
     html+='<div class="ym-wiz-line">الموجود: <b>'+money(t)+'</b></div>'+
       '<div class="ym-wiz-line">المفروض يكون معاك: <b>'+(target?money(es):'مش متحدد')+'</b></div>'+
@@ -3080,7 +3085,7 @@ function wizCommit(){
   d.counted=d.counted||{};
   Object.keys(WIZ.vals).forEach(function(ch){ d.counted[ch]=Number(WIZ.vals[ch])||0; });
   /* مكسب اليوم = أرباح عمليات النهارده (المدفوع − المحول). بيتحسب في الأرباح لحظيًا، والإقفال بيثبته بنفس الرقم */
-  d.bookedProfit=Math.round(dayProfit(iso)*100)/100;
+  d.bookedProfit=Math.round(profitOfDay(iso)*100)/100;
   d.closedAt=Date.now();
   saveJournal().then(function(){ wizClose(); paintDay(); paintCap(); });
 }
