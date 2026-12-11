@@ -717,7 +717,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-11u';
+var BUILD='2026-12-11v';
 var CAP_WALLETS_OPEN=false, EXP_OPEN=false;
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, SERVER_SRC=false, LEDGER=null;
 var OUT_KIND='shop', WIZ={step:1,vals:{}}, WIZ_STEPS=4;
@@ -3589,8 +3589,11 @@ function init(){
   });
   document.getElementById('ymClose').addEventListener('click',wizOpen);
   document.getElementById('ymReopen').addEventListener('click',function(){
-    var d=dayRec(DAY,true); if(!confirm('تفتح اليوم تاني للتعديل؟')) return;
-    d.closedAt=null; saveJournal().then(function(){ paintDay(); });
+    var d=dayRec(DAY,true); if(!confirm('تفتح اليوم تاني للتعديل؟ المكسب المثبت هيتشال ويرجع يتحسب من حركات اليوم.')) return;
+    d.closedAt=null;
+    /* المكسب المثبت وقت الإقفال لازم يتشال، وإلا اليوم يفضل محسوب بالرقم القديم حتى بعد الزامن */
+    delete d.bookedProfit;
+    saveJournal().then(function(){ paintDay(); paintCap(); });
   });
   document.getElementById('ymAwRefresh').addEventListener('click',function(){ awagelRead(true); });
   document.getElementById('ymAwOpen').addEventListener('click',function(){ awagelOpenFromInput(); });
