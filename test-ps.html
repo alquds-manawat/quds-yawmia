@@ -1,0 +1,2289 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<script>(function(){try{var t=localStorage.getItem("quds_phone_store_theme_v1");document.documentElement.setAttribute("data-theme",(t==="light"||t==="dark")?t:"dark");}catch(e){document.documentElement.setAttribute("data-theme","dark");}})();</script>
+
+<title>محل القدس — إدارة المحل</title>
+<style>
+  :root, :root[data-theme="dark"]{
+    --bg:#0b1220; --bg2:#0f1a2e; --card:#152238; --card2:#1a2c47; --line:#24365a;
+    --text:#eef2f7; --muted:#9db0c9; --gold:#e3b341; --gold2:#c9962e; --gold-soft:#2a2413; --gold-text:#e3b341;
+    --green:#22c55e; --red:#f87171; --blue:#38bdf8;
+    --nav-bg:#0d1626;
+    --banner-bg:linear-gradient(135deg,#3a2f0e,#241d07); --banner-label:#f3d27a;
+    --note-border:#57451a; --note-text:#f3d27a;
+    --low-bg:#2b0f16; --low-line:#5b2330; --low-text:#fca5a5;
+    --pick-shadow:0 12px 26px rgba(0,0,0,.45);
+    --bottom-padding:0px;
+  }
+  :root[data-theme="light"]{
+    --bg:#f5f6f8; --bg2:#ffffff; --card:#ffffff; --card2:#eef2f7; --line:#d7dee8;
+    --text:#17233a; --muted:#5d6f87; --gold:#d9a41f; --gold2:#bd8a12; --gold-soft:#fdf0c8; --gold-text:#8a6708;
+    --green:#16a34a; --red:#dc2626; --blue:#0284c7;
+    --nav-bg:#ffffff;
+    --banner-bg:linear-gradient(135deg,#fff6d6,#fbe9a8); --banner-label:#7a5b00;
+    --note-border:#e3c86a; --note-text:#6b5200;
+    --low-bg:#fdeeee; --low-line:#f0bcbc; --low-text:#b91c1c;
+    --pick-shadow:0 12px 26px rgba(20,30,50,.18);
+  }
+  :root[data-theme="light"] .badge.voda{background:#ffe0e7;color:#be123c}
+  :root[data-theme="light"] .badge.etis{background:#d9f7e4;color:#15803d}
+  :root[data-theme="light"] .badge.we{background:#e9e2ff;color:#6d28d9}
+  :root[data-theme="light"] .badge.other{background:#e8edf3;color:#5d6f87}
+  :root[data-theme="light"] .badge.in{background:#d9f7e4;color:#15803d}
+  :root[data-theme="light"] .badge.out{background:#ffe0e7;color:#be123c}
+  :root[data-theme="light"] .badge.cred{background:#e0f2fe;color:#0369a1}
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--bg); color:var(--text);
+    font-family:"Segoe UI", Tahoma, Arial, sans-serif;
+    padding-bottom:calc(92px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
+    -webkit-tap-highlight-color:transparent;
+  }
+  button,[role="button"],select,input,textarea{min-height:44px;font-family:inherit;font-size:16px}
+  .wrap{max-width:760px;margin:0 auto;padding:14px 14px 8px}
+  h1{font-size:22px;margin:2px 0 2px;color:var(--gold-text);text-align:center}
+  .sub{text-align:center;color:var(--muted);font-size:13px;margin:0 0 14px}
+  h2{font-size:18px;margin:18px 0 10px;color:var(--text)}
+  h3{font-size:15px;margin:0 0 8px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+  label{display:block;font-size:13px;color:var(--muted);margin:10px 0 5px}
+  label:first-child{margin-top:0}
+  input,select,textarea{
+    width:100%;background:var(--bg2);border:1px solid var(--line);border-radius:10px;
+    color:var(--text);padding:10px 12px;outline:none;
+  }
+  input:focus,select:focus{border-color:var(--gold)}
+  select option{background:var(--bg2)}
+  .btn{
+    display:inline-flex;align-items:center;justify-content:center;gap:8px;
+    background:var(--gold);color:#1a1405;border:none;border-radius:12px;
+    padding:11px 18px;font-weight:700;cursor:pointer;width:100%;margin-top:14px;font-size:17px;
+  }
+  .btn:active{background:var(--gold2)}
+  .btn.secondary{background:transparent;color:var(--gold-text);border:1.5px solid var(--gold)}
+  .btn.danger{background:transparent;color:var(--red);border:1.5px solid #7f2d2d}
+  .btn.small{width:auto;margin-top:0;padding:7px 14px;font-size:14px;min-height:38px}
+  .seg{display:flex;background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:4px;gap:4px}
+  .seg button{
+    flex:1;background:transparent;border:none;color:var(--muted);border-radius:9px;cursor:pointer;
+    font-weight:700;padding:9px 4px;min-height:42px;
+  }
+  .seg button.active{background:var(--gold);color:#1a1405}
+  .tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
+  .tabs::-webkit-scrollbar{display:none}
+  .tabs button{
+    flex:1;white-space:nowrap;background:var(--card);border:1px solid var(--line);color:var(--muted);
+    border-radius:11px;padding:10px 12px;cursor:pointer;font-weight:700;min-height:44px;
+  }
+  .tabs button.active{background:var(--gold);color:#1a1405;border-color:var(--gold)}
+  .theme-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+  .theme-row .tlbl{font-size:14px;font-weight:700;color:var(--muted)}
+  .theme-row .seg{flex:0 0 196px}
+  .balance-banner{
+    background:var(--banner-bg);border:1.5px solid var(--gold);
+    border-radius:14px;padding:14px;text-align:center;margin-bottom:12px;
+  }
+  .balance-banner .lbl{color:var(--banner-label);font-size:13px}
+  .balance-banner .num{font-size:30px;font-weight:800;color:var(--gold-text);direction:ltr;unicode-bidi:embed}
+  .balance-banner .who{color:var(--text);font-size:14px;margin-top:2px}
+  .bal-edit-btn{margin-top:10px;background:var(--card);color:var(--gold-text);border:1.5px solid var(--gold);border-radius:10px;padding:8px 20px;font-weight:700;cursor:pointer;min-height:40px;font-size:15px}
+  .money{direction:ltr;unicode-bidi:embed;font-weight:700}
+  .row{display:flex;gap:10px}
+  .row>*{flex:1}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .stat{background:var(--bg2);border:1px solid var(--line);border-radius:11px;padding:10px;text-align:center}
+  .stat .v{font-size:19px;font-weight:800;color:var(--gold-text)}
+  .stat .k{font-size:12px;color:var(--muted);margin-top:2px}
+  .grid4{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .grid4 .stat .v{font-size:17px}
+  .dtl{margin-top:8px;border-top:1px dashed var(--line);padding-top:6px}
+  .dtl summary{font-size:13px;color:var(--gold-text);cursor:pointer;padding:4px 0}
+  .dtl-row{border-top:1px solid var(--line);padding:6px 0;font-size:13px;line-height:1.7}
+  .dtl-row:first-of-type{border-top:none}
+  .dtl-day{color:var(--muted);font-size:12px}
+  .dtl-amt{font-weight:700}
+  .dtl-note{color:var(--muted)}
+  .item-row{display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid var(--line)}
+  .item-row:last-child{border-bottom:none}
+  .item-row .grow{flex:1;min-width:0}
+  .item-row .name{font-weight:700;font-size:15px;overflow-wrap:anywhere}
+  .item-row .meta{color:var(--muted);font-size:12.5px;margin-top:2px}
+  .badge{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:700}
+  .badge.voda{background:#3b1220;color:#fb7185}
+  .badge.etis{background:#0d2b1d;color:#4ade80}
+  .badge.we{background:#2b1055;color:#c4b5fd}
+  .badge.other{background:#26324a;color:var(--muted)}
+  .badge.in{background:#0d2b1d;color:#4ade80}
+  .badge.out{background:#3b1220;color:#fb7185}
+  .badge.cred{background:#0e2a3f;color:#7dd3fc}
+  .empty{color:var(--muted);text-align:center;padding:22px 10px;font-size:14px;line-height:1.9}
+  .toast{
+    position:fixed;left:50%;transform:translateX(-50%) translateY(20px);opacity:0;pointer-events:none;
+    bottom:calc(96px + max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px)));
+    background:#14532d;color:#dcfce7;border:1px solid #22c55e;padding:11px 20px;border-radius:12px;
+    font-weight:700;font-size:15px;z-index:60;transition:.25s;max-width:92vw;text-align:center;
+  }
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  .toast.err{background:#450a0a;border-color:#ef4444;color:#fecaca}
+  nav.bottom{
+    position:fixed;bottom:0;left:0;right:0;z-index:50;background:var(--nav-bg);border-top:1px solid var(--line);
+    padding-bottom:max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px));
+  }
+  nav.bottom .inner{max-width:760px;margin:0 auto;display:flex}
+  nav.bottom button{
+    flex:1;background:transparent;border:none;color:var(--muted);cursor:pointer;
+    padding:9px 2px 7px;font-size:12px;font-weight:700;min-height:58px;line-height:1.5;
+  }
+  nav.bottom button .ic{display:block;font-size:20px;line-height:1.2}
+  nav.bottom button.active{color:var(--gold-text)}
+  .screen{display:none}
+  .screen.active{display:block}
+  .subscreen{display:none}
+  .subscreen.active{display:block}
+  .note{background:var(--gold-soft);border:1px solid var(--note-border);color:var(--note-text);border-radius:11px;padding:10px 12px;font-size:13.5px;line-height:1.8;margin-bottom:12px}
+  .sale-row{padding:11px 0;border-bottom:1px solid var(--line)}
+  .sale-row:last-child{border-bottom:none}
+  .sale-group + .sale-group{margin-top:22px}
+  .sale-group-head{
+    display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;
+    background:var(--gold-soft);border:1px solid var(--note-border);border-radius:10px;
+    padding:9px 12px;margin-bottom:2px;
+  }
+  .sale-group-head .gname{font-size:16px;font-weight:800;color:var(--gold-text)}
+  .sale-group-head .gcount{font-size:12.5px;font-weight:700;color:var(--muted)}
+  .sale-group-head .gprofit{font-size:13.5px;color:var(--muted)}
+  .sale-group-head .gprofit b{color:var(--text)}
+  .sale-row .top{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+  .sale-row .amt{font-size:13px;color:var(--muted);margin-top:4px;line-height:1.8}
+  .sale-row .amt b{color:var(--text)}
+  .sale-row .who{display:flex;align-items:center;gap:4px 12px;flex-wrap:wrap;min-width:0}
+  .sale-row .who .nm{font-weight:700;font-size:16px}
+  .sale-row .top .del{flex:0 0 auto}
+  .rem-big{font-size:21px;font-weight:800;color:var(--gold-text);white-space:nowrap;line-height:1.35}
+  .rem-big .rem-lbl{font-size:12px;font-weight:700;color:var(--muted)}
+  .rem-big.zero{color:var(--muted)}
+  .del{background:transparent;border:1px solid #7f2d2d;color:var(--red);border-radius:9px;padding:5px 11px;cursor:pointer;font-size:13px;min-height:36px}
+  .editb{background:transparent;border:1px solid var(--line);color:var(--gold-text);border-radius:9px;padding:5px 11px;cursor:pointer;font-size:13px;min-height:36px}
+  .limit-box{padding:0 0 12px;border-bottom:1px solid var(--line)}
+  .limit-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
+  .limit-head b{color:var(--text)}
+  .limit-bar{background:var(--bg2);border:1px solid var(--line);border-radius:999px;height:12px;overflow:hidden;margin-top:7px}
+  .limit-fill{height:100%;background:var(--gold);border-radius:999px;transition:width .3s}
+  .limit-fill.hot{background:var(--red)}
+  .limit-pct{font-size:12.5px;color:var(--muted);margin-top:5px}
+  .wallet-block.low{background:var(--low-bg);border:1.5px solid #ef4444;border-radius:12px;padding:4px 10px;margin:10px 0}
+  .wallet-block.low .item-row{border-bottom-color:var(--low-line)}
+  .wallet-block.low .limit-box{border-bottom-color:var(--low-line)}
+  .badge.lowb{background:#7f1d1d;color:#fecaca}
+  :root[data-theme="light"] .badge.lowb{background:#fee2e2;color:#b91c1c}
+  .low-warn{color:var(--low-text);font-weight:800;font-size:14px;margin-top:5px}
+  .alert-banner{background:var(--low-bg);border:1.5px solid #ef4444;border-radius:14px;padding:13px 14px;margin-bottom:12px}
+  .alert-banner .ttl{color:var(--low-text);font-weight:800;font-size:16px;margin-bottom:7px}
+  .alert-banner .aline{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-top:1px solid var(--low-line);font-size:14px}
+  .alert-banner .aline:first-of-type{border-top:none}
+  .alert-banner .aline .rem{color:var(--low-text);font-weight:800;text-align:left}
+  .hidden{display:none !important}
+  .search{margin-bottom:10px}
+  .search-wrap{position:relative;margin-bottom:10px}
+  .search-wrap svg,.wpick .sic{position:absolute;right:12px;width:20px;height:20px;color:var(--muted);pointer-events:none;z-index:2}
+  .search-wrap svg{top:50%;transform:translateY(-50%)}
+  .search-wrap input{padding-right:40px}
+  .wpick{position:relative}
+  .wpick .sic{top:12px}
+  .wpick input{padding-right:40px}
+  .wpick-list{
+    position:absolute;top:calc(100% + 6px);right:0;left:0;z-index:30;
+    background:var(--card2);border:1px solid var(--line);border-radius:12px;
+    max-height:264px;overflow-y:auto;box-shadow:var(--pick-shadow);
+  }
+  .wpick-item{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:11px 12px;cursor:pointer;border-bottom:1px solid var(--line);font-size:15px}
+  .wpick-item:last-child{border-bottom:none}
+  .wpick-item.sel{background:var(--gold-soft)}
+  .wpick-empty{padding:14px;text-align:center;color:var(--muted);font-size:14px}
+  .totals{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:12px}
+  @media (max-width:420px){ .totals{grid-template-columns:1fr 1fr} }
+</style>
+<link rel="manifest" href="manifest.json" /><link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" /><link rel="apple-touch-icon" href="icon-192.png" /><meta name="theme-color" content="#0b1220" /></head>
+<body>
+<div class="wrap">
+  <h1>محل القدس</h1>
+  <p class="sub">إدارة المحل — بيع • مخزن • محافظ</p>
+  <div class="theme-row">
+    <span class="tlbl">المظهر</span>
+    <div class="seg" id="themeSeg" role="group" aria-label="اختيار المظهر">
+      <button data-theme-val="dark" class="active">🌙 غامق</button>
+      <button data-theme-val="light">☀️ فاتح</button>
+    </div>
+  </div>
+
+  <!-- ===== SELL ===== -->
+  <section id="scr-sell" class="screen active">
+    <div class="tabs" id="sellTabs">
+      <button data-tab="acc" class="active">اكسسوار</button>
+      <button data-tab="cash">كاش</button>
+      <button data-tab="fawry">فوري</button>
+      <button data-tab="opay">أوباي</button>
+      <button data-tab="instapay">انستاباي</button>
+    </div>
+
+    <!-- Accessories -->
+    <div id="tab-acc" class="subscreen active">
+      <div class="card">
+        <label>الصنف</label>
+        <div class="wpick">
+          <svg class="sic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.5" y2="16.5"/></svg>
+          <input id="accPickInput" type="search" autocomplete="off" placeholder="ابحث عن صنف بالاسم…">
+          <div class="wpick-list hidden" id="accPickList"></div>
+        </div>
+        <div class="row">
+          <div><label>السعر (ج.م)</label><input id="accPrice" type="number" inputmode="decimal" min="0" step="any" placeholder="0"></div>
+          <div><label>الكمية</label><input id="accQty" type="number" inputmode="numeric" min="1" step="1" value="1"></div>
+        </div>
+        <div id="accStock" class="meta" style="color:var(--muted);font-size:13px;margin-top:8px"></div>
+        <button class="btn" id="accSellBtn">بيع</button>
+      </div>
+    </div>
+
+    <!-- Cash -->
+    <div id="tab-cash" class="subscreen">
+      <div class="balance-banner" id="cashBanner"></div>
+      <div class="card">
+        <label>رقم المحفظة</label>
+        <div class="wpick">
+          <svg class="sic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.5" y2="16.5"/></svg>
+          <input id="cashPickInput" type="search" autocomplete="off" placeholder="ابحث برقم المحفظة أو الشركة…">
+          <div class="wpick-list hidden" id="cashPickList"></div>
+        </div>
+        <label>نوع الخدمة</label>
+        <div class="seg" id="cashService">
+          <button data-svc="withdraw" class="active">سحب</button>
+          <button data-svc="deposit">إيداع</button>
+        </div>
+        <div class="row">
+          <div><label>المبلغ المحوّل (ج.م)</label><input id="cashAmount" type="number" inputmode="decimal" min="0" step="any" placeholder="0"></div>
+          <div><label>التكلفة / الرسوم (ج.م)</label><input id="cashCost" type="number" inputmode="decimal" min="0" step="any" placeholder="0"></div>
+        </div>
+        <button class="btn" id="cashBtn">سحب / إيداع</button>
+      </div>
+      <h2>ملخص اليوم لكل محفظة</h2>
+      <div id="cashDaily"></div>
+    </div>
+
+    <!-- Fawry -->
+    <div id="tab-fawry" class="subscreen">
+      <div class="balance-banner" id="fawryBanner"></div>
+      <div class="card hidden" id="fawryBalBox">
+        <label>الرصيد الموجود فعليًا في فوري (ج.م)</label>
+        <input id="fawryBalInput" type="number" inputmode="decimal" step="any" placeholder="0">
+        <button class="btn" id="fawryBalSave">حفظ الرصيد</button>
+      </div>
+      <div class="card">
+        <label>نوع الخدمة</label>
+        <div class="seg" id="fawryService">
+          <button data-svc="withdraw" class="active">سحب</button>
+          <button data-svc="deposit">إيداع</button>
+        </div>
+        <div class="row">
+          <div><label>المبلغ (ج.م)</label><input id="fawryAmount" type="number" inputmode="decimal" min="0" step="any" placeholder="0"></div>
+          <div><label>التكلفة / الرسوم (ج.م)</label><input id="fawryCost" type="number" inputmode="decimal" min="0" step="any" placeholder="0"></div>
+        </div>
+        <button class="btn" id="fawryBtn">سحب / إيداع</button>
+      </div>
+      <h2>ملخص اليوم — فوري</h2>
+      <div id="fawryDaily"></div>
+    </div>
+
+    <!-- Opay -->
+    <div id="tab-opay" class="subscreen">
+      <div class="balance-banner" id="opayBanner"></div>
+      <div class="card hidden" id="opayBalBox">
+        <label>الرصيد الموجود فعليًا في أوباي (ج.م)</label>
+        <input id="opayBalInput" type="number" inputmode="decimal" step="any" placeholder="0">
+        <button class="btn" id="opayBalSave">حفظ الرصيد</button>
+      </div>
+      <div class="card">
+        <label>نوع الخدمة</label>
+        <div class="seg" id="opayService">
+          <button data-svc="withdraw" class="active">سحب</button>
+          <button data-svc="deposit">إيداع</button>
+        </div>
+        <div class="row">
+          <div><label>المبلغ (ج.م)</label><input id="opayAmount" type="number" inputmode="decimal" min="0" step="any" placeholder="0"></div>
+          <div><label>التكلفة / الرسوم (ج.م)</label><input id="opayCost" type="number" inputmode="decimal" min="0" step="any" placeholder="0"></div>
+        </div>
+        <button class="btn" id="opayBtn">سحب / إيداع</button>
+      </div>
+      <h2>ملخص اليوم — أوباي</h2>
+      <div id="opayDaily"></div>
+    </div>
+
+    <!-- InstaPay -->
+    <div id="tab-instapay" class="subscreen">
+      <div class="balance-banner" id="instaBanner"></div>
+      <div class="card">
+        <label>رقم انستاباي</label>
+        <div class="wpick">
+          <svg class="sic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.5" y2="16.5"/></svg>
+          <input id="instaPickInput" type="search" autocomplete="off" placeholder="ابحث برقم انستاباي أو ترقيمه (1 / 2 / 3)…">
+          <div class="wpick-list hidden" id="instaPickList"></div>
+        </div>
+        <label>نوع الخدمة</label>
+        <div class="seg" id="instaService">
+          <button data-svc="withdraw" class="active">سحب</button>
+          <button data-svc="deposit">إيداع</button>
+        </div>
+        <div class="row">
+          <div><label>المبلغ المحوّل (ج.م)</label><input id="instaAmount" type="number" inputmode="decimal" min="0" step="any" placeholder="0"></div>
+          <div><label>التكلفة / الرسوم (ج.م)</label><input id="instaCost" type="number" inputmode="decimal" min="0" step="any" placeholder="0"></div>
+        </div>
+        <button class="btn" id="instaBtn">سحب / إيداع</button>
+      </div>
+      <h2>ملخص اليوم — انستاباي</h2>
+      <div id="instaDaily"></div>
+    </div>
+  </section>
+
+  <!-- ===== SALES ===== -->
+  <section id="scr-sales" class="screen">
+    <div class="card">
+      <button class="btn secondary" id="fbSyncBtn" style="margin-top:0">🔄 تحديث من التطبيق القديم</button>
+      <div id="fbSyncLine" style="font-size:13px;color:var(--muted);margin-top:8px;text-align:center;line-height:1.8"></div>
+    </div>
+    <div class="card">
+      <label>اليوم</label>
+      <input id="salesDate" type="date">
+    </div>
+    <div class="totals" id="salesTotals"></div>
+    <div class="card" id="salesList"></div>
+    <h2>تقفيل اليوم</h2>
+    <div class="card" id="closeToday"></div>
+    <div class="card hidden" id="closeConfirm"></div>
+    <h2>تقافيل سابقة</h2>
+    <div class="card" id="closingsList"></div>
+    <h2>تقفيل الحسابات</h2>
+    <div class="card" id="accountsClose"></div>
+  </section>
+
+  <!-- ===== ADD TO INVENTORY ===== -->
+  <section id="scr-add" class="screen">
+    <div class="card">
+      <h3 id="addTitle">إضافة صنف جديد</h3>
+      <label>اسم الصنف</label>
+      <input id="invName" type="text" placeholder="اسم الصنف">
+      <div class="row">
+        <div><label>سعر البيع (ج.م)</label><input id="invPrice" type="number" inputmode="decimal" min="0" step="any" placeholder="0"></div>
+        <div><label>التكلفة (ج.م)</label><input id="invCost" type="number" inputmode="decimal" min="0" step="any" placeholder="0"></div>
+      </div>
+      <label>الكمية</label>
+      <input id="invQty" type="number" inputmode="numeric" min="0" step="1" placeholder="0">
+      <button class="btn" id="invSaveBtn">حفظ في المخزن</button>
+      <button class="btn secondary hidden" id="invCancelBtn">إلغاء التعديل</button>
+    </div>
+  </section>
+
+  <!-- ===== INVENTORY ===== -->
+  <section id="scr-inventory" class="screen">
+    <div class="search-wrap">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.5" y2="16.5"/></svg>
+      <input id="invSearch" type="search" autocomplete="off" placeholder="ابحث عن صنف بالاسم…">
+    </div>
+    <div class="card" id="invList"></div>
+  </section>
+
+  <!-- ===== WALLETS ===== -->
+  <section id="scr-wallets" class="screen">
+    <div id="balanceTotals"></div>
+    <div id="lowAlert"></div>
+    <div class="note">أرصدة انستاباي متظبطة من آخر تقفيل يومية — تقدر تعدّل رصيد أي رقم من زرار «تعديل الرصيد» تحت.</div>
+    <h2>محافظ الكاش</h2>
+    <div class="search-wrap">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.5" y2="16.5"/></svg>
+      <input id="walletSearch" type="search" autocomplete="off" placeholder="ابحث برقم المحفظة أو الشركة…">
+    </div>
+    <div class="seg" id="walletSort" style="margin-bottom:10px">
+      <button data-sort="desc" class="active">الأعلى رصيد أولاً</button>
+      <button data-sort="asc">الأقل رصيد أولاً</button>
+    </div>
+    <div class="card" id="walletList"></div>
+    <h2>حسابات انستاباي</h2>
+    <div class="card" id="instaList"></div>
+    <div class="card">
+      <h3>إضافة رقم جديد</h3>
+      <label>النوع</label>
+      <div class="seg" id="newKind">
+        <button data-kind="wallet" class="active">محفظة كاش</button>
+        <button data-kind="instapay">انستاباي</button>
+      </div>
+      <label>الشركة</label>
+      <select id="newProvider">
+        <option value="Vodafone">فودافون</option>
+        <option value="Etisalat">اتصالات</option>
+        <option value="WE">WE</option>
+        <option value="Orange">أورانج</option>
+        <option value="InstaPay">انستاباي</option>
+      </select>
+      <label>الرقم</label>
+      <input id="newNumber" type="tel" inputmode="numeric" placeholder="01xxxxxxxxx">
+      <label>الرصيد الافتتاحي (ج.م)</label>
+      <input id="newBalance" type="number" inputmode="decimal" min="0" step="any" placeholder="0">
+      <button class="btn" id="newWalletBtn">إضافة الرقم</button>
+    </div>
+  </section>
+
+  <!-- ===== DEFERRED (الأواجل) ===== -->
+  <section id="scr-deferred" class="screen">
+    <div class="card">
+      <button class="btn secondary" id="daftarSyncBtn" style="margin-top:0">🔄 تحديث الأواجل من الدفتر</button>
+      <div id="daftarSyncLine" style="font-size:13px;color:var(--muted);margin-top:8px;text-align:center;line-height:1.8"></div>
+      <div style="font-size:13px;color:var(--muted);margin-top:4px;text-align:center;line-height:1.8">أسماء الزباين وأرصدتهم بتتحدث من الدفتر أول ما التطبيق يفتح — أي تعديل هنا على زبون هيتغطى بالتحديث اللي جاي من الدفتر. اللي ليهم فلوس عند المحل (تحت) مش في الدفتر وبيفضلوا زي ما هما.</div>
+    </div>
+    <div id="deferredTotals"></div>
+    <div class="card">
+      <h3>إضافة زبون جديد</h3>
+      <label>اسم الزبون</label>
+      <input id="custName" type="text" placeholder="اسم الزبون">
+      <label>المبلغ اللي عليه (ج.م)</label>
+      <input id="custAmount" type="number" inputmode="decimal" min="0" step="any" placeholder="0">
+      <button class="btn" id="custAddBtn">إضافة الزبون</button>
+    </div>
+    <div class="search-wrap">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.5" y2="16.5"/></svg>
+      <input id="deferredSearch" type="search" autocomplete="off" placeholder="ابحث عن اسم في الأواجل…">
+    </div>
+    <h2>الزباين اللي عليهم فلوس</h2>
+    <div class="card" id="deferredList"></div>
+    <h2>ناس ليهم فلوس عند المحل</h2>
+    <div class="card" id="creditList"></div>
+  </section>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<nav class="bottom">
+  <div class="inner" id="bottomNav">
+    <button data-scr="sell" class="active"><span class="ic">🛒</span>بيع</button>
+    <button data-scr="sales"><span class="ic">📋</span>المبيعات</button>
+    <button data-scr="add"><span class="ic">➕</span>اضف الى المخزن</button>
+    <button data-scr="inventory"><span class="ic">📦</span>المخزن</button>
+    <button data-scr="wallets"><span class="ic">👛</span>المحافظ</button>
+    <button data-scr="deferred"><span class="ic">📒</span>الأواجل</button>
+  </div>
+</nav>
+
+<script>
+(function(){
+"use strict";
+var LS_KEY = "quds_phone_store_github_v1";
+
+var SEED_WALLETS = [
+  ["Vodafone","01060531005",0],["Vodafone","01080324459",0],["Vodafone","01021311896",2000],
+  ["Vodafone","01026410162",383],["Vodafone","01090413713",539],["Vodafone","01032371035",361.5],
+  ["Vodafone","01035619679",2907],["Etisalat","01115131068",0],["Etisalat","01111244956",4458],
+  ["Etisalat","01153248711",3965.12],["Vodafone","01028919290",5072.5],["Etisalat","01146833558",1378],
+  ["Vodafone","01093835424",1039.7],["Vodafone","01021242285",247],["Etisalat","01127006167",500],
+  ["Vodafone","01069292510",21635.75],["Etisalat","01156114314",26939.69],["Vodafone","01069292506",56302],
+  ["Etisalat","01156114817",0],["WE","01557255719",805.93],["Etisalat","01155790602",19],
+  ["Vodafone","01030698250",1433.81]
+];
+var SEED_INSTA = ["01026410162","01155790602","01146833558"];
+/* InstaPay opening balances from the latest yawmia day closing (total 11199).
+   These belong to the InstaPay accounts only — the cash wallets that share
+   the same numbers are a different account and keep their own balances. */
+var SEED_INSTA_BALANCES = {"01026410162":2699,"01155790602":7800,"01146833558":700};
+/* InstaPay account codes Ahmed uses in the old app («سحب انستا 2»):
+   01026410162 = 1, 01155790602 = 2, 01146833558 = 3. */
+var SEED_INSTA_CODES = {"01026410162":1,"01155790602":2,"01146833558":3};
+/* Imported InstaPay rows at or before this moment are already reflected in the
+   set balances above (2699/7800/700), so only later rows auto-apply. */
+var INSTA_BASE_TS = Date.parse("2026-12-11T06:40:00+02:00");
+/* Deferred customers imported from the دفتر الأواجل screenshots: [name, total owed, paid] */
+var SEED_CUSTOMERS = [
+  ["احمد انابيب",330000,195000],["احمد امبابي",67185,0],["احمد ابو عيشه",158000,158000],
+  ["عبد الله الشريف",20000,0],["حسني",113805,102000],["المستشار",27233,17421],
+  ["ابو رحمه",43000,33440],["ام محمد موبايل 1",8960,0],["أبو وعد",9330,9330],
+  ["ام محمد موبايل 20",8340,0],["عمرو محمد",8045,0],["احمد جوز فاطمه",72200,64500],
+  ["ام محمد ملكه",9000,2000],["بولس",7000,0],["احمد الديب",8520,2020],
+  ["حسام صابر",30000,25000],["عبدالله ناصر اكسسوار",109215,105500],["احمد صاحب تحويل باس",7000,3500],
+  ["مصطفى ربيع",3500,0],["ابو علاء",15000,13000],["محمد فلفل",9000,7000],
+  ["فاطمه",1900,0],["اخت الشيخ احمد",4620,2850],["مصطفي ممدوح",20500,19000],
+  ["ابو هاجر",2625,1200],["زيزو قسط جديد",11400,10400],["طارق يحيي",1000,0],
+  ["عم جمال",1420,500],["عيد الريان",3120,2300],["نهي",659,0],
+  ["سليمان",645,0],["حمدي جلال",600,0],["صاصا",470,0],
+  ["نوال",5825,5370],["عزت",1346,900],["محمود الازهري",30200,30000],
+  ["احمد جاد",145,0],["ابو رامي 2 قسط",7100,7050],["احمد حسونه",50000,50000]
+];
+/* People the shop itself owes money to (رصيد ليهم عند المحل): [name, amount owed to them, paid back].
+   They live in the same customers list with creditor:true — total = the amount owed TO them,
+   paid = what the shop has already paid them back, remaining = total - paid.
+   They are subtracted from the أواجل in تقفيل الحسابات (الصافي).
+   سهير took her full 3,040 back (2026-12-11), so she seeds settled (paid = total,
+   remaining 0, shown as اتسدد بالكامل). محمود فاروق was paid 2,000 cash from the
+   drawer (2026-12-11), so he seeds paid 2,000 and only 8,000 remains owed to him. */
+var SEED_CREDITORS = [
+  ["سهير",3040,3040],["محمود فاروق",10000,2000]
+];
+/* Inventory imported from the old app: [name, quantity, purchase cost]. No selling price was
+   provided for these items, so price stays 0 (unset) until Ahmed sets it himself. */
+var SEED_INVENTORY = [
+  ["OTG BACI",19,30],["OTG-m",169,3],["TA201",6,70],["TC100",1,220],
+  ["TE004",31,115],["TE102",14,175],["TE103",5,205],["TE104",1,350],
+  ["TE200",9,190],["TE201",12,205],["TL200",2,250],["TL300",3,170],
+  ["TM101",29,80],["TQ101",6,105],["TQ202",7,195],["Tc201",1,265],
+  ["Tc300",7,165],["TI101",6,100],["airpods oraimo630",1,1700],["iphone oraimo",16,50],
+  ["necklace lite 311",0,535],["oraimo power Bank10000",0,405],["oraimo power Bank20000",4,810],["oraimo type -c",6,42.5],
+  ["otg - tc",36,7.5],["ريمكس otg",170,5],["plokama led",1,185],["pro2",18,195],
+  ["pro2 4mic",7,263],["smart watch 42",1,1170],["اسكرينه HD",285,12],["ايربودز الوان",1,200],
+  ["ايربودز برو",8,250],["ايربودز شو تك",1,800],["بطاريه",1,45],["بطاريه داود7562",1,75],
+  ["بطاريه نوكيا 2A",4,57.5],["بطاريه نوكيا جومانجي",15,32.75],["تشطيبات واساسيات المحل",1,20000],["دولفين ايفون",0,10],
+  ["رأس شاحن باكي",22,110],["راس شاحن سامسونج PD",10,145],["ريدر",14,6.75],["ريدر معدن10*1",225,9.5],
+  ["سكرين كينج كونج",281,18],["سماعه بلو",80,18.5],["سماعه بلوتوث سبورت",143,20],["سماعه دولفين",463,16.25],
+  ["شاحن 123",9,35],["شاحن CH",47,48],["شاحنFC مضي",106,100],["شاحن oppo",139,69],
+  ["شاحن ابره",472,25],["شاحن باكي ايفون",9,145],["شاحن باكي تايب سي",9,140],["شاحن تايب سي 25 واط",20,36],
+  ["شاحن جومانجي ميكرو",8,54],["شاحن دادو",15,45],["شاحن دولفين T. C",263,24],["شاحن عربيه 2A",5,75],
+  ["شاحن ميكرو 25 واط",77,33],["شاحن نمر 1 شعبي",19,45],["كابل ANSTY",7,49],["كابل N222",4,18.5],
+  ["كابل T.C اكسسوار مصر N6",1,50],["كابل X195 شعبي واو",8,13],["كابل استرونج",7,20],["كابل اكس سكوت",17,20],
+  ["كابل الأسد",33,26.5],["كابل اوبو",16,35],["كابل ايفون 2 متر",10,70],["كابل بافريان تايب سي",32,14],
+  ["كابل برطمان نمر1",74,35],["كابل بيما ايفون",140,30],["كابل بيما تايب سي",41,27],["كابل تايب سي n19",0,55],
+  ["كابل تايب سي باكي 2متر",1,80],["كابل تايب سي ف تايب سي 60واط",4,100],["كابل توب كور",8,50],["كابل ثري تك TL002",45,55],
+  ["كابل ثري تك TM002 سعر جديد",124,35],["كابل ثري تك TT002",4,47.5],["كابل ثري تك ميكرو",13,115],["كابل دولفين تايب سي",42,9.25],
+  ["كابل ديجتال تايب سي",12,45],["كابل ديجتال ميكرو",5,45],["كابل ميكرو 6A كيس",9,45],["كابل ميكرو N19 نمبر1",5,50],
+  ["كابل ميكرو وان تايب سي N19",0,55],["كابل120w",2,45],["كاميرات",1,6000],["كفر ساعه",10,35],
+  ["لينس كاميرا",40,20],["ماكنه",1,8500],["مكنه فوري تمليك",1,5500],["نجاره للباكيه وسيراميك",1,5000],
+  ["نمبر وان 1◇4",7,90],["هاند 2A-666",9,85],["هاند A70",19,65],["هاند AW",10,60],
+  ["هاند D21",221,14.25],["هاند FC",96,47],["هاند K1R",18,65],["هاند K3",54,95],
+  ["هاند u19",181,16.25],["هاند انكر شعبي",14,45],["هاند اوبو",38,30],["هاند ديجتال",24,65],
+  ["هاند سترونج عضم",39,45],["هاند سينبا",23,33],["هاند فري ياسون شبكه",67,20],["هاند نمبر 1 كيس",18,45],
+  ["هاند نمبر1",19,65],["هاند ياسون",18,21],["هاند ياسون x2",23,45],["هاند SY",114,24],
+  ["هاندpantone",26,35],["هاندsms",297,16.5],["هيدفون نمبر1",5,175],["هيدفونsodo",2,275],
+  ["وصله 6 امبير شعبي wwe تايب سي",79,12]
+];
+var DEFAULT_MONTHLY_LIMIT = 200000;
+var DEFAULT_DAILY_LIMIT = 60000;
+var NEAR_LIMIT_LEFT = 15000;
+
+function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,8); }
+function todayKey(d){ d = d||new Date(); var m=("0"+(d.getMonth()+1)).slice(-2), day=("0"+d.getDate()).slice(-2); return d.getFullYear()+"-"+m+"-"+day; }
+function fmt(n){ n = Number(n)||0; return (Math.round(n*100)/100).toLocaleString("en-US",{minimumFractionDigits:0,maximumFractionDigits:2}); }
+
+function seed(){
+  var wallets = [];
+  SEED_WALLETS.forEach(function(w){ wallets.push({id:uid()+w[1], number:w[1], provider:w[0], kind:"wallet", balance:w[2], monthlyLimit:DEFAULT_MONTHLY_LIMIT, dailyLimit:DEFAULT_DAILY_LIMIT}); });
+  SEED_INSTA.forEach(function(n){ wallets.push({id:uid()+n+"i", number:n, provider:"InstaPay", kind:"instapay", balance:SEED_INSTA_BALANCES[n]||0, code:SEED_INSTA_CODES[n]||null}); });
+  return { wallets:wallets,
+    inventory: SEED_INVENTORY.map(function(it, i){ return { id:"seedi"+(i+1), name:it[0], price:0, cost:it[2], qty:it[1] }; }),
+    /* النقدية 53790 = 30000 (yawmia closing) + 20000 from احمد ابو عيشه − 3040 paid to سهير
+       + 8830 from أبو وعد − 2000 paid to محمود فاروق, all cash in the drawer (2026-12-11). */
+    sales:[], closings:[], services:{ fawry:{balance:2395,set:true}, opay:{balance:644,set:true} }, accounts:{ capital:519457, cash:53790, myFawry:970 }, fbLastSync:0, daftarLastSync:0, daftarDate:"", daftarTotals:null, daftarShop:[],
+    instaBaseTs: INSTA_BASE_TS, instaApplied: {},
+    customers: SEED_CUSTOMERS.map(function(c, i){ return { id:"seedc"+(i+1), name:c[0], total:c[1], paid:c[2] }; })
+      .concat(SEED_CREDITORS.map(function(c, i){ return { id:"seedcr"+(i+1), name:c[0], total:c[1], paid:c[2]||0, creditor:true }; })),
+    seeds:{ deferredV1:true, deferredV2:true, inventoryV1:true, yawmiaV1:true, instaYawmiaV1:true, creditorsV1:true, myFawryV1:true, settleAbuEishaV1:true, settleSoheirV1:true, settleCashDrawerV1:true, settleAbuWaadV1:true, settleAbuWaadCashDrawerV1:true, payMahmoudV1:true, payMahmoudCashDrawerV1:true } };
+}
+function load(){
+  try{
+    var raw = localStorage.getItem(LS_KEY);
+    if(raw){ var s = JSON.parse(raw); if(s && s.wallets && s.inventory && s.sales){
+      if(!Array.isArray(s.closings)) s.closings = [];
+      if(!s.services) s.services = {};
+      if(!s.accounts || typeof s.accounts!=="object") s.accounts = { capital:0, cash:0, myFawry:0 };
+      if(typeof s.fbLastSync!=="number") s.fbLastSync = 0;
+      if(typeof s.daftarLastSync!=="number") s.daftarLastSync = 0;
+      if(typeof s.daftarDate!=="string") s.daftarDate = "";
+      if(!s.daftarTotals || typeof s.daftarTotals!=="object") s.daftarTotals = null;
+      if(!Array.isArray(s.daftarShop)) s.daftarShop = [];
+      if(typeof s.accounts.capital!=="number") s.accounts.capital = 0;
+      if(typeof s.accounts.cash!=="number") s.accounts.cash = 0;
+      if(typeof s.accounts.myFawry!=="number") s.accounts.myFawry = 0;
+      if(!Array.isArray(s.customers)) s.customers = [];
+      // Drop empty/junk entries (null, non-objects) — they carry no money and
+      // would break the أواجل screens. Every real customer object is kept
+      // exactly as saved. (Same guard the sales list already has below.)
+      s.customers = s.customers.filter(function(c){ return !!c && typeof c==="object" && !Array.isArray(c); });
+      s.customers.forEach(function(c){
+        if(typeof c.total!=="number") c.total = Number(c.total)||0;
+        if(typeof c.paid!=="number") c.paid = Number(c.paid)||0;
+      });
+      // Migration: add the deferred customers imported from دفتر الأواجل once,
+      // keeping any customers the user already added himself untouched.
+      if(!s.seeds || typeof s.seeds!=="object") s.seeds = {};
+      if(!s.seeds.deferredV1){
+        SEED_CUSTOMERS.forEach(function(c, i){
+          var sid = "seedc"+(i+1);
+          var exists = s.customers.some(function(x){ return x.id===sid; });
+          if(!exists) s.customers.push({ id:sid, name:c[0], total:c[1], paid:c[2] });
+        });
+        s.seeds.deferredV1 = true;
+        try{ localStorage.setItem(LS_KEY, JSON.stringify(s)); }catch(e){}
+      }
+      // Migration (repair, once): some phones opened an older build whose
+      // deferred list was empty, so deferredV1 got marked done without adding
+      // anyone and the 39 customers never appeared. This second one-time pass
+      // adds any seed customer still missing (by its fixed seedc1..seedc39
+      // id), without removing or duplicating any existing customer — whether
+      // Ahmed added him himself or he came from the seed list — and without
+      // touching the creditors.
+      if(!s.seeds.deferredV2){
+        SEED_CUSTOMERS.forEach(function(c, i){
+          var sid = "seedc"+(i+1);
+          var exists = s.customers.some(function(x){ return x.id===sid; });
+          if(!exists) s.customers.push({ id:sid, name:c[0], total:c[1], paid:c[2] });
+        });
+        s.seeds.deferredV2 = true;
+        try{ localStorage.setItem(LS_KEY, JSON.stringify(s)); }catch(e){}
+      }
+      // Migration: add the two people the shop owes money to (creditors) once,
+      // keeping every existing customer untouched.
+      if(!s.seeds.creditorsV1){
+        SEED_CREDITORS.forEach(function(c, i){
+          var sid = "seedcr"+(i+1);
+          var exists = s.customers.some(function(x){ return x.id===sid; });
+          if(!exists) s.customers.push({ id:sid, name:c[0], total:c[1], paid:c[2]||0, creditor:true });
+        });
+        s.seeds.creditorsV1 = true;
+        try{ localStorage.setItem(LS_KEY, JSON.stringify(s)); }catch(e){}
+      }
+      // Migration (once, 2026-12-11): احمد ابو عيشه paid the last 20,000 he owed
+      // (total 158,000, paid was 138,000) → paid becomes 158,000, remaining 0,
+      // shown as خالص. Keyed on name + exact amounts, so it only touches that
+      // one record: if Ahmed already recorded the payment himself (paid is no
+      // longer 138,000) this is a no-op. Its own done-flag means a future new
+      // entry with the same name/amounts is never auto-settled. Isolated in
+      // its own try/catch so a failure can never wipe the saved data.
+      try{
+        if(!s.seeds.settleAbuEishaV1){
+          if(Array.isArray(s.customers)){
+            s.customers.forEach(function(c){
+              if(!c || typeof c!=="object" || Array.isArray(c)) return;
+              if(c.creditor) return;
+              if(c.name==="احمد ابو عيشه" && Number(c.total)===158000 && Number(c.paid)===138000) c.paid = 158000;
+            });
+          }
+          s.seeds.settleAbuEishaV1 = true;
+          try{ localStorage.setItem(LS_KEY, JSON.stringify(s)); }catch(e){}
+        }
+      }catch(e){}
+      // Migration (once, 2026-12-11): سهير took back the full 3,040 the shop
+      // owed her → paid becomes 3,040, remaining 0, shown as اتسدد بالكامل,
+      // and the shop-owes total («ليه عند المحل») drops to محمود فاروق's
+      // 10,000 only. Keyed on name + amount (creditor, total 3,040): if the
+      // payment was already recorded (paid already 3,040) this is a no-op.
+      // Its own done-flag means a future new entry for سهير of 3,040 is never
+      // auto-settled. Isolated in its own try/catch so a failure can never
+      // wipe the saved data.
+      try{
+        if(!s.seeds.settleSoheirV1){
+          if(Array.isArray(s.customers)){
+            s.customers.forEach(function(c){
+              if(!c || typeof c!=="object" || Array.isArray(c)) return;
+              if(!c.creditor) return;
+              if(c.name==="سهير" && Number(c.total)===3040 && Number(c.paid)<3040) c.paid = 3040;
+            });
+          }
+          s.seeds.settleSoheirV1 = true;
+          try{ localStorage.setItem(LS_KEY, JSON.stringify(s)); }catch(e){}
+        }
+      }catch(e){}
+      // Migration (once, 2026-12-11): أبو وعد paid the last 8,830 he owed
+      // (total 9,330, paid was 500) → paid becomes 9,330, remaining 0, shown
+      // as خالص. Keyed on name + exact amounts, so it only touches that one
+      // record: if Ahmed already recorded the payment himself (paid is no
+      // longer 500) this is a no-op. Its own done-flag means a future new
+      // entry with the same name/amounts is never auto-settled. النقدية is
+      // adjusted by its own separate migration below (settleAbuWaadCashDrawerV1),
+      // since Ahmed confirmed the 8,830 went into the drawer («الدرج»).
+      // Isolated in its own try/catch so a failure can never wipe saved data.
+      try{
+        if(!s.seeds.settleAbuWaadV1){
+          if(Array.isArray(s.customers)){
+            s.customers.forEach(function(c){
+              if(!c || typeof c!=="object" || Array.isArray(c)) return;
+              if(c.creditor) return;
+              if(c.name==="أبو وعد" && Number(c.total)===9330 && Number(c.paid)===500) c.paid = 9330;
+            });
+          }
+          s.seeds.settleAbuWaadV1 = true;
+          try{ localStorage.setItem(LS_KEY, JSON.stringify(s)); }catch(e){}
+        }
+      }catch(e){}
+      // Migration (once, 2026-12-11): the shop paid محمود فاروق 2,000 cash from
+      // the drawer («دفعت لمحمود 2,000 كاش من الدرج») → paid becomes 2,000 of
+      // his 10,000, remaining 8,000. Keyed on name + exact amounts (creditor,
+      // total 10,000, paid 0), so it only touches that one record: Ahmed
+      // already recorded the payment himself (paid already 2,000), so on his
+      // phone this is a no-op; a phone that has not recorded it gets paid
+      // 2,000. Its own done-flag means a future new entry for محمود فاروق of
+      // 10,000 is never auto-paid. النقدية is adjusted by its own separate
+      // migration below (payMahmoudCashDrawerV1). Isolated in its own
+      // try/catch, null-safe, so a failure can never wipe the saved data.
+      try{
+        if(!s.seeds.payMahmoudV1){
+          if(Array.isArray(s.customers)){
+            s.customers.forEach(function(c){
+              if(!c || typeof c!=="object" || Array.isArray(c)) return;
+              if(!c.creditor) return;
+              if(c.name==="محمود فاروق" && Number(c.total)===10000 && Number(c.paid)===0) c.paid = 2000;
+            });
+          }
+          s.seeds.payMahmoudV1 = true;
+          try{ localStorage.setItem(LS_KEY, JSON.stringify(s)); }catch(e){}
+        }
+      }catch(e){}
+      // Migration: add the inventory imported from the old app once, keeping any
+      // items the user already added himself (and all recorded sales) untouched.
+      if(!s.seeds.inventoryV1){
+        SEED_INVENTORY.forEach(function(it, i){
+          var sid = "seedi"+(i+1);
+          var exists = s.inventory.some(function(x){ return !!x && typeof x==="object" && x.id===sid; });
+          if(!exists) s.inventory.push({ id:sid, name:it[0], price:0, cost:it[2], qty:it[1] });
+        });
+        s.seeds.inventoryV1 = true;
+        try{ localStorage.setItem(LS_KEY, JSON.stringify(s)); }catch(e){}
+      }
+      ["fawry","opay"].forEach(function(k){
+        if(!s.services[k] || typeof s.services[k].balance!=="number") s.services[k] = {balance:0, set:false};
+        if(typeof s.services[k].set!=="boolean") s.services[k].set = false;
+      });
+      // Migration (once): seed the accounts-closing figures from the latest
+      // yawmia day closing, only where the user has not set a value himself yet.
+      // Capital 519457, cash in drawer 30000, Fawry 2395, OPay 644.
+      // InstaPay balances are intentionally left untouched.
+      if(!s.seeds.yawmiaV1){
+        if(!(Number(s.accounts.capital)>0)) s.accounts.capital = 519457;
+        if(!(Number(s.accounts.cash)>0)) s.accounts.cash = 30000;
+        if(!s.services.fawry.set){ s.services.fawry.balance = 2395; s.services.fawry.set = true; }
+        if(!s.services.opay.set){ s.services.opay.balance = 644; s.services.opay.set = true; }
+        s.seeds.yawmiaV1 = true;
+        try{ localStorage.setItem(LS_KEY, JSON.stringify(s)); }catch(e){}
+      }
+      // Migration (once, 2026-12-11): both settlements above were cash
+      // («فلوس») — احمد ابو عيشه's 20,000 came into the drawer and سهير's
+      // 3,040 went out of it — so النقدية (cash in drawer) moves by
+      // +20,000 − 3,040 = +16,960 exactly once (e.g. 30,000 → 46,960).
+      // Applied only if النقدية is currently set (greater than 0); if it is
+      // unset/0 it is left exactly as it is. Its own done-flag is set either
+      // way, so a value Ahmed sets later (already counting this cash) never
+      // gets the +16,960 added on top. Runs after the yawmiaV1 seeding above
+      // so a phone that only now receives the 30,000 closing figure still
+      // ends at 46,960. Isolated in its own try/catch so a failure can never
+      // wipe the saved data.
+      try{
+        if(!s.seeds.settleCashDrawerV1){
+          if(s.accounts && typeof s.accounts==="object" && Number(s.accounts.cash)>0){
+            s.accounts.cash = Math.round((Number(s.accounts.cash) + 16960)*100)/100;
+          }
+          s.seeds.settleCashDrawerV1 = true;
+          try{ localStorage.setItem(LS_KEY, JSON.stringify(s)); }catch(e){}
+        }
+      }catch(e){}
+      // Migration (once, 2026-12-11): أبو وعد's 8,830 settlement above was
+      // cash into the drawer («الدرج»), so النقدية (cash in drawer) moves by
+      // +8,830 exactly once (e.g. 46,960 → 55,790). Applied only if النقدية
+      // is currently set (greater than 0); if it is unset/0 it is left
+      // exactly as it is. Its own done-flag — distinct from the earlier
+      // +16,960 settleCashDrawerV1 flag — is set either way, so a value
+      // Ahmed sets later (already counting this cash) never gets the +8,830
+      // added on top. Runs after the +16,960 migration above so a phone
+      // receiving both only now still ends at 55,790. Isolated in its own
+      // try/catch, null-safe, so a failure can never wipe the saved data.
+      try{
+        if(!s.seeds.settleAbuWaadCashDrawerV1){
+          if(s.accounts && typeof s.accounts==="object" && !Array.isArray(s.accounts) && Number(s.accounts.cash)>0){
+            s.accounts.cash = Math.round((Number(s.accounts.cash) + 8830)*100)/100;
+          }
+          s.seeds.settleAbuWaadCashDrawerV1 = true;
+          try{ localStorage.setItem(LS_KEY, JSON.stringify(s)); }catch(e){}
+        }
+      }catch(e){}
+      // Migration (once, 2026-12-11): the 2,000 paid to محمود فاروق above came
+      // out of the drawer («كاش من الدرج»), so النقدية (cash in drawer) moves
+      // by −2,000 exactly once (e.g. 55,790 → 53,790). Applied only if
+      // النقدية is currently set (greater than 0); if it is unset/0 it is
+      // left exactly as it is. Its own done-flag — distinct from the earlier
+      // settleCashDrawerV1 (+16,960) and settleAbuWaadCashDrawerV1 (+8,830)
+      // flags — is set either way, so a value Ahmed sets later (already
+      // counting this cash out) never gets the −2,000 taken off again. Runs
+      // after those two migrations above so a phone receiving all of them
+      // only now still ends at 53,790. Isolated in its own try/catch,
+      // null-safe, so a failure can never wipe the saved data.
+      try{
+        if(!s.seeds.payMahmoudCashDrawerV1){
+          if(s.accounts && typeof s.accounts==="object" && !Array.isArray(s.accounts) && Number(s.accounts.cash)>0){
+            s.accounts.cash = Math.round((Number(s.accounts.cash) - 2000)*100)/100;
+          }
+          s.seeds.payMahmoudCashDrawerV1 = true;
+          try{ localStorage.setItem(LS_KEY, JSON.stringify(s)); }catch(e){}
+        }
+      }catch(e){}
+      // Migration (once): seed the three InstaPay balances from the yawmia day
+      // closing (2699 + 7800 + 700 = 11199), only where the balance is still
+      // zero or unset, so a balance Ahmed set himself is never overwritten.
+      // InstaPay accounts only (kind==="instapay") — the cash wallets sharing
+      // the same numbers are a different account and are not touched.
+      if(!s.seeds.instaYawmiaV1){
+        Object.keys(SEED_INSTA_BALANCES).forEach(function(num){
+          var target = SEED_INSTA_BALANCES[num];
+          var iw = null;
+          s.wallets.forEach(function(x){ if(x.kind==="instapay" && x.number===num) iw = x; });
+          if(iw){
+            if(typeof iw.balance!=="number" || Number(iw.balance)===0) iw.balance = target;
+          } else {
+            s.wallets.push({id:uid()+num+"i", number:num, provider:"InstaPay", kind:"instapay", balance:target, code:SEED_INSTA_CODES[num]||null});
+          }
+        });
+        s.seeds.instaYawmiaV1 = true;
+        try{ localStorage.setItem(LS_KEY, JSON.stringify(s)); }catch(e){}
+      }
+      // Migration (once): seed the ماي فوري balance from the yawmia day closing
+      // (970), only where it is still zero or unset, so a value Ahmed set
+      // himself is never overwritten. This is the MyFawry app balance — a
+      // separate component from the Fawry machine balance (services.fawry).
+      if(!s.seeds.myFawryV1){
+        if(!(Number(s.accounts.myFawry)>0)) s.accounts.myFawry = 970;
+        s.seeds.myFawryV1 = true;
+        try{ localStorage.setItem(LS_KEY, JSON.stringify(s)); }catch(e){}
+      }
+      // The day boundary is midnight (the plain calendar date), the same rule
+      // the yawmia app now uses: a sale recorded at 01:52 belongs to that same
+      // calendar day, not the previous one. Recompute the date of every saved
+      // imported sale from its timestamp (ts) on every load, so sales dated by
+      // older builds — which used the 06:00 work-day — are fixed on the phone
+      // without needing a re-import. This is what aligns الأرباح (من 1 ديسمبر),
+      // تقفيل اليوم and the wallet limits with the yawmia app. Saved day
+      // closings (تقفيل اليوم records) are historical snapshots and are NOT
+      // rewritten here.
+      // This runs in its own try/catch on purpose: if a single odd record
+      // (e.g. an empty entry in the sales list, or a row with no ts) makes it
+      // fail, load() must keep the saved data exactly as it is — never fall
+      // back to the empty seed defaults, which would wipe the sales and zero
+      // out the profits.
+      try{
+        if(Array.isArray(s.sales)){
+          var _cdChanged = false;
+          // Drop empty/junk entries (null, non-objects) — they carry no money
+          // and would break the screens that read the sales list. Every real
+          // sale object is kept exactly as saved.
+          var _before = s.sales.length;
+          s.sales = s.sales.filter(function(x){ return !!x && typeof x==="object" && !Array.isArray(x); });
+          if(s.sales.length !== _before) _cdChanged = true;
+          s.sales.forEach(function(x){
+            if(!x || typeof x!=="object") return;
+            var _imported = !!x.fb || (typeof x.id==="string" && x.id.indexOf("fb:")===0);
+            if(!_imported) return;
+            var _ts = Number(x.ts)||0; if(!_ts) return;
+            var _d = new Date(_ts);
+            if(isNaN(_d.getTime())) return;
+            var _cd = todayKey(_d);
+            if(_cd && x.date !== _cd){ x.date = _cd; _cdChanged = true; }
+          });
+          if(_cdChanged){ try{ localStorage.setItem(LS_KEY, JSON.stringify(s)); }catch(e){} }
+        }
+      }catch(e){}
+      s.wallets.forEach(function(w){
+        if(w.kind==="wallet"){
+          if(!(Number(w.monthlyLimit)>0)) w.monthlyLimit = (Number(w.limit)>0) ? Number(w.limit) : DEFAULT_MONTHLY_LIMIT;
+          if(!(Number(w.dailyLimit)>0)) w.dailyLimit = DEFAULT_DAILY_LIMIT;
+        }
+      });
+      var wrongBalWallet = null;
+      s.wallets.forEach(function(w){
+        if(w.kind==="wallet" && w.number==="01069292510" && Number(w.balance)===1433.81) wrongBalWallet = w;
+      });
+      if(wrongBalWallet){
+        wrongBalWallet.balance = 21635.75;
+        try{ localStorage.setItem(LS_KEY, JSON.stringify(s)); }catch(e){}
+      }
+      var hasNewWallet = s.wallets.some(function(w){ return w.kind==="wallet" && w.number==="01030698250"; });
+      if(!hasNewWallet){
+        s.wallets.push({id:uid()+"01030698250", number:"01030698250", provider:"Vodafone", kind:"wallet", balance:1433.81, monthlyLimit:DEFAULT_MONTHLY_LIMIT, dailyLimit:DEFAULT_DAILY_LIMIT});
+        try{ localStorage.setItem(LS_KEY, JSON.stringify(s)); }catch(e){}
+      }
+      // InstaPay numbering (01026410162 = 1, 01155790602 = 2, 01146833558 = 3)
+      // plus the auto-apply bookkeeping: the baseline is stored once and never
+      // moved, and instaApplied remembers which imported rows already moved a
+      // balance so re-running load/sync never applies one twice. Isolated in
+      // its own try/catch so it can never wipe the saved data.
+      try{
+        ensureInstaCodes(s);
+        if(typeof s.instaBaseTs!=="number" || !s.instaBaseTs) s.instaBaseTs = INSTA_BASE_TS;
+        if(!s.instaApplied || typeof s.instaApplied!=="object" || Array.isArray(s.instaApplied)) s.instaApplied = {};
+        try{ localStorage.setItem(LS_KEY, JSON.stringify(s)); }catch(e){}
+      }catch(e){}
+      return s;
+    } }
+  }catch(e){}
+  var s = seed(); save(s); return s;
+}
+function save(s){ try{ localStorage.setItem(LS_KEY, JSON.stringify(s)); }catch(e){} }
+
+/* ---------- InstaPay numbering + auto-apply from the old app ----------
+   Ahmed writes InstaPay operations in the old app by code («سحب انستا 2»).
+   The codes are: 01026410162 = 1, 01155790602 = 2, 01146833558 = 3.
+   Imported balance rows (type:"balance", fb:true) that name an InstaPay
+   account are applied to that account's balance exactly once — the same
+   logic the yawmia app uses. Rows at or before the baseline are already
+   inside the set balances (2699/7800/700) and never apply. */
+function ensureInstaCodes(s){
+  try{
+    if(!s || typeof s!=="object" || !Array.isArray(s.wallets)) return;
+    s.wallets.forEach(function(w){
+      if(!w || typeof w!=="object") return;
+      if(w.kind==="instapay" && (w.code==null || w.code==="") && SEED_INSTA_CODES[w.number]) w.code = SEED_INSTA_CODES[w.number];
+    });
+  }catch(e){}
+}
+function instaLabel(w){
+  if(w && w.kind==="instapay" && w.code!=null && w.code!=="") return "انستاباي " + w.code;
+  return providerName(w ? w.provider : "");
+}
+function applyImportedInsta(){
+  // Isolated on purpose: a failure here must never wipe or reset saved data.
+  try{
+    if(!state || typeof state!=="object") return false;
+    ensureInstaCodes(state);
+    if(typeof state.instaBaseTs!=="number" || !state.instaBaseTs) state.instaBaseTs = INSTA_BASE_TS;
+    if(!state.instaApplied || typeof state.instaApplied!=="object" || Array.isArray(state.instaApplied)) state.instaApplied = {};
+    if(!Array.isArray(state.sales) || !Array.isArray(state.wallets)) return false;
+    var changed = false;
+    state.sales.forEach(function(s){
+      try{
+        if(!s || typeof s!=="object") return;
+        if(s.type!=="balance" || !s.fb) return;
+        if(!s.id || state.instaApplied[s.id]) return;
+        var ts = Number(s.ts)||0;
+        if(!(ts > state.instaBaseTs)) return;
+        var desc = normDigits(s.desc||"").replace(/\s+/g," ").trim();
+        if(desc.indexOf("انستا")===-1 && desc.indexOf("اسنتا")===-1 && desc.indexOf("انسنا")===-1) return;
+        var acct = null;
+        // A full 11-digit number in the text wins over the short code.
+        var numRe = /(?:^|\D)(01\d{9})(?!\d)/g, nm;
+        while(!acct && (nm = numRe.exec(desc)) !== null){
+          state.wallets.forEach(function(w){
+            if(w && typeof w==="object" && w.kind==="instapay" && w.number===nm[1]) acct = w;
+          });
+        }
+        if(!acct){
+          var cm = desc.match(/(?:^|[\s\-_.])([1-9])(?=$|[\s\-_.])/);
+          if(cm){
+            var code = Number(cm[1]);
+            state.wallets.forEach(function(w){
+              if(w && typeof w==="object" && w.kind==="instapay" && Number(w.code)===code) acct = w;
+            });
+          }
+        }
+        if(!acct) return;
+        var price = Number(s.price)||0, cost = Number(s.cost)||0, profit = Number(s.profit)||0;
+        var bal = Number(acct.balance)||0;
+        if(desc.indexOf("سحب")===0) acct.balance = Math.round((bal + price)*100)/100;
+        else if(desc.indexOf("ايداع")===0 || desc.indexOf("إيداع")===0) acct.balance = Math.round((bal - cost)*100)/100;
+        else if(profit < 0) acct.balance = Math.round((bal - cost)*100)/100;
+        else acct.balance = Math.round((bal + price)*100)/100;
+        state.instaApplied[s.id] = 1;
+        changed = true;
+      }catch(e){}
+    });
+    return changed;
+  }catch(e){ return false; }
+}
+
+/* ---------- Theme (dark / light), saved ---------- */
+var THEME_KEY = "quds_phone_store_theme_v1";
+function applyTheme(t, saveIt){
+  t = (t === "light") ? "light" : "dark";
+  document.documentElement.setAttribute("data-theme", t);
+  var btns = document.querySelectorAll("#themeSeg button");
+  for(var i=0;i<btns.length;i++) btns[i].classList.toggle("active", btns[i].getAttribute("data-theme-val")===t);
+  if(saveIt){ try{ localStorage.setItem(THEME_KEY, t); }catch(e){} }
+}
+
+var state = load();
+/* Apply any imported InstaPay rows that arrived before this update (once each). */
+try{ if(applyImportedInsta()) save(state); }catch(e){}
+var editingItemId = null;
+var cashSvc = "withdraw", instaSvc = "withdraw", fawrySvc = "withdraw", opaySvc = "withdraw", newKindVal = "wallet";
+var walletSort = "desc";
+var walletQuery = "";
+var deferredQuery = "";
+
+function $(id){ return document.getElementById(id); }
+function toast(msg, err){
+  var t = $("toast"); t.textContent = msg; t.className = "toast show" + (err ? " err" : "");
+  clearTimeout(t._h); t._h = setTimeout(function(){ t.className = "toast"; }, 2600);
+}
+function providerName(p){ return {"Vodafone":"فودافون","Etisalat":"اتصالات","WE":"WE","Orange":"أورانج","InstaPay":"انستاباي"}[p] || p; }
+function providerClass(p){ return {"Vodafone":"voda","Etisalat":"etis","WE":"we"}[p] || "other"; }
+function findWallet(id){ for(var i=0;i<state.wallets.length;i++) if(state.wallets[i].id===id) return state.wallets[i]; return null; }
+function walletMonthlyLimit(w){ var l = Number(w && w.monthlyLimit); return l>0 ? l : DEFAULT_MONTHLY_LIMIT; }
+function walletDailyLimit(w){ var l = Number(w && w.dailyLimit); return l>0 ? l : DEFAULT_DAILY_LIMIT; }
+function limitStatus(w){
+  var dLim = walletDailyLimit(w), mLim = walletMonthlyLimit(w);
+  var dRem = dLim - transferredToday(w.id), mRem = mLim - transferredMonth(w.id);
+  return { dRem:dRem, mRem:mRem,
+    nearDaily: dRem <= NEAR_LIMIT_LEFT, nearMonthly: mRem <= NEAR_LIMIT_LEFT,
+    near: (dRem <= NEAR_LIMIT_LEFT) || (mRem <= NEAR_LIMIT_LEFT) };
+}
+function monthKey(d){ d = d||new Date(); var m=("0"+(d.getMonth()+1)).slice(-2); return d.getFullYear()+"-"+m; }
+function transferredIn(wid, dayKey, monKey){
+  var tot = 0;
+  state.sales.forEach(function(s){
+    if(s.type!=="cash" || s.walletId!==wid) return;
+    // Only deposits (إيداع) consume the wallet limit — money leaving the wallet.
+    // Withdrawals (سحب) bring money INTO the wallet and never consume the limit.
+    // Applies to locally recorded sales and to sales imported from the old app
+    // (both store the direction in the same `service` field).
+    if(s.service!=="deposit" && s.service!=="إيداع" && s.service!=="ايداع") return;
+    if(dayKey && s.date===dayKey) tot += Number(s.amount)||0;
+    else if(monKey && typeof s.date==="string" && s.date.slice(0,7)===monKey) tot += Number(s.amount)||0;
+  });
+  return tot;
+}
+function transferredToday(wid){ return transferredIn(wid, todayKey(), null); }
+function transferredMonth(wid){ return transferredIn(wid, null, monthKey()); }
+function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+
+/* ---------- Navigation ---------- */
+function showScreen(name){
+  var screens = document.querySelectorAll(".screen");
+  for(var i=0;i<screens.length;i++) screens[i].classList.toggle("active", screens[i].id === "scr-"+name);
+  var btns = $("bottomNav").querySelectorAll("button");
+  for(var j=0;j<btns.length;j++) btns[j].classList.toggle("active", btns[j].getAttribute("data-scr")===name);
+  window.scrollTo(0,0);
+  renderAll();
+}
+$("bottomNav").addEventListener("click", function(e){
+  var b = e.target.closest("button"); if(!b) return;
+  showScreen(b.getAttribute("data-scr"));
+});
+$("sellTabs").addEventListener("click", function(e){
+  var b = e.target.closest("button"); if(!b) return;
+  var tab = b.getAttribute("data-tab");
+  var btns = $("sellTabs").querySelectorAll("button");
+  for(var i=0;i<btns.length;i++) btns[i].classList.toggle("active", btns[i]===b);
+  ["acc","cash","fawry","opay","instapay"].forEach(function(t){ $("tab-"+t).classList.toggle("active", t===tab); });
+  renderAll();
+});
+function segWire(id, cb){
+  $(id).addEventListener("click", function(e){
+    var b = e.target.closest("button"); if(!b) return;
+    var btns = $(id).querySelectorAll("button");
+    for(var i=0;i<btns.length;i++) btns[i].classList.remove("active");
+    b.classList.add("active"); cb(b);
+  });
+}
+segWire("cashService", function(b){ cashSvc = b.getAttribute("data-svc"); });
+segWire("instaService", function(b){ instaSvc = b.getAttribute("data-svc"); });
+segWire("fawryService", function(b){ fawrySvc = b.getAttribute("data-svc"); });
+segWire("opayService", function(b){ opaySvc = b.getAttribute("data-svc"); });
+segWire("newKind", function(b){ newKindVal = b.getAttribute("data-kind"); if(newKindVal==="instapay") $("newProvider").value = "InstaPay"; });
+segWire("walletSort", function(b){ walletSort = b.getAttribute("data-sort"); renderWallets(); });
+
+/* ---------- Sell: accessories (searchable item picker) ---------- */
+var accSel = null;
+function itemMatches(it, q){
+  q = normDigits(q).trim().toLowerCase();
+  if(!q) return true;
+  return normDigits(it.name).toLowerCase().indexOf(q) !== -1;
+}
+function accSelected(){
+  return state.inventory.filter(function(i){ return i.id===accSel; })[0] || null;
+}
+function accDisplay(it){ return it ? (it.name + " — متاح: " + it.qty) : ""; }
+function renderAccList(){
+  var input = $("accPickInput"), list = $("accPickList");
+  var q = input.value;
+  var sel = accSelected();
+  if(sel && q === accDisplay(sel)) q = "";
+  var items = state.inventory.filter(function(it){ return itemMatches(it, q); });
+  if(!items.length){ list.innerHTML = '<div class="wpick-empty">لا توجد أصناف مطابقة للبحث</div>'; return; }
+  list.innerHTML = items.map(function(it){
+    return '<div class="wpick-item'+(accSel===it.id ? ' sel' : '')+'" data-accpick="'+it.id+'">' +
+      '<span>'+esc(it.name)+'</span>' +
+      '<span style="font-weight:700;color:'+(it.qty>0 ? 'var(--gold-text)' : 'var(--red)')+'">متاح: '+it.qty+'</span></div>';
+  }).join("");
+}
+function openAccPicker(){ renderAccList(); $("accPickList").classList.remove("hidden"); }
+function closeAccPicker(){
+  $("accPickList").classList.add("hidden");
+  $("accPickInput").value = accDisplay(accSelected());
+}
+function renderAcc(){
+  var input = $("accPickInput");
+  if(!state.inventory.length){
+    accSel = null;
+    if(document.activeElement !== input) input.value = "";
+    input.placeholder = "المخزن فاضي — ضيف أصناف من «اضف الى المخزن»";
+    $("accStock").textContent = ""; $("accPrice").value = "";
+    return;
+  }
+  input.placeholder = "ابحث عن صنف بالاسم…";
+  if(!accSelected()) accSel = state.inventory[0].id;
+  if(document.activeElement !== input) input.value = accDisplay(accSelected());
+  if(!$("accPickList").classList.contains("hidden")) renderAccList();
+  syncAccPrice();
+}
+function syncAccPrice(){
+  var it = accSelected();
+  if(it){ $("accPrice").value = it.price; $("accStock").textContent = "المتاح في المخزن: " + it.qty + " — تكلفة القطعة: " + fmt(it.cost) + " ج.م"; }
+  else { $("accStock").textContent = ""; }
+}
+$("accPickInput").addEventListener("focus", function(){ this.select(); openAccPicker(); });
+$("accPickInput").addEventListener("input", openAccPicker);
+$("accPickInput").addEventListener("blur", function(){ setTimeout(closeAccPicker, 160); });
+$("accPickList").addEventListener("mousedown", function(e){
+  var row = e.target.closest("[data-accpick]"); if(!row) return;
+  e.preventDefault();
+  accSel = row.getAttribute("data-accpick");
+  closeAccPicker();
+  syncAccPrice();
+});
+$("accSellBtn").addEventListener("click", function(){
+  var it = accSelected();
+  if(!it){ toast("المخزن فاضي، ضيف صنف الأول", true); return; }
+  var price = parseFloat($("accPrice").value), qty = parseInt($("accQty").value,10);
+  if(!(price>=0) || !(qty>0)){ toast("دخّل سعر وكمية صح", true); return; }
+  if(qty > it.qty){ toast("الكمية أكبر من المتاح في المخزن ("+it.qty+")", true); return; }
+  it.qty -= qty;
+  state.sales.push({ id:uid(), date:todayKey(), ts:Date.now(), type:"accessory",
+    itemId:it.id, itemName:it.name, qty:qty, price:price, total:price*qty, profit:(price-(Number(it.cost)||0))*qty });
+  save(state); $("accQty").value = 1; toast("تم بيع " + it.name + " × " + qty); renderAll();
+});
+
+/* ---------- Sell: cash / instapay ---------- */
+function normDigits(s){
+  return String(s==null?"":s)
+    .replace(/[٠-٩]/g, function(c){ return "٠١٢٣٤٥٦٧٨٩".indexOf(c); })
+    .replace(/[۰-۹]/g, function(c){ return "۰۱۲۳۴۵۶۷۸۹".indexOf(c); });
+}
+function walletMatches(w, q){
+  q = normDigits(q).trim().toLowerCase();
+  if(!q) return true;
+  return normDigits(w.number).indexOf(q) !== -1 ||
+    providerName(w.provider).toLowerCase().indexOf(q) !== -1 ||
+    instaLabel(w).toLowerCase().indexOf(q) !== -1 ||
+    String(w.provider).toLowerCase().indexOf(q) !== -1;
+}
+/* Searchable wallet picker (Cash + InstaPay tabs) */
+var pickSel = { cash:null, insta:null };
+function pickerDisplay(w){
+  if(!w) return "";
+  if(w.kind==="instapay" && w.code!=null && w.code!=="") return instaLabel(w) + " — " + w.number;
+  return w.number + " — " + providerName(w.provider);
+}
+function renderPickerList(key){
+  var kind = key==="cash" ? "wallet" : "instapay";
+  var input = $(key+"PickInput"), list = $(key+"PickList");
+  var q = input.value;
+  var sel = findWallet(pickSel[key]);
+  if(sel && q === pickerDisplay(sel)) q = "";
+  var items = state.wallets.filter(function(w){ return w.kind===kind && walletMatches(w, q); });
+  if(!items.length){ list.innerHTML = '<div class="wpick-empty">لا توجد نتائج مطابقة للبحث</div>'; return; }
+  list.innerHTML = items.map(function(w){
+    return '<div class="wpick-item'+(pickSel[key]===w.id ? ' sel' : '')+'" data-pick="'+key+'" data-wid="'+w.id+'">' +
+      '<span><span class="money">'+esc(w.number)+'</span> <span class="badge '+providerClass(w.provider)+'">'+esc(instaLabel(w))+'</span></span>' +
+      '<span class="money" style="color:var(--gold-text)">'+fmt(w.balance)+' ج.م</span></div>';
+  }).join("");
+}
+function openPicker(key){ renderPickerList(key); $(key+"PickList").classList.remove("hidden"); }
+function closePicker(key){
+  $(key+"PickList").classList.add("hidden");
+  var sel = findWallet(pickSel[key]);
+  $(key+"PickInput").value = sel ? pickerDisplay(sel) : "";
+}
+function syncPicker(key, kind){
+  var cur = findWallet(pickSel[key]);
+  if(!cur || cur.kind!==kind){
+    var first = state.wallets.filter(function(w){ return w.kind===kind; })[0];
+    pickSel[key] = first ? first.id : null;
+    cur = first || null;
+  }
+  var input = $(key+"PickInput");
+  if(document.activeElement !== input) input.value = cur ? pickerDisplay(cur) : "";
+}
+function wirePicker(key){
+  var input = $(key+"PickInput");
+  input.addEventListener("focus", function(){ input.select(); openPicker(key); });
+  input.addEventListener("input", function(){ openPicker(key); });
+  input.addEventListener("blur", function(){ setTimeout(function(){ closePicker(key); }, 160); });
+  $(key+"PickList").addEventListener("mousedown", function(e){
+    var it = e.target.closest("[data-pick]"); if(!it) return;
+    e.preventDefault();
+    pickSel[key] = it.getAttribute("data-wid");
+    closePicker(key);
+    if(key==="cash") renderBanner("cashBanner", pickSel.cash, "محفظة الكاش");
+    else renderBanner("instaBanner", pickSel.insta, "انستاباي");
+  });
+}
+function renderBanner(bannerId, walletId, label){
+  var w = findWallet(walletId);
+  if(!w){ $(bannerId).innerHTML = '<div class="lbl">لا توجد أرقام مسجلة</div>'; return; }
+  var dispLabel = (w.kind==="instapay" && w.code!=null && w.code!=="") ? instaLabel(w) : label;
+  $(bannerId).innerHTML = '<div class="lbl">الرصيد الحالي — '+esc(dispLabel)+'</div>' +
+    '<div class="num">'+fmt(w.balance)+' ج.م</div>' +
+    '<div class="who"><span class="money">'+esc(w.number)+'</span> • '+esc(instaLabel(w))+'</div>';
+}
+function renderDaily(containerId, kind){
+  var t = todayKey();
+  var list = state.wallets.filter(function(w){return w.kind===kind;});
+  if(!list.length){ $(containerId).innerHTML = '<div class="card"><div class="empty">لا توجد أرقام مسجلة</div></div>'; return; }
+  $(containerId).innerHTML = '<div class="card">' + list.map(function(w){
+    var inn=0, out=0, cnt=0;
+    state.sales.forEach(function(s){
+      if(s.walletId===w.id && s.date===t){
+        cnt++; if(s.service==="withdraw") inn += Number(s.amount)||0; else out += Number(s.amount)||0;
+      }
+    });
+    return '<div class="item-row"><div class="grow"><div class="name"><span class="money">'+esc(w.number)+'</span> ' +
+      '<span class="badge '+providerClass(w.provider)+'">'+esc(instaLabel(w))+'</span></div>' +
+      '<div class="meta">دخل النهاردة (سحب): '+fmt(inn)+' ج.م • طلع النهاردة (إيداع): '+fmt(out)+' ج.م • عمليات النهاردة: '+cnt+'</div></div>' +
+      '<div style="text-align:left"><div class="meta">الرصيد الحالي</div><div class="money" style="color:var(--gold-text);font-size:17px">'+fmt(w.balance)+' ج.م</div></div></div>';
+  }).join("") + '</div>';
+}
+function renderCash(){
+  syncPicker("cash","wallet");
+  renderBanner("cashBanner", pickSel.cash, "محفظة الكاش");
+  renderDaily("cashDaily","wallet");
+}
+function renderInsta(){
+  syncPicker("insta","instapay");
+  renderBanner("instaBanner", pickSel.insta, "انستاباي");
+  renderDaily("instaDaily","instapay");
+}
+
+function doTransfer(kind, svc, walletId, amountId, costId){
+  var w = findWallet(walletId);
+  if(!w){ toast("اختار رقم الأول", true); return; }
+  var amount = parseFloat($(amountId).value), cost = parseFloat($(costId).value) || 0;
+  if(!(amount>0)){ toast("دخّل المبلغ المحوّل", true); return; }
+  if(svc === "deposit") w.balance -= amount; else w.balance += amount;
+  state.sales.push({ id:uid(), date:todayKey(), ts:Date.now(), type:kind,
+    walletId:w.id, number:w.number, provider:w.provider, service:svc, amount:amount, cost:cost, profit:cost });
+  save(state);
+  $(amountId).value = ""; $(costId).value = "";
+  toast((svc==="deposit" ? "تم تسجيل إيداع " : "تم تسجيل سحب ") + fmt(amount) + " ج.م — الرصيد الجديد: " + fmt(w.balance) + " ج.م");
+  renderAll();
+}
+$("cashBtn").addEventListener("click", function(){ doTransfer("cash", cashSvc, pickSel.cash, "cashAmount", "cashCost"); });
+$("instaBtn").addEventListener("click", function(){ doTransfer("instapay", instaSvc, pickSel.insta, "instaAmount", "instaCost"); });
+
+/* ---------- Sell: fawry / opay (service transactions with their own balance) ---------- */
+function svcState(kind){
+  if(!state.services) state.services = {};
+  if(!state.services[kind]) state.services[kind] = {balance:0, set:false};
+  return state.services[kind];
+}
+function svcLabel(kind){ return kind==="fawry" ? "فوري" : "أوباي"; }
+function renderSvcBanner(kind){
+  var sv = svcState(kind);
+  $(kind+"Banner").innerHTML = '<div class="lbl">الرصيد الحالي — '+svcLabel(kind)+'</div>' +
+    '<div class="num">'+fmt(sv.balance)+' ج.م</div>' +
+    (sv.set ? '' : '<div class="who">الرصيد لسه مش متظبط — دوس «تعديل الرصيد» وحط الرصيد الموجود فعليًا</div>') +
+    '<button class="bal-edit-btn" data-svcbal="'+kind+'">تعديل الرصيد</button>';
+}
+function svcBalClick(e){
+  var b = e.target.closest("[data-svcbal]"); if(!b) return;
+  var kind = b.getAttribute("data-svcbal");
+  var box = $(kind+"BalBox");
+  box.classList.toggle("hidden");
+  if(!box.classList.contains("hidden")) $(kind+"BalInput").value = svcState(kind).balance;
+}
+function saveSvcBal(kind){
+  var v = parseFloat($(kind+"BalInput").value);
+  if(isNaN(v)){ toast("دخّل رصيد صح", true); return; }
+  var sv = svcState(kind); sv.balance = v; sv.set = true;
+  save(state);
+  $(kind+"BalBox").classList.add("hidden");
+  toast("تم تحديث رصيد " + svcLabel(kind) + " — " + fmt(v) + " ج.م");
+  renderAll();
+}
+$("tab-fawry").addEventListener("click", svcBalClick);
+$("tab-opay").addEventListener("click", svcBalClick);
+$("fawryBalSave").addEventListener("click", function(){ saveSvcBal("fawry"); });
+$("opayBalSave").addEventListener("click", function(){ saveSvcBal("opay"); });
+function doService(kind, svc){
+  var label = svcLabel(kind);
+  var amount = parseFloat($(kind+"Amount").value), cost = parseFloat($(kind+"Cost").value) || 0;
+  if(!(amount>0)){ toast("دخّل المبلغ", true); return; }
+  var sv = svcState(kind);
+  if(svc === "deposit") sv.balance -= amount; else sv.balance += amount;
+  sv.set = true;
+  state.sales.push({ id:uid(), date:todayKey(), ts:Date.now(), type:kind,
+    service:svc, amount:amount, cost:cost, profit:cost });
+  save(state);
+  $(kind+"Amount").value = ""; $(kind+"Cost").value = "";
+  toast("تم تسجيل " + (svc==="deposit" ? "إيداع " : "سحب ") + label + " — " + fmt(amount) + " ج.م — الرصيد الجديد: " + fmt(sv.balance) + " ج.م");
+  renderAll();
+}
+$("fawryBtn").addEventListener("click", function(){ doService("fawry", fawrySvc); });
+$("opayBtn").addEventListener("click", function(){ doService("opay", opaySvc); });
+function renderServiceDaily(containerId, type, label){
+  var t = todayKey();
+  var inn=0, out=0, cnt=0, prof=0;
+  state.sales.forEach(function(s){
+    if(s.type===type && s.date===t){
+      cnt++; prof += Number(s.profit)||0;
+      if(s.service==="withdraw") inn += Number(s.amount)||0; else out += Number(s.amount)||0;
+    }
+  });
+  $(containerId).innerHTML = '<div class="card"><div class="item-row"><div class="grow"><div class="name">'+label+'</div>' +
+    '<div class="meta">سحب النهاردة: '+fmt(inn)+' ج.م • إيداع النهاردة: '+fmt(out)+' ج.م • عمليات النهاردة: '+cnt+'</div></div>' +
+    '<div style="text-align:left"><div class="meta">ربح اليوم</div><div class="money" style="color:var(--gold-text);font-size:17px">'+fmt(prof)+' ج.م</div></div></div></div>';
+}
+function renderFawry(){ renderSvcBanner("fawry"); renderServiceDaily("fawryDaily", "fawry", "فوري"); }
+function renderOpay(){ renderSvcBanner("opay"); renderServiceDaily("opayDaily", "opay", "أوباي"); }
+
+/* ---------- Inventory ---------- */
+$("invSaveBtn").addEventListener("click", function(){
+  var name = $("invName").value.trim();
+  var price = parseFloat($("invPrice").value), cost = parseFloat($("invCost").value) || 0, qty = parseInt($("invQty").value,10);
+  if(!name){ toast("اكتب اسم الصنف", true); return; }
+  if(!(price>=0)){ toast("دخّل سعر البيع", true); return; }
+  if(!(qty>=0)){ qty = 0; }
+  if(editingItemId){
+    var it = state.inventory.filter(function(i){return i.id===editingItemId;})[0];
+    if(it){ it.name=name; it.price=price; it.cost=cost; it.qty=qty; }
+    toast("تم تعديل الصنف");
+  } else {
+    state.inventory.push({ id:uid(), name:name, price:price, cost:cost, qty:qty });
+    toast("تمت إضافة الصنف للمخزن");
+  }
+  cancelEdit(); save(state); renderAll();
+});
+function cancelEdit(){
+  editingItemId = null;
+  $("invName").value=""; $("invPrice").value=""; $("invCost").value=""; $("invQty").value="";
+  $("addTitle").textContent = "إضافة صنف جديد"; $("invSaveBtn").textContent = "حفظ في المخزن";
+  $("invCancelBtn").classList.add("hidden");
+}
+$("invCancelBtn").addEventListener("click", cancelEdit);
+function editItem(id){
+  var it = state.inventory.filter(function(i){return i.id===id;})[0]; if(!it) return;
+  editingItemId = id;
+  $("invName").value = it.name; $("invPrice").value = it.price; $("invCost").value = it.cost; $("invQty").value = it.qty;
+  $("addTitle").textContent = "تعديل صنف"; $("invSaveBtn").textContent = "حفظ التعديل";
+  $("invCancelBtn").classList.remove("hidden");
+  showScreen("add");
+}
+function renderInventory(){
+  var q = $("invSearch").value || "";
+  var list = state.inventory.filter(function(it){ return itemMatches(it, q); });
+  if(!state.inventory.length){ $("invList").innerHTML = '<div class="empty">المخزن فاضي.<br>ضيف أصنافك من شاشة «اضف الى المخزن».</div>'; return; }
+  if(!list.length){ $("invList").innerHTML = '<div class="empty">لا توجد نتائج للبحث</div>'; return; }
+  $("invList").innerHTML = list.map(function(it){
+    return '<div class="item-row"><div class="grow"><div class="name">'+esc(it.name)+'</div>' +
+      '<div class="meta">سعر البيع: '+fmt(it.price)+' ج.م • التكلفة: '+fmt(it.cost)+' ج.م</div></div>' +
+      '<div style="text-align:left"><div class="meta">المتاح</div><div style="font-weight:800;font-size:17px;color:'+(it.qty>0?'var(--gold-text)':'var(--red)')+'">'+it.qty+'</div></div>' +
+      '<button class="editb" data-edit="'+it.id+'">تعديل</button></div>';
+  }).join("");
+}
+$("invSearch").addEventListener("input", renderInventory);
+$("invList").addEventListener("click", function(e){
+  var b = e.target.closest("[data-edit]"); if(b) editItem(b.getAttribute("data-edit"));
+});
+
+/* ---------- Wallets screen ---------- */
+function limitBlock(w, kind){
+  var isDaily = kind==="daily";
+  var lim = isDaily ? walletDailyLimit(w) : walletMonthlyLimit(w);
+  var used = isDaily ? transferredToday(w.id) : transferredMonth(w.id);
+  var title = isDaily ? "الليمت اليومي" : "الليمت الشهري";
+  var usedLabel = isDaily ? "إيداع النهاردة (بيستهلك الليمت)" : "إيداع الشهر ده (بيستهلك الليمت)";
+  var pct = lim>0 ? (used/lim)*100 : 0;
+  var pctTxt = (Math.round(pct*10)/10).toLocaleString("en-US",{minimumFractionDigits:0,maximumFractionDigits:1});
+  var width = Math.max(0, Math.min(100, pct));
+  var rem = lim - used;
+  var remTxt = rem>=0 ? 'المتبقي: <b>'+fmt(rem)+' ج.م</b>' : 'تعدّى الليمت بـ: <b>'+fmt(-rem)+' ج.م</b>';
+  return '<div class="limit-box"><div class="limit-head"><span>'+title+': <b class="money">'+fmt(lim)+' ج.م</b></span>' +
+    '<span>'+remTxt+'</span>' +
+    '<button class="editb" data-lim="'+kind+'" data-wid="'+w.id+'">تعديل الليمت</button></div>' +
+    '<div class="limit-bar"><div class="limit-fill'+(pct>=90 ? ' hot' : '')+'" style="width:'+width+'%"></div></div>' +
+    '<div class="limit-pct">'+usedLabel+': <span class="money">'+fmt(used)+' ج.م</span> — <span class="money">'+pctTxt+'%</span> من الليمت</div></div>' +
+    '<div class="hidden" id="limedit-'+kind+'-'+w.id+'" style="padding:10px 0 12px;border-bottom:1px solid var(--line)"><div class="row">' +
+    '<input type="number" inputmode="decimal" step="any" min="0" id="liminput-'+kind+'-'+w.id+'" value="'+lim+'">' +
+    '<button class="btn small" data-limsave="'+kind+'" data-wid="'+w.id+'" style="flex:0 0 auto">حفظ</button></div></div>';
+}
+function walletRow(w, showKind){
+  var isInsta = showKind==="instapay";
+  var st = isInsta ? null : limitStatus(w);
+  var low = !!st && st.near;
+  var warn = "";
+  if(low){
+    var parts = [];
+    if(st.nearDaily) parts.push('فاضل '+fmt(st.dRem)+' ج.م على الليمت اليومي');
+    if(st.nearMonthly) parts.push('فاضل '+fmt(st.mRem)+' ج.م على الليمت الشهري');
+    warn = '<div class="low-warn">⚠ قربت تخلص — ' + parts.join(' • ') + '</div>';
+  }
+  var html = '<div class="wallet-block'+(low ? ' low' : '')+'">' +
+    '<div class="item-row"'+(isInsta ? '' : ' style="border-bottom:none;padding-bottom:6px"')+'><div class="grow"><div class="name"><span class="money">'+esc(w.number)+'</span> ' +
+    '<span class="badge '+providerClass(w.provider)+'">'+esc(instaLabel(w))+'</span>' +
+    (low ? ' <span class="badge lowb">قربت تخلص</span>' : '') + '</div>' +
+    '<div class="meta">'+(isInsta ? ((w.code!=null && w.code!=="") ? "حساب " + instaLabel(w) : "حساب انستاباي") : "محفظة كاش")+'</div>' +
+    warn + '</div>' +
+    '<div style="text-align:left"><div class="meta">الرصيد</div><div class="money" style="color:var(--gold-text);font-size:17px">'+fmt(w.balance)+' ج.م</div></div>' +
+    '<button class="editb" data-bal="'+w.id+'">تعديل الرصيد</button></div>' +
+    '<div class="hidden" id="baledit-'+w.id+'" style="padding:0 0 12px"><div class="row">' +
+    '<input type="number" inputmode="decimal" step="any" id="balinput-'+w.id+'" value="'+w.balance+'">' +
+    '<button class="btn small" data-balsave="'+w.id+'" style="flex:0 0 auto">حفظ</button></div></div>';
+  if(!isInsta){
+    html += limitBlock(w, "daily") + limitBlock(w, "monthly");
+  }
+  html += '</div>';
+  return html;
+}
+function renderWallets(){
+  var ws = state.wallets.filter(function(w){return w.kind==="wallet";});
+  var is = state.wallets.filter(function(w){return w.kind==="instapay";});
+  var totBalance = 0;
+  ws.forEach(function(w){ totBalance += Number(w.balance)||0; });
+  $("balanceTotals").innerHTML = ws.length ?
+    '<div class="card"><h3>مجموع أرصدة كل المحافظ ('+ws.length+' محفظة)</h3>' +
+    '<div class="stat"><div class="v">'+fmt(totBalance)+' ج.م</div><div class="k">مجموع الرصيد الحالي في كل محافظ الكاش</div></div>' +
+    '</div>' : "";
+  var nears = ws.map(function(w){ return { w:w, st:limitStatus(w) }; }).filter(function(x){ return x.st.near; });
+  $("lowAlert").innerHTML = nears.length ?
+    '<div class="alert-banner"><div class="ttl">⚠ تنبيه: محافظ قربت توصل لليمت</div>' +
+    nears.map(function(x){
+      var parts = [];
+      if(x.st.nearDaily) parts.push('فاضل '+fmt(x.st.dRem)+' ج.م على الليمت اليومي');
+      if(x.st.nearMonthly) parts.push('فاضل '+fmt(x.st.mRem)+' ج.م على الليمت الشهري');
+      return '<div class="aline"><span><span class="money">'+esc(x.w.number)+'</span> • '+esc(providerName(x.w.provider))+'</span>' +
+        '<span class="rem">'+parts.join(' • ')+'</span></div>';
+    }).join("") + '</div>' : "";
+  var sortedWs = ws.slice().sort(function(a,b){
+    var d = (Number(b.balance)||0) - (Number(a.balance)||0);
+    return walletSort === "asc" ? -d : d;
+  });
+  var sortBtns = $("walletSort").querySelectorAll("button");
+  for(var si=0; si<sortBtns.length; si++) sortBtns[si].classList.toggle("active", sortBtns[si].getAttribute("data-sort")===walletSort);
+  var shownWs = sortedWs.filter(function(w){ return walletMatches(w, walletQuery); });
+  var shownIs = is.filter(function(w){ return walletMatches(w, walletQuery); });
+  $("walletList").innerHTML = !ws.length ? '<div class="empty">لا توجد محافظ</div>'
+    : shownWs.length ? shownWs.map(function(w){return walletRow(w,"wallet");}).join("")
+    : '<div class="empty">لا توجد محافظ مطابقة للبحث</div>';
+  $("instaList").innerHTML = !is.length ? '<div class="empty">لا توجد حسابات انستاباي</div>'
+    : shownIs.length ? shownIs.map(function(w){return walletRow(w,"instapay");}).join("")
+    : '<div class="empty">لا توجد حسابات انستاباي مطابقة للبحث</div>';
+}
+$("walletSearch").addEventListener("input", function(){ walletQuery = this.value; renderWallets(); });
+function walletsClick(e){
+  var eb = e.target.closest("[data-bal]");
+  if(eb){ var box = $("baledit-"+eb.getAttribute("data-bal")); if(box) box.classList.toggle("hidden"); return; }
+  var sb = e.target.closest("[data-balsave]");
+  if(sb){
+    var id = sb.getAttribute("data-balsave"); var w = findWallet(id); if(!w) return;
+    var v = parseFloat($("balinput-"+id).value);
+    if(isNaN(v)){ toast("دخّل رصيد صح", true); return; }
+    w.balance = v; save(state); toast("تم تحديث رصيد " + w.number); renderAll();
+    return;
+  }
+  var lb = e.target.closest("[data-lim]");
+  if(lb){ var lbox = $("limedit-"+lb.getAttribute("data-lim")+"-"+lb.getAttribute("data-wid")); if(lbox) lbox.classList.toggle("hidden"); return; }
+  var lsb = e.target.closest("[data-limsave]");
+  if(lsb){
+    var lkind = lsb.getAttribute("data-limsave"); var lid = lsb.getAttribute("data-wid"); var lw = findWallet(lid); if(!lw) return;
+    var lv = parseFloat($("liminput-"+lkind+"-"+lid).value);
+    if(!(lv>0)){ toast("دخّل ليمت صح أكبر من صفر", true); return; }
+    if(lkind==="daily") lw.dailyLimit = lv; else lw.monthlyLimit = lv;
+    save(state); toast("تم تحديث " + (lkind==="daily" ? "الليمت اليومي" : "الليمت الشهري") + " لـ " + lw.number); renderAll();
+  }
+}
+$("walletList").addEventListener("click", walletsClick);
+$("instaList").addEventListener("click", walletsClick);
+$("newWalletBtn").addEventListener("click", function(){
+  var num = $("newNumber").value.trim();
+  if(!num){ toast("اكتب الرقم", true); return; }
+  var dup = state.wallets.some(function(w){ return w.number===num && w.kind===newKindVal; });
+  if(dup){ toast("الرقم ده مسجل قبل كده بنفس النوع", true); return; }
+  var bal = parseFloat($("newBalance").value) || 0;
+  var nw = { id:uid(), number:num, provider:$("newProvider").value, kind:newKindVal, balance:bal };
+  if(newKindVal==="wallet"){ nw.monthlyLimit = DEFAULT_MONTHLY_LIMIT; nw.dailyLimit = DEFAULT_DAILY_LIMIT; }
+  if(newKindVal==="instapay" && SEED_INSTA_CODES[num]) nw.code = SEED_INSTA_CODES[num];
+  state.wallets.push(nw);
+  save(state);
+  $("newNumber").value=""; $("newBalance").value="";
+  toast("تمت إضافة الرقم"); renderAll();
+});
+
+/* ---------- Sales report ---------- */
+function typeLabel(s){
+  if(!s || typeof s!=="object") return "عملية";
+  if(s.type==="accessory") return "اكسسوار: " + (s.itemName||"");
+  if(s.type==="balance") return s.fb ? (s.desc||"من التطبيق القديم") : "شحن رصيد: " + (s.desc||"");
+  if(s.type==="cash") return "كاش";
+  if(s.type==="fawry") return "فوري";
+  if(s.type==="opay") return "أوباي";
+  if(s.type==="instapay") return "انستاباي";
+  return s.type || "عملية";
+}
+/* Display grouping for the sales report only — انستا / كاش / فيزا / اكسسوار /
+   فوري / أوباي / أخرى, each with its own separator header on the same screen.
+   This never changes any total, profit, closing or balance: it only decides
+   which section a row is shown under. Imported balance rows are classified by
+   their description (انستا and its common misspellings, فيزا); anything that
+   does not match — including a malformed entry — falls under أخرى. */
+var SALE_GROUPS = [
+  { key:"insta", label:"انستا" },
+  { key:"cash", label:"كاش" },
+  { key:"visa", label:"فيزا" },
+  { key:"acc", label:"اكسسوار" },
+  { key:"fawry", label:"فوري" },
+  { key:"opay", label:"أوباي" },
+  { key:"other", label:"أخرى" }
+];
+function saleGroupKey(s){
+  try{
+    if(!s || typeof s!=="object") return "other";
+    if(s.type==="instapay") return "insta";
+    if(s.type==="cash") return "cash";
+    if(s.type==="accessory") return "acc";
+    if(s.type==="fawry") return "fawry";
+    if(s.type==="opay") return "opay";
+    var imported = !!s.fb || (typeof s.id==="string" && s.id.indexOf("fb:")===0);
+    if(s.type==="balance" && imported){
+      var desc = normDigits(s.desc||"");
+      if(desc.indexOf("انستا")!==-1 || desc.indexOf("اسنتا")!==-1 || desc.indexOf("انسنا")!==-1) return "insta";
+      if(desc.indexOf("فيزا")!==-1) return "visa";
+    }
+  }catch(e){}
+  return "other";
+}
+function opsCountLabel(n){
+  if(n===1) return "عملية واحدة";
+  if(n===2) return "عمليتين";
+  return n + " عمليات";
+}
+function saleRowHTML(s){
+  var head, lines;
+  if(s.type==="cash" || s.type==="instapay"){
+    var sw = s.walletId ? findWallet(s.walletId) : null;
+    var sLabel = (s.type==="instapay" && sw && sw.code!=null && sw.code!=="") ? instaLabel(sw) : typeLabel(s);
+    head = '<span class="badge '+(s.service==="withdraw"?"in":"out")+'">'+(s.service==="withdraw"?"سحب":"إيداع")+'</span> ' + esc(sLabel);
+    lines = 'رقم المحفظة: <b class="money">'+esc(s.number||"")+'</b> ('+esc(sw ? instaLabel(sw) : providerName(s.provider))+')<br>' +
+      'المبلغ المحوّل: <b>'+fmt(s.amount)+' ج.م</b> • المدفوع / الرسوم: <b>'+fmt(s.cost)+' ج.م</b> • الربح: <b>'+fmt(s.profit)+' ج.م</b>';
+  } else if(s.type==="fawry" || s.type==="opay"){
+    head = '<span class="badge '+(s.service==="withdraw"?"in":"out")+'">'+(s.service==="withdraw"?"سحب":"إيداع")+'</span> ' + esc(typeLabel(s));
+    lines = 'المبلغ: <b>'+fmt(s.amount)+' ج.م</b> • التكلفة / الرسوم: <b>'+fmt(s.cost)+' ج.م</b> • الربح: <b>'+fmt(s.profit)+' ج.م</b>';
+  } else if(s.type==="accessory"){
+    head = esc(typeLabel(s));
+    lines = 'الكمية: <b>'+esc(s.qty==null?"":s.qty)+'</b> • سعر القطعة: <b>'+fmt(s.price)+' ج.م</b><br>الإجمالي: <b>'+fmt(s.total)+' ج.م</b> • الربح: <b>'+fmt(s.profit)+' ج.م</b>';
+  } else {
+    head = esc(typeLabel(s));
+    lines = 'السعر: <b>'+fmt(s.price)+' ج.م</b> • التكلفة: <b>'+fmt(s.cost)+' ج.م</b> • الربح: <b>'+fmt(s.profit)+' ج.م</b>';
+  }
+  return '<div class="sale-row"><div class="top"><div style="font-weight:700">'+head+'</div>' +
+    '<button class="del" data-del="'+esc(s.id||"")+'">حذف</button></div><div class="amt">'+lines+'</div></div>';
+}
+function renderSales(){
+  var d = $("salesDate").value || todayKey();
+  var allSales = Array.isArray(state.sales) ? state.sales : [];
+  var day = allSales.filter(function(s){ return !!s && typeof s==="object" && s.date===d; })
+    .slice().sort(function(a,b){ return (Number(b.ts)||0)-(Number(a.ts)||0); });
+  var totSales=0, totProfit=0;
+  day.forEach(function(s){
+    totProfit += Number(s.profit)||0;
+    if(s.type==="accessory") totSales += Number(s.total)||0;
+    else if(s.type==="balance") totSales += Number(s.price)||0;
+    else totSales += Number(s.amount)||0;
+  });
+  $("salesTotals").innerHTML =
+    '<div class="stat"><div class="v">'+day.length+'</div><div class="k">عمليات اليوم</div></div>' +
+    '<div class="stat"><div class="v">'+fmt(totSales)+'</div><div class="k">إجمالي المبيعات (ج.م)</div></div>' +
+    '<div class="stat"><div class="v">'+fmt(totProfit)+'</div><div class="k">ربح اليوم (ج.م)</div></div>';
+  if(!day.length){ $("salesList").innerHTML = '<div class="empty">لا توجد مبيعات في اليوم ده</div>'; return; }
+  var grouped = {};
+  SALE_GROUPS.forEach(function(g){ grouped[g.key] = []; });
+  day.forEach(function(s){ grouped[saleGroupKey(s)].push(s); });
+  $("salesList").innerHTML = SALE_GROUPS.filter(function(g){ return grouped[g.key].length; }).map(function(g){
+    var rows = grouped[g.key];
+    var gProfit = 0;
+    rows.forEach(function(s){ gProfit += Number(s.profit)||0; });
+    return '<div class="sale-group" data-group="'+g.key+'">' +
+      '<div class="sale-group-head"><span class="gname">'+esc(g.label)+'</span>' +
+      '<span class="gcount">'+opsCountLabel(rows.length)+'</span>' +
+      '<span class="gprofit">ربح القسم: <b>'+fmt(gProfit)+' ج.م</b></span></div>' +
+      rows.map(saleRowHTML).join("") + '</div>';
+  }).join("");
+}
+$("salesDate").addEventListener("change", renderSales);
+$("salesList").addEventListener("click", function(e){
+  var b = e.target.closest("[data-del]"); if(!b) return;
+  var id = b.getAttribute("data-del");
+  var s = (Array.isArray(state.sales)?state.sales:[]).filter(function(x){return !!x && typeof x==="object" && x.id===id;})[0]; if(!s) return;
+  // Sales mirrored from the old app (fb:) never changed local balances/stock here —
+  // balances come from the old app itself — so deleting one must not reverse anything.
+  var isFb = typeof s.id==="string" && s.id.indexOf("fb:")===0;
+  // Reverse balance/stock effects on delete
+  if(!isFb && (s.type==="cash" || s.type==="instapay") && s.walletId){
+    var w = findWallet(s.walletId);
+    if(w){ if(s.service==="deposit") w.balance += Number(s.amount)||0; else w.balance -= Number(s.amount)||0; }
+  }
+  if(s.type==="fawry" || s.type==="opay"){
+    var sv = svcState(s.type);
+    if(s.service==="deposit") sv.balance += Number(s.amount)||0; else sv.balance -= Number(s.amount)||0;
+  }
+  if(s.type==="accessory" && s.itemId){
+    var it = state.inventory.filter(function(i){return i.id===s.itemId;})[0];
+    if(it) it.qty += Number(s.qty)||0;
+  }
+  state.sales = state.sales.filter(function(x){return !x || typeof x!=="object" || x.id!==id;});
+  save(state); toast("تم حذف العملية ورجوع الرصيد"); renderAll();
+});
+
+/* ---------- Day closing (تقفيل اليوم) ---------- */
+function daySummary(d){
+  var count=0, total=0, profit=0, wd=0, dep=0;
+  state.sales.forEach(function(s){
+    if(s.date!==d) return;
+    count++;
+    profit += Number(s.profit)||0;
+    if(s.type==="accessory") total += Number(s.total)||0;
+    else if(s.type==="balance") total += Number(s.price)||0;
+    else total += Number(s.amount)||0;
+    if(s.service==="withdraw") wd += Number(s.amount)||0;
+    else if(s.service==="deposit") dep += Number(s.amount)||0;
+  });
+  return { count:count, total:total, profit:profit, withdraw:wd, deposit:dep };
+}
+function fmtDateAr(dstr){
+  var d = new Date(dstr+"T00:00:00");
+  if(isNaN(d.getTime())) return dstr;
+  try{ return d.toLocaleDateString("ar-EG",{weekday:"long", year:"numeric", month:"long", day:"numeric"}); }catch(e){ return dstr; }
+}
+function closingStatsHTML(sm){
+  return '<div class="grid2">' +
+    '<div class="stat"><div class="v">'+sm.count+'</div><div class="k">عدد العمليات</div></div>' +
+    '<div class="stat"><div class="v">'+fmt(sm.total)+'</div><div class="k">إجمالي المبالغ (ج.م)</div></div>' +
+    '<div class="stat"><div class="v">'+fmt(sm.profit)+'</div><div class="k">ربح اليوم (ج.م)</div></div>' +
+    '<div class="stat"><div class="v">'+fmt(sm.withdraw)+'</div><div class="k">سحب (ج.م)</div></div>' +
+    '<div class="stat"><div class="v">'+fmt(sm.deposit)+'</div><div class="k">إيداع (ج.م)</div></div>' +
+    '</div>';
+}
+function todayClosing(){
+  var t = todayKey();
+  return (state.closings||[]).filter(function(c){ return c.date===t; })[0] || null;
+}
+function renderClosing(){
+  var t = todayKey();
+  var sm = daySummary(t);
+  var closed = todayClosing();
+  $("closeToday").innerHTML = '<h3>ملخص النهاردة — '+esc(fmtDateAr(t))+'</h3>' + closingStatsHTML(sm) +
+    '<button class="btn" id="closeDayBtn">'+(closed ? 'تحديث تقفيل اليوم' : 'قفل اليوم')+'</button>' +
+    (closed ? '<div style="color:var(--muted);font-size:13px;margin-top:8px;text-align:center">اليوم ده اتقفل قبل كده — لو سجلت عمليات جديدة دوس «تحديث تقفيل اليوم» عشان الملخص المحفوظ يتحدث.</div>' : '');
+  var conf = $("closeConfirm");
+  if(closed){
+    conf.classList.remove("hidden");
+    conf.innerHTML = '<h3>✅ تم تقفيل اليوم</h3>' + closingStatsHTML(closed) +
+      '<div style="color:var(--muted);font-size:13px;margin-top:8px">ده ملخص التقفيل المحفوظ — مبيعات اليوم لسه موجودة في التقرير فوق زي ما هي، التقفيل ملخص محفوظ مش مسح.</div>';
+  } else {
+    conf.classList.add("hidden");
+    conf.innerHTML = "";
+  }
+  var list = (state.closings||[]).slice().sort(function(a,b){ return a.date < b.date ? 1 : (a.date > b.date ? -1 : 0); });
+  $("closingsList").innerHTML = list.length ? list.map(function(c){
+    return '<div class="item-row"><div class="grow"><div class="name">'+esc(fmtDateAr(c.date))+'</div>' +
+      '<div class="meta">عمليات: '+c.count+' • سحب: '+fmt(c.withdraw)+' ج.م • إيداع: '+fmt(c.deposit)+' ج.م</div></div>' +
+      '<div style="text-align:left"><div class="meta">الإجمالي / الربح (ج.م)</div><div class="money" style="color:var(--gold-text);font-size:16px">'+fmt(c.total)+' / '+fmt(c.profit)+'</div></div></div>';
+  }).join("") : '<div class="empty">لا توجد تقافيل سابقة لسه — أول ما تقفل يوم هيظهر هنا</div>';
+}
+$("closeToday").addEventListener("click", function(e){
+  if(e.target.id !== "closeDayBtn") return;
+  var t = todayKey();
+  var sm = daySummary(t);
+  if(!Array.isArray(state.closings)) state.closings = [];
+  var existing = todayClosing();
+  if(existing){
+    existing.count = sm.count; existing.total = sm.total; existing.profit = sm.profit;
+    existing.withdraw = sm.withdraw; existing.deposit = sm.deposit; existing.ts = Date.now();
+  } else {
+    state.closings.push({ id:uid(), date:t, count:sm.count, total:sm.total, profit:sm.profit, withdraw:sm.withdraw, deposit:sm.deposit, ts:Date.now() });
+  }
+  save(state);
+  toast("تم تقفيل اليوم — " + sm.count + " عملية، ربح " + fmt(sm.profit) + " ج.م");
+  renderAll();
+});
+
+/* ---------- Deferred / credit customers (الأواجل) ---------- */
+function deferredList(){
+  if(!Array.isArray(state.customers)) state.customers = [];
+  return state.customers;
+}
+function deferredRemaining(c){ return Math.max(0, (Number(c.total)||0) - (Number(c.paid)||0)); }
+function isCreditor(c){ return !!(c && c.creditor); }
+/* What customers still owe the shop (اللي على الناس) */
+function owedToPeople(){
+  return deferredList().reduce(function(t,c){ return t + (isCreditor(c) ? 0 : deferredRemaining(c)); }, 0);
+}
+/* What the shop still owes people (اللي عليه للناس) */
+function owedByShop(){
+  return deferredList().reduce(function(t,c){ return t + (isCreditor(c) ? deferredRemaining(c) : 0); }, 0);
+}
+/* Net أواجل used in تقفيل الحسابات: اللي على الناس − اللي عليه للناس */
+function deferredTotal(){ return owedToPeople() - owedByShop(); }
+function deferredMatches(c, q){
+  q = normDigits(q).trim().toLowerCase();
+  if(!q) return true;
+  return normDigits(c.name).toLowerCase().indexOf(q) !== -1;
+}
+function renderDeferred(){
+  var byRem = function(a,b){ return deferredRemaining(b) - deferredRemaining(a); };
+  var allDebtors = deferredList().filter(function(c){ return !isCreditor(c); }).slice().sort(byRem);
+  var allCreds = deferredList().filter(isCreditor).slice().sort(byRem);
+  var list = allDebtors.filter(function(c){ return deferredMatches(c, deferredQuery); });
+  var creds = allCreds.filter(function(c){ return deferredMatches(c, deferredQuery); });
+  var onPeople = owedToPeople(), byShop = owedByShop(), net = onPeople - byShop;
+  var dt = (state.daftarTotals && typeof state.daftarTotals==="object") ? state.daftarTotals : null;
+  var big = dt ? dt : { total:onPeople, paid:null, remaining:onPeople, names:allDebtors.length };
+  var shopSum = (state.daftarShop||[]).reduce(function(t,s){ return t + (Number(s.credit)||0); }, 0);
+  var shopCard = "";
+  if(state.daftarShop && state.daftarShop.length){
+    shopCard = '<div class="card"><h3>المحل عليه (من الدفتر)</h3>' +
+      state.daftarShop.map(function(s){
+        return '<div class="sale-row"><div class="top"><div class="who"><span class="nm">'+esc(s.name)+'</span>' +
+          '<span class="rem-big"><span class="rem-lbl">ليه عند المحل</span> '+fmt(s.credit)+' ج.م</span></div></div>' +
+          (s.note ? '<div class="amt">'+esc(s.note)+'</div>' : '') + '</div>';
+      }).join('') +
+      '<div class="amt" style="margin-top:6px">مجموع اللي للمحل عليهم: <b>'+fmt(shopSum)+' ج.م</b> — مش داخل في الباقي على الناس.</div></div>';
+  }
+  $("deferredTotals").innerHTML =
+    '<div class="card"><h3>أرقام الدفتر'+(state.daftarDate?' — '+esc(state.daftarDate):'')+'</h3>' +
+    '<div class="grid4">' +
+    '<div class="stat"><div class="v">'+fmt(big.total)+'</div><div class="k">إجمالي الأجل</div></div>' +
+    '<div class="stat"><div class="v">'+(big.paid==null?"—":fmt(big.paid))+'</div><div class="k">المدفوع</div></div>' +
+    '<div class="stat"><div class="v">'+fmt(big.remaining)+'</div><div class="k">الباقي على الناس</div></div>' +
+    '<div class="stat"><div class="v">'+fmt(big.names)+'</div><div class="k">عدد الأسماء</div></div>' +
+    '</div>' +
+    (dt ? '' : '<div class="empty" style="margin-top:8px">الأرقام دي محسوبة من الأسماء المحفوظة على التليفون. اضغط «تحديث الأواجل من الدفتر» عشان تيجي من الدفتر نفسه.</div>') +
+    '<div class="stat" style="margin-top:8px"><div class="v">'+fmt(net)+' ج.م</div><div class="k">صافي الأواجل: اللي على الناس '+fmt(onPeople)+' − اللي عليه للناس '+fmt(byShop)+'</div></div></div>' +
+    shopCard;
+  if(!allDebtors.length){ $("deferredList").innerHTML = '<div class="empty">لا توجد أواجل مسجلة.<br>ضيف زبون عليه فلوس من فوق.</div>'; }
+  else if(!list.length){ $("deferredList").innerHTML = '<div class="empty">لا توجد أسماء مطابقة للبحث</div>'; }
+  else $("deferredList").innerHTML = list.map(function(c){
+    var rem = deferredRemaining(c);
+    var h = '<div class="sale-row"><div class="top"><div class="who"><span class="nm">'+esc(c.name)+'</span>' +
+      '<span class="rem-big'+(rem<=0?' zero':'')+'"><span class="rem-lbl">المتبقي عليه</span> '+fmt(rem)+' ج.م</span>' +
+      (rem<=0 ? '<span class="badge in">خالص</span>' : '') + '</div>' +
+      '<button class="del" data-custdel="'+c.id+'">حذف</button></div>' +
+      '<div class="amt">المبلغ اللي عليه: <b>'+fmt(c.total)+' ج.م</b> • اتسدد: <b>'+fmt(c.paid)+' ج.م</b> • المتبقي عليه: <b>'+fmt(rem)+' ج.م</b></div>';
+    if(c.entries && c.entries.length){
+      h += '<details class="dtl"><summary>تفاصيل الحركات ('+c.entries.length+')</summary>' +
+        c.entries.map(function(en){
+          return '<div class="dtl-row"><div class="dtl-day">'+esc(en.day||'')+'</div>' +
+            '<div class="dtl-amt">'+fmt(en.amount)+' ج.م'+(en.paid?(' · مدفوع '+fmt(en.paid)+' ج.م'):'')+'</div>' +
+            (en.note?'<div class="dtl-note">'+esc(en.note)+'</div>':'') + '</div>';
+        }).join('') + '</details>';
+    }
+    if(rem>0){
+      h += '<div class="row" style="margin-top:8px">' +
+        '<input type="number" inputmode="decimal" step="any" min="0" id="payinput-'+c.id+'" placeholder="مبلغ الدفعة (ج.م)">' +
+        '<button class="btn small" data-custpay="'+c.id+'" style="flex:0 0 auto">تسجيل دفعة</button></div>';
+    } else {
+      /* Settled (خالص): allow putting a new أجل on him — adding an amount
+         raises his total, so the remaining becomes that amount again. */
+      h += '<div class="row" style="margin-top:8px">' +
+        '<input type="number" inputmode="decimal" step="any" min="0" id="ajalinput-'+c.id+'" placeholder="مبلغ الأجل (ج.م)">' +
+        '<button class="btn small secondary" data-custadd="'+c.id+'" style="flex:0 0 auto">إضافة أجل</button></div>';
+    }
+    h += '</div>';
+    return h;
+  }).join("");
+  if(!allCreds.length){ $("creditList").innerHTML = '<div class="empty">لا يوجد حد ليه فلوس عند المحل دلوقتي.</div>'; return; }
+  if(!creds.length){ $("creditList").innerHTML = '<div class="empty">لا توجد أسماء مطابقة للبحث</div>'; return; }
+  $("creditList").innerHTML = creds.map(function(c){
+    var rem = deferredRemaining(c);
+    var h = '<div class="sale-row"><div class="top"><div class="who"><span class="nm">'+esc(c.name)+'</span>' +
+      '<span class="rem-big'+(rem<=0?' zero':'')+'"><span class="rem-lbl">المتبقي ليه</span> '+fmt(rem)+' ج.م</span>' +
+      '<span class="badge cred">ليه عند المحل</span>' +
+      (rem<=0 ? '<span class="badge in">اتسدد بالكامل</span>' : '') + '</div>' +
+      '<button class="del" data-custdel="'+c.id+'">حذف</button></div>' +
+      '<div class="amt">اللي ليه عند المحل: <b>'+fmt(c.total)+' ج.م</b> • المحل دفعله: <b>'+fmt(c.paid)+' ج.م</b> • المتبقي ليه: <b>'+fmt(rem)+' ج.م</b></div>';
+    if(rem>0){
+      h += '<div class="row" style="margin-top:8px">' +
+        '<input type="number" inputmode="decimal" step="any" min="0" id="payinput-'+c.id+'" placeholder="مبلغ الدفعة (ج.م)">' +
+        '<button class="btn small" data-custpay="'+c.id+'" style="flex:0 0 auto">تسجيل دفعة</button></div>';
+    }
+    /* Always shown (even when settled): if he gives the shop more money,
+       adding an amount raises his total and remaining again. */
+    h += '<div class="row" style="margin-top:8px">' +
+      '<input type="number" inputmode="decimal" step="any" min="0" id="addinput-'+c.id+'" placeholder="مبلغ الإضافة (ج.م)">' +
+      '<button class="btn small secondary" data-credadd="'+c.id+'" style="flex:0 0 auto">إضافة مبلغ</button></div>';
+    h += '</div>';
+    return h;
+  }).join("");
+}
+$("deferredSearch").addEventListener("input", function(){ deferredQuery = this.value; renderDeferred(); });
+$("custAddBtn").addEventListener("click", function(){
+  var name = $("custName").value.trim();
+  var amount = parseFloat($("custAmount").value);
+  if(!name){ toast("اكتب اسم الزبون", true); return; }
+  if(!(amount>0)){ toast("دخّل المبلغ اللي عليه", true); return; }
+  deferredList().push({ id:uid(), name:name, total:amount, paid:0 });
+  save(state);
+  $("custName").value = ""; $("custAmount").value = "";
+  toast("تمت إضافة " + name + " — عليه " + fmt(amount) + " ج.م");
+  renderAll();
+});
+function deferredClick(e){
+  var jb = e.target.closest("[data-custadd]");
+  if(jb){
+    var jc = deferredList().filter(function(x){ return x && x.id===jb.getAttribute("data-custadd"); })[0];
+    if(!jc || isCreditor(jc)) return;
+    var jinp = $("ajalinput-"+jc.id);
+    var jv = jinp ? parseFloat(jinp.value) : NaN;
+    if(!(jv>0)){ toast("دخّل مبلغ الأجل", true); return; }
+    jc.total = (Number(jc.total)||0) + jv;
+    save(state);
+    toast("تمت إضافة أجل " + fmt(jv) + " ج.م على " + jc.name + " — المتبقي عليه: " + fmt(deferredRemaining(jc)) + " ج.م");
+    renderAll();
+    return;
+  }
+  var ab = e.target.closest("[data-credadd]");
+  if(ab){
+    var ac = deferredList().filter(function(x){ return x && x.id===ab.getAttribute("data-credadd"); })[0];
+    if(!ac || !isCreditor(ac)) return;
+    var inp = $("addinput-"+ac.id);
+    var av = inp ? parseFloat(inp.value) : NaN;
+    if(!(av>0)){ toast("دخّل مبلغ الإضافة", true); return; }
+    ac.total = (Number(ac.total)||0) + av;
+    save(state);
+    toast("تمت إضافة " + fmt(av) + " ج.م للي ليه " + ac.name + " عند المحل — المتبقي ليه: " + fmt(deferredRemaining(ac)) + " ج.م");
+    renderAll();
+    return;
+  }
+  var pb = e.target.closest("[data-custpay]");
+  if(pb){
+    var c = deferredList().filter(function(x){ return x.id===pb.getAttribute("data-custpay"); })[0];
+    if(!c) return;
+    var v = parseFloat($("payinput-"+c.id).value);
+    var rem = deferredRemaining(c);
+    if(!(v>0)){ toast("دخّل مبلغ الدفعة", true); return; }
+    if(v > rem){ toast("الدفعة أكبر من المتبقي ("+fmt(rem)+" ج.م)", true); return; }
+    c.paid = (Number(c.paid)||0) + v;
+    save(state);
+    if(isCreditor(c)){
+      toast(deferredRemaining(c) <= 0 ? ("تمام — " + c.name + " خد كل اللي ليه عند المحل") : ("تم تسجيل دفعة " + fmt(v) + " ج.م لـ " + c.name + " — المتبقي ليه: " + fmt(deferredRemaining(c)) + " ج.م"));
+    } else {
+      toast(deferredRemaining(c) <= 0 ? ("تمام — " + c.name + " سدد كل اللي عليه") : ("تم تسجيل دفعة " + fmt(v) + " ج.م من " + c.name + " — المتبقي: " + fmt(deferredRemaining(c)) + " ج.م"));
+    }
+    renderAll();
+    return;
+  }
+  var db = e.target.closest("[data-custdel]");
+  if(db){
+    var id = db.getAttribute("data-custdel");
+    state.customers = deferredList().filter(function(x){ return x.id!==id; });
+    save(state); toast("تم حذف الاسم من الأواجل"); renderAll();
+  }
+}
+$("deferredList").addEventListener("click", deferredClick);
+$("creditList").addEventListener("click", deferredClick);
+
+/* ---------- دفتر الأواجل: read-only sync of the customer (debtor) list ----------
+   The دفتر publishes a readable JSON snapshot that updates with every أواجل
+   recording: {date, currency, totals:{total,paid,remaining,names},
+   people:[{name,total,paid,remaining,entries:[...]}]}.
+   On app open (and via the «تحديث الأواجل من الدفتر» button) the customer
+   list is replaced with people[] mapped to name/total/paid — remaining is
+   computed as usual (total − paid). The creditors («ناس ليهم فلوس عند
+   المحل»: سهير، محمود فاروق) are NOT in the دفتر and stay exactly as local
+   data, untouched by the sync. Note سهير also appears in the دفتر as a
+   settled customer — she stays a separate customer entry and is never
+   merged with creditor سهير.
+   The payload is validated before anything is replaced: people must be a
+   non-empty array, malformed entries are skipped, and if the fetch fails
+   (offline) or nothing valid comes back, the existing local أواجل are kept
+   exactly as they are — a failed sync never wipes customers. Recording a
+   payment / إضافة أجل on a customer still works locally, but the next sync
+   overwrites customers from the دفتر. تقفيل الحسابات gross/net recompute
+   automatically from the synced list. */
+var DAFTAR_URL = "https://alquds-manawat.github.io/quds-daftar-k7p2/data-c6dc6d2a0f7a6114d12628633b510e86e3da05f9.json";
+var daftarBusy = false, daftarFailed = false;
+function daftarParsePeople(payload){
+  try{
+    if(!payload || typeof payload!=="object" || Array.isArray(payload)) return null;
+    var people = payload.people;
+    if(!Array.isArray(people) || !people.length) return null;
+    var out = [];
+    people.forEach(function(p){
+      if(!p || typeof p!=="object" || Array.isArray(p)) return;
+      if(typeof p.name!=="string" || !p.name.trim()) return;
+      if(typeof p.total!=="number" || !isFinite(p.total) || p.total<0) return;
+      if(typeof p.paid!=="number" || !isFinite(p.paid) || p.paid<0) return;
+      var ents = [];
+      if(Array.isArray(p.entries)){
+        p.entries.forEach(function(e){
+          if(!e || typeof e!=="object") return;
+          ents.push({ amount:Number(e.amount)||0, paid:Number(e.paid)||0,
+                      note:(typeof e.note==="string"?e.note:""), day:(typeof e.day==="string"?e.day:"") });
+        });
+      }
+      out.push({ id:"daftar-"+(out.length+1), name:p.name.trim(), total:p.total, paid:p.paid, entries:ents });
+    });
+    return out.length ? out : null;
+  }catch(e){ return null; }
+}
+function daftarApply(payload){
+  // Isolated on purpose: a failure here must never wipe or reset saved data.
+  try{
+    var debtors = daftarParsePeople(payload);
+    if(!debtors) return false;
+    var creditors = deferredList().filter(isCreditor);
+    state.customers = debtors.concat(creditors);
+    state.daftarLastSync = Date.now();
+    state.daftarDate = (typeof payload.date==="string") ? payload.date : "";
+    state.daftarTotals = (payload.totals && typeof payload.totals==="object") ? {
+      total:Number(payload.totals.total)||0, paid:Number(payload.totals.paid)||0,
+      remaining:Number(payload.totals.remaining)||0, names:Number(payload.totals.names)||0
+    } : null;
+    state.daftarShop = Array.isArray(payload.shopOwesCustomers) ? payload.shopOwesCustomers.filter(function(s){
+      return s && typeof s==="object" && typeof s.name==="string" && s.name.trim();
+    }).map(function(s){ return { name:s.name.trim(), credit:Number(s.credit)||0, note:(typeof s.note==="string"?s.note:"") }; }) : [];
+    return true;
+  }catch(e){ return false; }
+}
+function renderDaftarLine(){
+  var el = $("daftarSyncLine"); if(!el) return;
+  var btn = $("daftarSyncBtn");
+  if(btn){ btn.disabled = daftarBusy; btn.textContent = daftarBusy ? "جاري التحديث من الدفتر…" : "🔄 تحديث الأواجل من الدفتر"; }
+  if(daftarBusy){ el.textContent = ""; return; }
+  var last = "";
+  if(state.daftarLastSync){
+    var d = new Date(state.daftarLastSync);
+    var t = "";
+    try{ t = d.toLocaleString("ar-EG"); }catch(e){ t = d.toString(); }
+    last = "آخر تحديث من الدفتر: " + t + (state.daftarDate ? " — تاريخ الدفتر: " + state.daftarDate : "");
+  }
+  if(daftarFailed){
+    el.style.color = "var(--red)";
+    el.textContent = "تعذر التحديث من الدفتر — الأواجل الحالية زي ما هي، تحقق من النت" + (last ? " (" + last + ")" : "");
+    return;
+  }
+  el.style.color = "var(--muted)";
+  el.textContent = last;
+}
+function syncFromDaftar(manual){
+  if(daftarBusy) return;
+  daftarBusy = true; daftarFailed = false; renderDaftarLine();
+  // Cache-busting query so a fresh دفتر snapshot is never stuck in cache.
+  fetch(DAFTAR_URL + "?t=" + Date.now(), {cache:"no-store"})
+    .then(function(r){ if(!r.ok) throw new Error("daftar "+r.status); return r.json(); })
+    .then(function(payload){
+      if(!daftarApply(payload)) throw new Error("daftar invalid");
+      daftarBusy = false; daftarFailed = false;
+      save(state);
+      renderAll();
+      if(manual) toast("تم تحديث الأواجل من الدفتر");
+    })
+    .catch(function(){
+      // Offline / read failed / invalid payload: keep the local أواجل
+      // exactly as they are, delete nothing, just warn.
+      daftarBusy = false; daftarFailed = true;
+      renderDaftarLine();
+      if(manual) toast("تعذر التحديث من الدفتر — الأواجل زي ما هي", true);
+    });
+}
+$("daftarSyncBtn").addEventListener("click", function(){ syncFromDaftar(true); });
+
+/* ---------- Accounts closing (تقفيل الحسابات) ---------- */
+function accountsState(){
+  if(!state.accounts || typeof state.accounts!=="object") state.accounts = { capital:0, cash:0, myFawry:0 };
+  if(typeof state.accounts.capital!=="number") state.accounts.capital = 0;
+  if(typeof state.accounts.cash!=="number") state.accounts.cash = 0;
+  if(typeof state.accounts.myFawry!=="number") state.accounts.myFawry = 0;
+  return state.accounts;
+}
+function renderAccounts(){
+  var acc = accountsState();
+  var wTot=0, iTot=0;
+  state.wallets.forEach(function(w){
+    if(w.kind==="wallet") wTot += Number(w.balance)||0;
+    else if(w.kind==="instapay") iTot += Number(w.balance)||0;
+  });
+  var fwBal = svcState("fawry").balance, opBal = svcState("opay").balance;
+  // Profits count only from 1 December 2026 onward — the same start date as the
+  // current fixed capital (519,457), matching the yawmia app. Profit from sales
+  // imported from before that date is already inside the capital figure.
+  var profit = 0;
+  state.sales.forEach(function(s){ if(typeof s.date==="string" && s.date >= "2026-12-01") profit += Number(s.profit)||0; });
+  var defTot = deferredTotal();
+  var cashBal = Number(acc.cash)||0;
+  var myFawryBal = Number(acc.myFawry)||0;
+  var grandTotal = wTot + iTot + fwBal + myFawryBal + opBal + defTot + cashBal;
+  function accRow(label, val, editKey, detail){
+    var h = '<div class="item-row"><div class="grow"><div class="name">'+label+'</div>' +
+      (detail ? '<div class="meta">'+detail+'</div>' : '') + '</div>' +
+      '<div class="money" style="color:var(--gold-text);font-size:17px">'+fmt(val)+' ج.م</div>';
+    if(editKey) h += '<button class="editb" data-accedit="'+editKey+'">تعديل</button>';
+    h += '</div>';
+    if(editKey){
+      h += '<div class="hidden" id="accedit-'+editKey+'" style="padding:0 0 12px"><div class="row">' +
+        '<input type="number" inputmode="decimal" step="any" min="0" id="accinput-'+editKey+'" value="'+val+'">' +
+        '<button class="btn small" data-accsave="'+editKey+'" style="flex:0 0 auto">حفظ</button></div></div>';
+    }
+    return h;
+  }
+  var expected = acc.capital + profit;
+  var diff = Math.round((grandTotal - expected)*100)/100;
+  var diffHtml;
+  if(diff > 0){
+    diffHtml = '<div class="stat" style="margin-top:10px;border-color:var(--green)"><div class="v" style="color:var(--green)">زيادة '+fmt(diff)+' ج.م</div><div class="k">الفلوس الموجودة أكتر من المتوقع بمبلغ '+fmt(diff)+' ج.م</div></div>';
+  } else if(diff < 0){
+    diffHtml = '<div class="stat" style="margin-top:10px;border-color:var(--red)"><div class="v" style="color:var(--red)">عجز '+fmt(-diff)+' ج.م</div><div class="k">الفلوس الموجودة أقل من المتوقع بمبلغ '+fmt(-diff)+' ج.م</div></div>';
+  } else {
+    diffHtml = '<div class="stat" style="margin-top:10px;border-color:var(--green)"><div class="v" style="color:var(--green)">الحساب مظبوط ✅</div><div class="k">الفلوس الموجودة قد المتوقع بالظبط — مفيش عجز ولا زيادة</div></div>';
+  }
+  $("accountsClose").innerHTML =
+    accRow("رأس المال اللي شغال بيه", acc.capital, "capital") +
+    accRow("الأرباح (من 1 ديسمبر)", profit, null) +
+    accRow("الفلوس اللي على المحافظ", wTot, null) +
+    accRow("رصيد انستاباي", iTot, null) +
+    accRow("الرصيد اللي على فوري", fwBal, null) +
+    accRow("ماي فوري", myFawryBal, "myFawry") +
+    accRow("الرصيد اللي على أوباي", opBal, null) +
+    accRow("الأواجل (الصافي)", defTot, null, fmt(owedToPeople()) + " ج.م على الناس − " + fmt(owedByShop()) + " ج.م عليه للناس") +
+    accRow("النقدية (الفلوس اللي في الدرج)", cashBal, "cash") +
+    '<div class="stat" style="margin-top:10px"><div class="v">'+fmt(grandTotal)+' ج.م</div><div class="k">إجمالي الفلوس الموجودة — محافظ + انستاباي + فوري + ماي فوري + أوباي + الأواجل + النقدية</div></div>' +
+    accRow("المتوقع (رأس المال + الأرباح)", expected, null) +
+    accRow("الموجود فعلاً", grandTotal, null) +
+    diffHtml;
+}
+$("accountsClose").addEventListener("click", function(e){
+  var eb = e.target.closest("[data-accedit]");
+  if(eb){ var box = $("accedit-"+eb.getAttribute("data-accedit")); if(box) box.classList.toggle("hidden"); return; }
+  var sb = e.target.closest("[data-accsave]");
+  if(sb){
+    var key = sb.getAttribute("data-accsave");
+    var v = parseFloat($("accinput-"+key).value);
+    if(isNaN(v) || v<0){ toast("دخّل مبلغ صح", true); return; }
+    accountsState()[key] = v; save(state);
+    toast(key==="cash" ? "تم حفظ النقدية" : (key==="myFawry" ? "تم حفظ رصيد ماي فوري" : "تم حفظ رأس المال"));
+    renderAll();
+  }
+});
+
+/* ---------- Old app: read-only live sync from Firebase (Firestore REST) ----------
+   The old app (phone-store-f967b.web.app) stores its data in Firestore project
+   phone-store-f967b. This reads it the same way the yawmia app does: wallets and
+   inventory are mirrored (balance / qty / cost), and sales from the last 31 days
+   are imported once with fb: ids so re-syncing never duplicates them.
+   Local-only data (الأواجل, Fawry/OPay balances, capital, cash) is never
+   touched by this sync — أواجل customers sync separately from the دفتر. */
+var FB_KEY = "AIzaSyAXRIhzqLuiEC_nHdl5P91o2a09g1Q-K5Y";
+var FB_BASE = "https://firestore.googleapis.com/v1/projects/phone-store-f967b/databases/(default)/documents";
+/* Numbers Ahmed removed from the old app: never show them here */
+var FB_GONE = ["01016061259","01028689701"];
+var FB_SALES_DAYS = 31;
+var fbBusy = false, fbFailed = false;
+function fbDigits(s){
+  return String(s==null?"":s)
+    .replace(/[٠-٩]/g, function(c){ return "٠١٢٣٤٥٦٧٨٩".indexOf(c); })
+    .replace(/[^0-9]/g, "");
+}
+function fbVal(f){
+  if(!f) return null;
+  if(f.integerValue!=null) return Number(f.integerValue);
+  if(f.doubleValue!=null) return Number(f.doubleValue);
+  if(f.stringValue!=null) return f.stringValue;
+  if(f.timestampValue!=null) return f.timestampValue;
+  return null;
+}
+function fbFetch(url, opts){
+  return fetch(url, opts).then(function(r){ if(!r.ok) throw new Error("fb "+r.status); return r.json(); });
+}
+function fbListAll(coll){
+  var docs = [];
+  function page(tok){
+    var u = FB_BASE + "/" + coll + "?pageSize=300&key=" + FB_KEY + (tok ? "&pageToken=" + encodeURIComponent(tok) : "");
+    return fbFetch(u, {cache:"no-store"}).then(function(j){
+      (j.documents||[]).forEach(function(d){ docs.push(d); });
+      return j.nextPageToken ? page(j.nextPageToken) : docs;
+    });
+  }
+  return page(null);
+}
+function fbQuerySince(coll, field, sinceStr){
+  var q = { structuredQuery: { from: [{collectionId: coll}],
+    where: { fieldFilter: { field: {fieldPath: field}, op: "GREATER_THAN_OR_EQUAL", value: {stringValue: sinceStr} } },
+    orderBy: [{ field: {fieldPath: field}, direction: "ASCENDING" }], limit: 1000 } };
+  return fbFetch(FB_BASE + ":runQuery?key=" + FB_KEY, { method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(q), cache:"no-store" })
+    .then(function(arr){
+      return (arr||[]).filter(function(x){ return x.document; }).map(function(x){ return x.document; });
+    });
+}
+function fbProviderForNumber(n){
+  return {"010":"Vodafone","011":"Etisalat","012":"Orange","015":"WE"}[String(n).slice(0,3)] || "Vodafone";
+}
+/* Calendar date, the same rule as the yawmia app: the day boundary is
+   midnight, so a timestamp at 01:52 belongs to that same calendar day and
+   23:59 / next-day 00:01 land on different days. Imported sales are stored
+   under this date so الأرباح (من 1 ديسمبر), تقفيل اليوم and the wallet
+   limits line up with the yawmia app. */
+function fbDateFromTs(ts){
+  var n = Number(ts)||0; if(!n) return "";
+  var d = new Date(n);
+  if(isNaN(d.getTime())) return "";
+  return todayKey(d);
+}
+function fbDate(at){
+  var ts = Date.parse(at);
+  if(!isNaN(ts)){ var cd = fbDateFromTs(ts); if(cd) return cd; }
+  return String(at||"").slice(0,10);
+}
+function fbDocId(d, f){
+  var v = fbVal(f.docId);
+  if(v) return String(v);
+  return (d.name||"").split("/").pop() || "";
+}
+function renderFbLine(){
+  var el = $("fbSyncLine"); if(!el) return;
+  var btn = $("fbSyncBtn");
+  if(btn){ btn.disabled = fbBusy; btn.textContent = fbBusy ? "جاري التحديث من التطبيق القديم…" : "🔄 تحديث من التطبيق القديم"; }
+  if(fbBusy){ el.textContent = ""; return; }
+  if(fbFailed){ el.textContent = "تعذر التحديث من التطبيق القديم — تحقق من النت"; el.style.color = "var(--red)"; return; }
+  el.style.color = "var(--muted)";
+  if(state.fbLastSync){
+    var d = new Date(state.fbLastSync);
+    var t = "";
+    try{ t = d.toLocaleString("ar-EG"); }catch(e){ t = d.toString(); }
+    el.textContent = "آخر تحديث من التطبيق القديم: " + t;
+  } else el.textContent = "";
+}
+function fbApplyWallets(docs){
+  docs.forEach(function(d){
+    var f = d.fields||{};
+    var num = fbDigits(fbVal(f.phoneNumber));
+    if(!num || num.length < 8) return;
+    if(FB_GONE.indexOf(num) >= 0) return;
+    var amt = Number(fbVal(f.walletAmount))||0;
+    var lim = Number(fbVal(f.walletLimit))||0;
+    var w = null;
+    state.wallets.forEach(function(x){ if(x.kind==="wallet" && x.number===num) w = x; });
+    if(w){ w.balance = amt; }
+    else {
+      state.wallets.push({ id:uid(), number:num, provider:fbProviderForNumber(num), kind:"wallet",
+        balance:amt, monthlyLimit: lim>0 ? lim : DEFAULT_MONTHLY_LIMIT, dailyLimit: DEFAULT_DAILY_LIMIT });
+    }
+  });
+  // The two removed numbers must never appear, even if an older copy has them
+  state.wallets = state.wallets.filter(function(x){ return !(x.kind==="wallet" && FB_GONE.indexOf(x.number)>=0); });
+}
+function fbApplyItems(docs){
+  docs.forEach(function(d){
+    var f = d.fields||{};
+    var name = String(fbVal(f.itemName)||"").trim();
+    if(!name) name = decodeURIComponent((d.name||"").split("/").pop()||"").trim();
+    if(!name) return;
+    var qty = Number(fbVal(f.quantity))||0, cost = Number(fbVal(f.itemCost))||0;
+    var it = null;
+    state.inventory.forEach(function(x){ if(x.name===name) it = x; });
+    if(it){ it.qty = qty; it.cost = cost; }
+    else state.inventory.push({ id:uid(), name:name, price:0, cost:cost, qty:qty });
+  });
+}
+function fbApplySales(balDocs, svcDocs){
+  var have = {};
+  state.sales.forEach(function(s){ if(s && typeof s==="object" && s.id) have[s.id] = 1; });
+  // Fix the calendar date of every already-imported sale from its saved
+  // timestamp first — this corrects sales that older builds dated with the
+  // 06:00 work-day, even ones outside the current fetch window.
+  state.sales.forEach(function(s){
+    if(!s || typeof s!=="object") return;
+    if(!s.fb && !(typeof s.id==="string" && s.id.indexOf("fb:")===0)) return;
+    var cd0 = fbDateFromTs(s.ts);
+    if(cd0 && s.date !== cd0) s.date = cd0;
+  });
+  balDocs.forEach(function(d){
+    var f = d.fields||{};
+    var docId = fbDocId(d, f); if(!docId) return;
+    var id = "fb:b:" + docId;
+    var at = String(fbVal(f.dateOfSale)||"");
+    var date = fbDate(at);
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
+    if(have[id]){
+      // Already imported: keep its calendar date correct.
+      state.sales.forEach(function(x){ if(x && typeof x==="object" && x.id===id) x.date = date; });
+      return;
+    }
+    state.sales.push({ id:id, fb:true, date:date, ts: Date.parse(at)||Date.now(), type:"balance",
+      desc: String(fbVal(f.type)||""), price: Number(fbVal(f.price))||0,
+      cost: Number(fbVal(f.cost))||0, profit: Number(fbVal(f.profit))||0 });
+    have[id] = 1;
+  });
+  svcDocs.forEach(function(d){
+    var f = d.fields||{};
+    var docId = fbDocId(d, f); if(!docId) return;
+    var id = "fb:s:" + docId;
+    var at = String(fbVal(f.serviceDate)||"");
+    var date = fbDate(at);
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
+    var num = fbDigits(fbVal(f.phoneNumber));
+    var money = Number(fbVal(f.money))||0, ocost = Number(fbVal(f.cost))||0;
+    var fee = Math.round((money - ocost)*100)/100;
+    // The transferred amount is f.cost (المبلغ المحوّل); f.money is what the
+    // customer paid (المدفوع). Profit / fees stay money − cost.
+    if(have[id]){
+      // Already imported by an older build: correct its amount and its
+      // calendar date in place.
+      state.sales.forEach(function(x){ if(x && typeof x==="object" && x.id===id){ x.amount = ocost; x.date = date; } });
+      return;
+    }
+    var st = String(fbVal(f.serviceType)||"");
+    var svc = st.indexOf("سحب")===0 ? "withdraw"
+      : (st.indexOf("إيداع")===0 || st.indexOf("ايداع")===0) ? "deposit"
+      : (fee < 0 ? "deposit" : "withdraw");
+    var w = null;
+    state.wallets.forEach(function(x){ if(x.kind==="wallet" && x.number===num) w = x; });
+    state.sales.push({ id:id, fb:true, date:date, ts: Date.parse(at)||Date.now(), type:"cash",
+      walletId: w ? w.id : null, number: num, provider: w ? w.provider : "",
+      service: svc, amount: ocost, cost: fee, profit: fee });
+    have[id] = 1;
+  });
+}
+function syncFromOldApp(manual){
+  if(fbBusy) return;
+  fbBusy = true; fbFailed = false; renderFbLine();
+  var sinceD = new Date(Date.now() - FB_SALES_DAYS*86400000);
+  var since = todayKey(sinceD) + "T00:00:00";
+  Promise.all([
+    fbListAll("wallet"),
+    fbListAll("storeItems"),
+    fbQuerySince("balance", "dateOfSale", since),
+    fbQuerySince("service", "serviceDate", since)
+  ]).then(function(res){
+    fbApplyWallets(res[0]);
+    fbApplyItems(res[1]);
+    fbApplySales(res[2], res[3]);
+    applyImportedInsta();
+    state.fbLastSync = Date.now();
+    fbBusy = false; fbFailed = false;
+    save(state);
+    renderAll();
+    if(manual) toast("تم التحديث من التطبيق القديم");
+  }).catch(function(){
+    // No connection / read failed: keep working with the locally saved data, delete nothing
+    fbBusy = false; fbFailed = true;
+    renderFbLine();
+  });
+}
+$("fbSyncBtn").addEventListener("click", function(){ syncFromOldApp(true); });
+
+/* ---------- Render all ---------- */
+function renderAll(){ renderAcc(); renderCash(); renderFawry(); renderOpay(); renderInsta(); renderInventory(); renderWallets(); renderSales(); renderClosing(); renderAccounts(); renderDeferred(); renderFbLine(); renderDaftarLine(); }
+
+$("themeSeg").addEventListener("click", function(e){
+  var b = e.target.closest("button"); if(!b) return;
+  applyTheme(b.getAttribute("data-theme-val"), true);
+});
+applyTheme(document.documentElement.getAttribute("data-theme"), false);
+wirePicker("cash");
+wirePicker("insta");
+$("salesDate").value = todayKey();
+renderAll();
+syncFromOldApp(false);
+syncFromDaftar(false);
+})();
+</script>
+</body>
+</html>
