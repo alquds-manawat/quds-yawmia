@@ -712,7 +712,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-11n';
+var BUILD='2026-12-11o';
 var CAP_WALLETS_OPEN=false, EXP_OPEN=false;
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, SERVER_SRC=false, LEDGER=null;
 var OUT_KIND='shop', WIZ={step:1,vals:{}}, WIZ_STEPS=4;
@@ -1567,6 +1567,29 @@ function lockScreen(){
     var p1=document.getElementById('ymP1');
     if(p1){ p1.addEventListener('keydown',function(ev){ if(ev.key==='Enter') openWithPin(); }); p1.focus(); }
   }
+  if(!document.getElementById('ymBkLocal')){
+    var lw=document.createElement('div');
+    lw.id='ymBkLocal';
+    box.appendChild(lw);
+    bkList().then(function(list){
+      if(!list.length){ lw.innerHTML=''; return; }
+      lw.innerHTML='<div class="ym-note-line">فيه '+list.length+' نسخة احتياطية محفوظة على التليفون. اكتب كلمة السر فوق ودوس على اللي عايز ترجعها.</div>'+
+        list.slice(0,3).map(function(x){
+          return '<button class="ym-btn-ghost ym-bk-lock" data-at="'+x.at+'" type="button">استرجع نسخة '+esc(bkWhen(x.at))+'</button>';
+        }).join('');
+      Array.prototype.forEach.call(lw.querySelectorAll('.ym-bk-lock'),function(b){
+        b.addEventListener('click',function(){
+          var at=Number(b.getAttribute('data-at'));
+          bkList().then(function(l2){
+            var hit=null; l2.forEach(function(x){ if(Number(x.at)===at) hit=x; });
+            if(!hit) return;
+            if(!confirm('ترجع النسخة بتاعة '+bkWhen(at)+'؟')) return;
+            lockRestore(hit.rec);
+          });
+        });
+      });
+    }).catch(function(){ lw.innerHTML=''; });
+  }
   if(!document.getElementById('ymBkOpen')){
     var wrap=document.createElement('div');
     wrap.innerHTML='<div style="height:10px"></div>'+
@@ -1678,7 +1701,7 @@ function openLocal(pin){
   var saltB64=jrec&&jrec.salt?jrec.salt:b64(rnd(16));
   return derive(pin,unb64(saltB64)).then(function(key){
     KEY=key;
-    if(!jrec){ J=blankJournal(); J._saltB64=saltB64; return saveJournal(); }
+    if(!jrec){ J=blankJournal(); J._saltB64=saltB64; migrateJournal(); return saveJournal(); }
     return crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(jrec.iv)},key,unb64(jrec.ct)).then(function(buf){
       var d=JSON.parse(new TextDecoder().decode(buf));
       d._saltB64=saltB64;
@@ -2098,11 +2121,13 @@ function migrateJournal(){
   if(!J) return;
   var changed=false, chs=J.channels||null;
   /* أرباح 1–9 ديسمبر من التطبيق القديم: 9,931 كانت جوه رأس المال، فنقلناها لسطر الأرباح المتراكمة */
-  if(J.profitBase===undefined){
+  var pb0=Number(J.profitBase)||0;
+  if(J.profitBase===undefined||(pb0===0&&!J.baseNote)){
     var ct0=Number(J.capitalTarget)||0;
-    if(ct0>9931){ J.profitBase=9931; J.capitalTarget=ct0-9931; J.baseNote=true; }
-    else { J.profitBase=0; }
-    changed=true;
+    if(ct0>9931){
+      /* أرباح 1–9 ديسمبر بتتفصل عن رأس المال مرة واحدة. المجموع مايتغيّرش، بس الرقمين بيبانوا صح */
+      J.profitBase=9931; J.capitalTarget=ct0-9931; J.baseNote=true; changed=true;
+    } else if(J.profitBase===undefined){ J.profitBase=0; changed=true; }
   }
   if(!J.insta||typeof J.insta!=='object'||!J.insta.accounts){
     /* حسابات انستاباي: الأرصدة دي اللي قالها هو الساعة 8:16 مساءً 9 ديسمبر، وبتتحرك من بعد الوقت ده بس */
@@ -3787,6 +3812,8 @@ function init(){
     if(tb&&tb.classList&&tb.classList.contains('ym-capset')){
       var tv=Math.round(num(tb.value)*100)/100;
       if(tv>0) J.capitalTarget=tv; else delete J.capitalTarget;
+      /* فصل أساس أرباح 1–9 ديسمبر بيحصل مرة واحدة، وأول ما يتكتب رأس المال كمان */
+      try{ migrateJournal(); }catch(e){}
       saveJournal().then(function(){ paintCap(); paintDay(); });
       return;
     }
