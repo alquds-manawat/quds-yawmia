@@ -700,7 +700,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-11j';
+var BUILD='2026-12-11k';
 var CAP_WALLETS_OPEN=false, EXP_OPEN=false;
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, SERVER_SRC=false, LEDGER=null;
 var OUT_KIND='shop', WIZ={step:1,vals:{}}, WIZ_STEPS=4;
@@ -849,10 +849,9 @@ function expectedAt(iso,ch){
   var d=dayRec(iso,false);
   var base=fbBaseFor(ch);
   if(base!=null){
-    /* قراءة قديمة: بنعرض آخر رصيد معروف زي ما هو بدل ما يبان صفر */
-    if(!fbSnapshotFresh()) return base;
     /* رصيد المحفظة = آخر رصيد في التطبيق القديم + حركات اليومية عليها.
-       مش بنطرح ownAt: ده كان بيبلع أي حركة يسجلها في اليومية بعد قراءة التطبيق القديم. */
+       اللقطة القديمة بتفضل تطبّق الحركات برضه — عشان الرقم ماينطّش لوحده لما الزامن يقدم.
+       لو الزامن قديم، التطبيق بيقولها في سطر تحت المحافظ بدل ما يغيّر الرقم. */
     return base+ownEffect(d,ch);
   }
   if(!d) return openingOf(iso,ch);
@@ -986,10 +985,8 @@ function autoFawrySync(d,balRows){
     if(d.autoSkip[rowId]) return;
     var cur=null;
     d.entries.forEach(function(e){ if(e&&e.id===id) cur=e; });
-    if(cur){
-      if(Math.abs((Number(cur.amount)||0)-amt)>0.001){ cur.amount=amt; out.updated++; }
-      return;
-    }
+    /* اتضافت قبل كده؟ يبقى خلاص — مابنضيفهاش تاني ومابنغيّرهاش */
+    if(cur) return;
     if(closed){ out.note={t:'اليوم ده مقفول، فمش هضيف «'+String(r.type)+'» ('+fmt(amt)+') لوحده. لو محتاجه، افتح اليوم وسجله.',err:true}; return; }
     if(chOff){ out.note={t:'«رصيد مكنة فوري» مقفول من الإعدادات، فمش هضيف «'+String(r.type)+'» ('+fmt(amt)+') عليه.',err:true}; return; }
     var dupHit=d.entries.some(function(e){
@@ -1004,10 +1001,8 @@ function autoFawrySync(d,balRows){
     d.entries.push({id:id,auto:true,srcRow:rowId,type:'in',amount:amt,channel:AUTO_FAW_CH,note:'سحب فيزا (تلقائي)',ts:Date.now()});
     out.added++;
   });
-  /* الحركة التلقائية تتمشي لو صفها اتشال أو بيانه اتغيّر في التطبيق القديم */
-  var before=d.entries.length;
-  d.entries=d.entries.filter(function(e){ return !(e&&e.auto&&e.srcRow&&!rows[e.srcRow]); });
-  out.removed=before-d.entries.length;
+  /* مفيش مسح للحركات التلقائية خلاص: لو صفها مش في قراءة اليوم مابنشيلهاش.
+     (كانت دي اللي بتخلي رصيد فوري يرجع زي ما هو كل مرة) */
   if(dup&&!out.note){ out.note={t:'فيه «'+dup.label+'» من التطبيق القديم بـ'+fmt(dup.amt)+'، وعندك حركة على رصيد مكنة فوري بنفس المبلغ. مضفتش حاجة عشان ما يتحسبش مرتين. لو حركتك هي الصح سيبها، ولو عايز التلقائية امسح حركتك وهتتضاف لوحدها في القراءة اللي بعدها.',err:false}; }
   return out;
 }
@@ -1782,7 +1777,7 @@ function paintCap(){
         if(!wt) note='لسه مقريتش أرصدة المحافظ من التطبيق القديم.';
         else if(fbQuotaBlocked()) note='التطبيق القديم مقفول دلوقتي (حصة القراءة) — الأرصدة دي آخر قراءة '+hh+'.';
         else if(fbSnapshotFresh()) note='أرصدة المحافظ من التطبيق القديم، آخر قراءة '+hh;
-        else note='آخر قراءة من التطبيق القديم '+hh+' — بحاول أقرأ تاني.';
+        else note='الزامن قديم — آخر زامن مع التطبيق القديم '+hh+'. الأرقام دي آخر رصيد معروف + حركات اليومية، ومش بتتغير لوحدها. دوس «زامن من التطبيق القديم» لو فيه حركة جديدة هناك.';
         rows.push('<div class="ym-note-line">'+esc(note)+'</div>');
       }
       return;
