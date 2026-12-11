@@ -719,7 +719,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-12a';
+var BUILD='2026-12-12b';
 var CAP_WALLETS_OPEN=false, EXP_OPEN=false;
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, SERVER_SRC=false, LEDGER=null;
 var OUT_KIND='shop', WIZ={step:1,vals:{},wTotal:null,wOpen:false}, WIZ_STEPS=4;
@@ -2027,8 +2027,7 @@ function paintCap(){
   var rows=[], total=0;
   activeChannels().forEach(function(c){
     if(c.id==='wallets'){
-      var ws=activeWallets(), gt=0;
-      ws.forEach(function(w){ gt+=currentCash(wKey(w.id)); });
+      var ws=activeWallets(), gt=walletTotal(todayIso());
       total+=gt;
       rows.push('<div class="ym-row ym-taprow" id="ymCapWallets"><span>'+esc(c.label)+' <span class="ym-caret">'+(CAP_WALLETS_OPEN?'▲':'▼')+'</span></span><b>'+money(gt)+'</b></div>');
       if(!CAP_WALLETS_OPEN){
@@ -2042,6 +2041,8 @@ function paintCap(){
         rows.push(limRow(w));
       });
       if(!ws.length) rows.push('<div class="ym-row sub"><span>مفيش محافظ متسجلة</span><b>—</b></div>');
+      var dt0=dayRec(todayIso(),false);
+      if(dt0&&dt0.countedTotal&&dt0.countedTotal.wallets!=null) rows.push('<div class="ym-note-line">الإجمالي اللي كتبته في التقفيل: '+money(dt0.countedTotal.wallets)+' — الأرصدة اللي تحت محسوبة آلي.</div>');
       if(ws.length) rows.push('<div class="ym-note-line">ليمت الشهر بيتقرأ من التطبيق القديم (فاضل من 200,000، وبيتصفّر أول الشهر). ليمت اليوم رقمك إنت من الإعدادات. الاتنين بيتحسبوا على الإيداع بس (بالمحول)، والسحب مش بياخد منهم. الرصيد حاجة تانية.</div>');
       if(ws.length){
         var oa=J.oldApp||{}, wt=Number(oa.wAt||oa.at)||0, hh='';
