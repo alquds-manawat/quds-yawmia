@@ -693,7 +693,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-11e';
+var BUILD='2026-12-11f';
 var CAP_WALLETS_OPEN=false, EXP_OPEN=false;
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, SERVER_SRC=false, LEDGER=null;
 var OUT_KIND='shop', WIZ={step:1,vals:{}}, WIZ_STEPS=4;
@@ -1827,7 +1827,7 @@ function paintCap(){
     var gap=total-exp;
     var _dR=dayRec(tIso,false), _open=!(_dR&&_dR.closedAt), _opsP=dayProfit(tIso);
     dEl.textContent='الموجود فعلاً: '+fmt(total)+' ج.م — '+(Math.abs(gap)<0.5?'مطابق':(gap>0?'زيادة '+fmt(gap)+' ج.م':'ناقص '+fmt(-gap)+' ج.م'));
-    if(_open&&_opsP>0.5){ dEl.textContent+=' · منها مكسب النهارده '+fmt(_opsP)+' — بيتسجل لما تقفل'; }
+    if(_open&&_opsP>0.5){ dEl.textContent+=' · مكسب النهارده '+fmt(_opsP)+' داخل في الأرباح'; }
     dEl.style.color=(gap<-0.5?'#ff9b9b':'#7fe0a3');
     var perC=personalTotal(tIso);
     var profit=dayProfitAt(tIso,total);
@@ -1998,9 +1998,18 @@ function shopTotal(iso){
 /* ---------- الأرباح المتراكمة والسحب المتراكم ---------- */
 function profitBase(){ return Number(J&&J.profitBase)||0; }
 function bookedProfitOf(iso){ var d=dayRec(iso,false); return (d&&d.bookedProfit!=null)?Number(d.bookedProfit):null; }
+/* مكسب اليوم: بيتحسب في الأرباح لحظيًا مع كل حركة، مش مستني الإقفال.
+   كل يوم بيتحسب مرة واحدة بس: يا مثبت (bookedProfit وقت الإقفال) يا حي (لسه مفتوح). */
+function profitOfDay(iso){
+  var b=bookedProfitOf(iso);
+  if(b!=null) return b;
+  var d=dayRec(iso,false);
+  if(!d||d.closedAt) return 0;
+  return dayProfit(iso);
+}
 function profitAccBefore(iso){
   var t=profitBase();
-  Object.keys((J&&J.days)||{}).forEach(function(k){ if(k<iso){ var b=bookedProfitOf(k); if(b!=null) t+=b; } });
+  Object.keys((J&&J.days)||{}).forEach(function(k){ if(k<iso) t+=profitOfDay(k); });
   return t;
 }
 function withdrawAccBefore(iso){
@@ -2010,7 +2019,7 @@ function withdrawAccBefore(iso){
 }
 function profitAccAll(){
   var t=profitBase();
-  Object.keys((J&&J.days)||{}).forEach(function(k){ var b=bookedProfitOf(k); if(b!=null) t+=b; });
+  Object.keys((J&&J.days)||{}).forEach(function(k){ t+=profitOfDay(k); });
   return t;
 }
 function withdrawAccAll(){
@@ -3036,7 +3045,7 @@ function wizCommit(){
   var d=dayRec(iso,true);
   d.counted=d.counted||{};
   Object.keys(WIZ.vals).forEach(function(ch){ d.counted[ch]=Number(WIZ.vals[ch])||0; });
-  /* مكسب اليوم = أرباح عمليات النهارده (المدفوع − المحول) وبيتسجل في الأرباح المتراكمة وقت الإقفال */
+  /* مكسب اليوم = أرباح عمليات النهارده (المدفوع − المحول). بيتحسب في الأرباح لحظيًا، والإقفال بيثبته بنفس الرقم */
   d.bookedProfit=Math.round(dayProfit(iso)*100)/100;
   d.closedAt=Date.now();
   saveJournal().then(function(){ wizClose(); paintDay(); paintCap(); });
