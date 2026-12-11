@@ -719,7 +719,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-11w';
+var BUILD='2026-12-12a';
 var CAP_WALLETS_OPEN=false, EXP_OPEN=false;
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, SERVER_SRC=false, LEDGER=null;
 var OUT_KIND='shop', WIZ={step:1,vals:{},wTotal:null,wOpen:false}, WIZ_STEPS=4;
@@ -3302,10 +3302,16 @@ function wizChanList(step){
   });
   return out;
 }
+/* قيمة الخانة على اليوم اللي بيتقفل: النهارده = الحالة الحالية، ويوم فات = أرقام اليوم ده نفسه */
+function cashAt(iso,ch){
+  if(iso===todayIso()) return currentCash(ch);
+  var d=dayRec(iso,false);
+  if(d&&d.counted&&d.counted[ch]!=null) return Number(d.counted[ch])||0;
+  return expectedAt(iso,ch);
+}
 function wizVal(ch){
   if(WIZ.vals[ch]!=null) return WIZ.vals[ch];
-  var v=currentCash(ch);
-  return v;
+  return cashAt(DAY||todayIso(),ch);
 }
 function wizTotal(){
   var iso=DAY||todayIso(), t=0;
@@ -3313,7 +3319,7 @@ function wizTotal(){
     if(c.id==='wallets'){
       /* لو كتب الإجمالي، هو اللي داخل في المقارنة؛ وإلا مجموع المحافظ اللي كتبها */
       if(WIZ.wTotal!=null){ t+=Number(WIZ.wTotal)||0; return; }
-      activeWallets().forEach(function(w){ var ch=wKey(w.id); t+=(WIZ.vals[ch]!=null?(Number(WIZ.vals[ch])||0):currentCash(ch)); });
+      activeWallets().forEach(function(w){ var ch=wKey(w.id); t+=(WIZ.vals[ch]!=null?(Number(WIZ.vals[ch])||0):cashAt(iso,ch)); });
       return;
     }
     if(c.id==='insta'&&!instaAccounts().length) return;
@@ -3334,8 +3340,7 @@ function wizMissing(){
 }
 function wizAvail(ch){
   if(WIZ.vals[ch]!=null) return Number(WIZ.vals[ch])||0;
-  var v=currentCash(ch);
-  return v;
+  return cashAt(DAY||todayIso(),ch);
 }
 /* اركن المكسب: بينقل الزيادة اللي فوق رأس المال برة المحل كسحب شخصي، فالموجود يرجع يساوي رأس المال */
 function wizPark(){
@@ -3372,7 +3377,7 @@ function wizPaint(){
     html='<div class="ym-note-line">اكتب الكاش اللي عدّيته في الدرج دلوقتي.</div>'+
       '<div class="ym-wiz-row"><span>النقدية</span><input class="ym-input ym-wiz-in" data-ch="cash" inputmode="numeric" value="'+fmt(wizVal('cash'))+'"></div>';
   } else if(step===2){
-    var wsum=0; activeWallets().forEach(function(w){ var ch2=wKey(w.id); wsum+=(WIZ.vals[ch2]!=null?(Number(WIZ.vals[ch2])||0):currentCash(ch2)); });
+    var wsum=0; activeWallets().forEach(function(w){ var ch2=wKey(w.id); wsum+=(WIZ.vals[ch2]!=null?(Number(WIZ.vals[ch2])||0):cashAt(iso,ch2)); });
     var shownTotal=(WIZ.wTotal!=null?WIZ.wTotal:Math.round(wsum*100)/100);
     html='<div class="ym-note-line">اكتب إجمالي اللي في المحافظ مرة واحدة وخلاص — ده اللي داخل في المقارنة.</div>'+
       '<div class="ym-wiz-row"><span>إجمالي المحافظ</span><input id="ymWizWTotal" class="ym-input ym-wiz-total" inputmode="numeric" value="'+fmt(shownTotal)+'"></div>'+
@@ -3382,7 +3387,7 @@ function wizPaint(){
       var list2=wizChanList(2);
       if(!list2.length){ html+='<div class="ym-empty">مفيش محافظ مسجلة.</div>'; }
       list2.forEach(function(c){
-        html+='<div class="ym-wiz-row"><span>'+esc(c.label)+'</span><input class="ym-input ym-wiz-in" data-ch="'+esc(c.ch)+'" inputmode="numeric" value="'+(WIZ.vals[c.ch]!=null?fmt(WIZ.vals[c.ch]):'')+'" placeholder="'+fmt(currentCash(c.ch))+'"></div>';
+        html+='<div class="ym-wiz-row"><span>'+esc(c.label)+'</span><input class="ym-input ym-wiz-in" data-ch="'+esc(c.ch)+'" inputmode="numeric" value="'+(WIZ.vals[c.ch]!=null?fmt(WIZ.vals[c.ch]):'')+'" placeholder="'+fmt(cashAt(iso,c.ch))+'"></div>';
       });
       html+='<div class="ym-note-line">لو كتبتهم واحد واحد، مجموعهم بيحل محل الإجمالي فوق.</div>';
     }
