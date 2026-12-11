@@ -700,7 +700,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-11k';
+var BUILD='2026-12-11l';
 var CAP_WALLETS_OPEN=false, EXP_OPEN=false;
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, SERVER_SRC=false, LEDGER=null;
 var OUT_KIND='shop', WIZ={step:1,vals:{}}, WIZ_STEPS=4;
@@ -755,7 +755,11 @@ function cashHasBasis(iso){
   if(d&&d.count) return true;
   if(d&&d.opening&&d.opening.cash!=null) return true;
   var p=prevDay(iso);
-  if(p){ var r=J.days[p]; if(r&&r.closedAt&&r.counted&&r.counted.cash!=null) return true; }
+  if(p){ var r=J.days[p];
+    if(r&&r.closedAt&&r.counted&&r.counted.cash!=null) return true;
+    /* آخر رصيد درج معروف يفضل أساس اليوم الجديد لحد ما يعدّ من جديد */
+    if(r&&(r.count||(r.opening&&r.opening.cash!=null))) return true;
+  }
   return false;
 }
 function sumMovesIn(d,ch){
@@ -1813,10 +1817,13 @@ function paintCap(){
       return;
     }
     var v2=currentCash(c.id);
-    if(c.id==='cash'){ var lpC=ledgerPaidFor(todayIso()); v2+=lpC.total; }
     total+=v2;
     rows.push('<div class="ym-row"><span>'+esc(c.label)+'</span>'+
       '<input class="ym-input ym-bal" data-ch="'+c.id+'" inputmode="numeric" value="'+fmt(v2)+'" aria-label="رصيد '+esc(c.label)+'"></div>');
+    if(c.id==='cash'){
+      var lpc=ledgerPaidFor(todayIso());
+      if(lpc.total) rows.push('<div class="ym-row sub"><span>سداد من الدفتر (كاش)</span><b>'+money(lpc.total)+' · داخل في عدّ الدرج</b></div>');
+    }
   });
   var credit=LEDGER&&typeof LEDGER.remaining==='number'?Number(LEDGER.remaining):null;
   var shopDue=shopDueAmt();
@@ -1990,7 +1997,6 @@ function setBalance(ch,val){
     d.counted[ch]=val;
   } else {
     var net=sumOf(d,'in',ch)-sumOf(d,'out',ch)+sumMovesIn(d,ch)-sumMovesOut(d,ch)+opsEffect(d,ch);
-    if(ch==='cash') net+=ledgerPaidFor(iso).total;
     d.opening=d.opening||{};
     d.opening[ch]=val-net;
     d.rule=d.rule||{};
@@ -2087,7 +2093,6 @@ function capSnapshot(){
     }
     if(c.id==='cash'&&!cashHasBasis(todayIso())){ parts.cash=null; return; }
     var v2=currentCash(c.id);
-    if(c.id==='cash'){ var lpC=ledgerPaidFor(todayIso()); v2+=lpC.total; }
     parts[c.id]=v2; total+=v2;
   });
   var credit=(LEDGER&&typeof LEDGER.remaining==='number')?Number(LEDGER.remaining):null;
@@ -2204,7 +2209,6 @@ function paintDay(){
     }
     var v2=(iso===todayIso())?currentCash(c.id):expectedAt(iso,c.id);
     var lp=(c.id==='cash')?ledgerPaidFor(iso):null;
-    if(lp&&lp.total) v2+=lp.total;
     total+=v2;
     rows.push('<div class="ym-row"><span>'+esc(c.label)+'</span><b>'+money(v2)+'</b></div>');
     if(c.id==='cash'){
@@ -2218,7 +2222,7 @@ function paintDay(){
       if(nCreditIn) rows.push('<div class="ym-note-line">فيه '+nCreditIn+' عملية إيداع آجلة، الكاش ما دخلش الدرج.</div>');
       if(nCreditOut) rows.push('<div class="ym-note-line">فيه '+nCreditOut+' عملية سحب آجلة، دفعناها كاش من الدرج فنقصت النقدية، والعميل لسه ما حوّلش وحقنا عليه في الأجل.</div>');
       if(lp&&lp.total){
-        rows.push('<div class="ym-note-line">داخل الدرج من الدفتر النهارده: '+fmt(lp.total)+'. الجابات بتيجي من الدفتر لوحدها، متسجّلهاش «داخل» تاني.</div>');
+        rows.push('<div class="ym-note-line">سداد من الدفتر النهارده: '+fmt(lp.total)+' — مش بيتزود لوحده على النقدية. رقم النقدية هو اللي انت بتعدّه، والسداد بيبان هنا عشان تعرف إنه داخل في العدّ.</div>');
       } else if(lp&&lp.items&&lp.items.length){
         rows.push('<div class="ym-note-line">جابات النهارده من الدفتر ('+fmt(lp.items.reduce(function(s,it){ return s+(Number(it.amount)||0); },0))+') مسجّلة عندك «داخل» يدوي، فمش محسوبة مرتين.</div>');
       }
@@ -2954,7 +2958,6 @@ function wizTotal(){
     if(WIZ.vals[c.id]!=null){ t+=Number(WIZ.vals[c.id])||0; return; }
     if(c.id==='cash'&&!cashHasBasis(iso)) return;
     var v=currentCash(c.id);
-    if(c.id==='cash'){ v+=ledgerPaidFor(iso).total; }
     t+=v;
   });
   return t;
@@ -2969,7 +2972,6 @@ function wizMissing(){
 function wizAvail(ch){
   if(WIZ.vals[ch]!=null) return Number(WIZ.vals[ch])||0;
   var v=currentCash(ch);
-  if(ch==='cash') v+=ledgerPaidFor(DAY||todayIso()).total;
   return v;
 }
 /* اركن المكسب: بينقل الزيادة اللي فوق رأس المال برة المحل كسحب شخصي، فالموجود يرجع يساوي رأس المال */
