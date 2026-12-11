@@ -716,7 +716,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-11r';
+var BUILD='2026-12-11s';
 var CAP_WALLETS_OPEN=false, EXP_OPEN=false;
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, SERVER_SRC=false, LEDGER=null;
 var OUT_KIND='shop', WIZ={step:1,vals:{}}, WIZ_STEPS=4;
@@ -1173,6 +1173,9 @@ function importOldApp(silent, full){
     var mxSvc='';
     svcRows.forEach(function(r){ if(r.at&&String(r.at)>mxSvc) mxSvc=String(r.at); });
     if(!mxSvc&&prev&&prev.maxSvc) mxSvc=String(prev.maxSvc);
+    var mxBal='';
+    balRows.forEach(function(r){ if(r.at&&String(r.at)>mxBal) mxBal=String(r.at); });
+    if(!mxBal&&prev&&prev.maxBal) mxBal=String(prev.maxBal);
     dropGoneWallets();
     /* المحافظ تتسجّل قبل العمليات، عشان كل عملية تلاقي محفظتها من أول قراءة */
     var addedW=ensureOldWallets(fwBal);
@@ -1229,10 +1232,10 @@ function importOldApp(silent, full){
     var ownAt={};
     (J.wallets||[]).forEach(function(w){ ownAt[wKey(w.id)]=ownEffect(d,wKey(w.id)); });
     if(fwBal){
-      J.oldApp={at:Date.now(),wAt:(gone?0:Date.now()),day:iso,wallets:fwBal,limit:WLIM,ownAt:ownAt,override:((prev&&prev.override)||{}),maxSvc:mxSvc,incAt:Date.now(),recAt:Date.now()};
+      J.oldApp={at:Date.now(),wAt:(gone?0:Date.now()),day:iso,wallets:fwBal,limit:WLIM,ownAt:ownAt,override:((prev&&prev.override)||{}),maxSvc:mxSvc,maxBal:mxBal,incAt:Date.now(),recAt:Date.now()};
     } else {
       var keep=(prev||{});
-      J.oldApp={at:Date.now(),wAt:(gone?0:keep.wAt),day:iso,wallets:keep.wallets,limit:keep.limit||null,ownAt:keep.ownAt,override:keep.override||{},maxSvc:mxSvc,incAt:Date.now(),recAt:Date.now()};
+      J.oldApp={at:Date.now(),wAt:(gone?0:keep.wAt),day:iso,wallets:keep.wallets,limit:keep.limit||null,ownAt:keep.ownAt,override:keep.override||{},maxSvc:mxSvc,maxBal:mxBal,incAt:Date.now(),recAt:Date.now()};
     }
     return saveJournal().then(function(){
       try{ paintCap(); }catch(e){}
@@ -1274,14 +1277,15 @@ function reconDue(){
   return (Date.now()-rec)>=RECON_MS;
 }
 function tryAutoOld(){
-  /* مقفول عن قصد: أي قراءة من التطبيق القديم بقت بتحصل بزر «زامن» بس */
+  /* المطابقة الكاملة لسه بزر «زامن» بس؛ الزيادة الجديدة بتتقرأ تلقائياً من incOldApp */
   return;
 }
 /* قراءة الزيادة بس: الصفوف اللي اتسجلت بعد آخر صف عندنا. مش قراءة كاملة ومش بتلمس أرصدة المحافظ */
 var INC_MS=2*60*1000, INC_BUSY=false;
 function incOldApp(){
-  /* مقفول عن قصد: مفيش قراءة تلقائية بتحصل في الخلفية */
-  return Promise.resolve(null);
+  /* قراءة تلقائية للزيادة بس: صفوف جديدة من التطبيق القديم (محافظ + انستا/فيزا) عشان النقدية
+     تتحرك مع السحب والإيداع لوحدها. مش قراءة كاملة: مفيش حذف صفوف، ولا نقل بين الأيام،
+     ولا لمس أرصدة المحافظ — دول لسه بزر «زامن» بس. */
   if(!J||!KEY||INC_BUSY) return Promise.resolve(null);
   if(typeof document!=='undefined'&&document.hidden) return Promise.resolve(null);
   if(typeof navigator!=='undefined'&&navigator.onLine===false) return Promise.resolve(null);
@@ -1289,7 +1293,7 @@ function incOldApp(){
   var iso=todayIso();
   if((DAY||iso)!==iso) return Promise.resolve(null);
   var oa=J.oldApp||{};
-  if(!oa.maxSvc) return Promise.resolve(null);
+  if(!oa.maxSvc&&!oa.maxBal) return Promise.resolve(null);
   var now=Date.now();
   if(Number(oa.incAt)&&now-Number(oa.incAt)<INC_MS) return Promise.resolve(null);
   var dChk=dayRec(iso,false);
@@ -1297,38 +1301,65 @@ function incOldApp(){
   INC_BUSY=true;
   var base=new Date(iso+'T12:00:00');
   var nxt=isoOf(new Date(base.getTime()+86400000));
-  var q={structuredQuery:{from:[{collectionId:'service'}],
-    where:{compositeFilter:{op:'AND',filters:[
-      {fieldFilter:{field:{fieldPath:'serviceDate'},op:'GREATER_THAN',value:{stringValue:String(oa.maxSvc)}}},
-      {fieldFilter:{field:{fieldPath:'serviceDate'},op:'LESS_THAN',value:{stringValue:nxt+'T06:00:00'}}}
-    ]}},
-    orderBy:[{field:{fieldPath:'serviceDate'},direction:'ASCENDING'}],limit:20}};
-  return fetch(FB_BASE+':runQuery?key='+FB_KEY,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(q),cache:'no-store'}).then(function(r){
-    if(!r.ok) throw new Error('inc '+r.status);
-    return r.json();
-  }).then(function(arr){
-    var rows=(arr||[]).filter(function(x){ return x.document; }).map(function(x){
-      var f=x.document.fields||{};
-      var id=(x.document.name||'').split('/').pop();
-      return {docId:fbVal(f.docId)||id, number:fbDigits(fbVal(f.phoneNumber)), type:String(fbVal(f.serviceType)||''), cost:Number(fbVal(f.cost))||0, money:Number(fbVal(f.money))||0, at:String(fbVal(f.serviceDate)||'')};
+  var maxSvc=String(oa.maxSvc||(iso+'T00:00:00'));
+  var maxBal=String(oa.maxBal||'');
+  if(!maxBal){
+    /* أول مرة: نبدأ من آخر صف انستا/فيزا موجود عندنا النهارده، أو من أول اليوم */
+    maxBal=iso+'T00:00:00';
+    (((dChk||{}).ops)||[]).forEach(function(o){
+      if(o&&o.from==='bal'&&o.ts){ var s=new Date(o.ts); var ss=isoOf(s)+'T'+pad2(s.getHours())+':'+pad2(s.getMinutes())+':'+pad2(s.getSeconds()); if(ss>maxBal) maxBal=ss; }
     });
+  }
+  function incQuery(coll,field,after){
+    var q={structuredQuery:{from:[{collectionId:coll}],
+      where:{compositeFilter:{op:'AND',filters:[
+        {fieldFilter:{field:{fieldPath:field},op:'GREATER_THAN',value:{stringValue:after}}},
+        {fieldFilter:{field:{fieldPath:field},op:'LESS_THAN',value:{stringValue:nxt+'T00:00:00'}}}
+      ]}},
+      orderBy:[{field:{fieldPath:field},direction:'ASCENDING'}],limit:20}};
+    return fetch(FB_BASE+':runQuery?key='+FB_KEY,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(q),cache:'no-store'}).then(function(r){
+      if(!r.ok) throw new Error('inc '+r.status);
+      return r.json();
+    });
+  }
+  return Promise.all([incQuery('service','serviceDate',maxSvc),incQuery('balance','dateOfSale',maxBal)]).then(function(res){
     var d=dayRec(iso,true);
     if(!d.ops) d.ops=[];
     var added=0;
-    rows.forEach(function(r){
-      if(!r.at) return;
-      var id='fb:s:'+r.docId, cur=null;
-      for(var i=0;i<d.ops.length;i++){ if(d.ops[i].id===id){ cur=d.ops[i]; break; } }
-      var w=walletKeyForNumber(r.number);
-      var kind=fbKind(r.type, r.money-r.cost);
+    function findOp(id){ for(var i=0;i<d.ops.length;i++){ if(d.ops[i].id===id) return d.ops[i]; } return null; }
+    (res[0]||[]).forEach(function(x){
+      if(!x.document) return;
+      var f=x.document.fields||{};
+      var id='fb:s:'+(fbVal(f.docId)||String(x.document.name||'').split('/').pop());
+      var at=String(fbVal(f.serviceDate)||''); if(!at) return;
+      var num=fbDigits(fbVal(f.phoneNumber)), type=String(fbVal(f.serviceType)||'');
+      var cost=Number(fbVal(f.cost))||0, money=Number(fbVal(f.money))||0;
+      var cur=findOp(id), w=walletKeyForNumber(num), kind=fbKind(type,money-cost);
       if(cur){
-        cur.transferred=r.cost; cur.paid=r.money; cur.kind=kind; cur.label=r.type;
+        cur.transferred=cost; cur.paid=money; cur.kind=kind; cur.label=type;
         if(!cur.wallet&&w) cur.wallet=w;
       } else {
-        d.ops.push({id:id,wallet:w,num:r.number||null,kind:kind,transferred:r.cost,paid:r.money,label:r.type,src:'old',from:'svc',ts:Date.parse(r.at)||Date.now()});
+        d.ops.push({id:id,wallet:w,num:num||null,kind:kind,transferred:cost,paid:money,label:type,src:'old',from:'svc',ts:Date.parse(at)||Date.now()});
         added++;
       }
-      if(String(r.at)>String(J.oldApp.maxSvc||'')) J.oldApp.maxSvc=r.at;
+      if(at>String(J.oldApp.maxSvc||'')) J.oldApp.maxSvc=at;
+    });
+    (res[1]||[]).forEach(function(x){
+      if(!x.document) return;
+      var f=x.document.fields||{};
+      var id='fb:'+(fbVal(f.docId)||String(x.document.name||'').split('/').pop());
+      var at=String(fbVal(f.dateOfSale)||''); if(!at) return;
+      var type=String(fbVal(f.type)||'');
+      var cost=Number(fbVal(f.cost))||0, price=Number(fbVal(f.price))||0, profit=Number(fbVal(f.profit))||0;
+      var cur=findOp(id), kind=fbKind(type,profit);
+      if(cur){
+        cur.transferred=cost; cur.paid=price; cur.kind=kind; cur.label=type;
+        if(!cur.instaManual) cur.insta=instaMatch(type);
+      } else {
+        d.ops.push({id:id,wallet:null,num:null,kind:kind,transferred:cost,paid:price,label:type,src:'old',from:'bal',insta:instaMatch(type),ts:Date.parse(at)||Date.now()});
+        added++;
+      }
+      if(at>String(J.oldApp.maxBal||'')) J.oldApp.maxBal=at;
     });
     J.oldApp.incAt=Date.now();
     if(!added){ paintOldFresh(); return 0; }
@@ -1780,9 +1811,11 @@ function showApp(){
   paintDay();
   fetchPayments().then(function(){ paintCap(); paintDay(); }).catch(function(){});
   setInterval(function(){ fetchPayments().then(function(){ paintCap(); paintDay(); }).catch(function(){}); },10*60*1000);
-  /* القراءة للعرض بس: مفيش قراءة ولا كتابة على اليومية من التطبيق القديم غير بزر «زامن».
-     كان فيه مطابقة تلقائية كل شوية، وكانت هي اللي بتحرك صفوف بين الأيام وتعيد أرصدة فوري لوحدها. */
-  document.addEventListener('visibilitychange',function(){ if(!document.hidden){ fetchPayments().then(function(){ paintCap(); paintDay(); }).catch(function(){}); } });
+  /* قراءة تلقائية للزيادة بس من التطبيق القديم (صفوف جديدة) عشان النقدية تتحرك مع السحب والإيداع.
+     المطابقة الكاملة ونقل الصفوف بين الأيام وأرصدة المحافظ لسه بزر «زامن» بس، عشان ما نرجعش للخبطة القديمة. */
+  incOldApp();
+  setInterval(function(){ incOldApp(); },2*60*1000);
+  document.addEventListener('visibilitychange',function(){ if(!document.hidden){ fetchPayments().then(function(){ paintCap(); paintDay(); }).catch(function(){}); incOldApp(); } });
 }
 
 /* ---------- رأس المال ---------- */
