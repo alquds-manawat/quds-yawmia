@@ -667,7 +667,10 @@ function num(v){
 }
 function pad2(n){ return (n<10?'0':'')+n; }
 function isoOf(d){ return d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate()); }
-function todayIso(){ return isoOf(new Date()); }
+/* يوم الشغل من 6 الصبح: أي حركة بين 12 بالليل و5:59 الصبح بتتحسب على اليوم اللي قبله */
+function bizIsoOfMs(ms){ var d=new Date(Number(ms)||Date.now()); d.setHours(d.getHours()-6); return isoOf(d); }
+function todayIso(){ return bizIsoOfMs(Date.now()); }
+function beforeSix(){ return new Date().getHours()<6; }
 function addDays(iso,delta){ var p=iso.split('-'); var d=new Date(Number(p[0]),Number(p[1])-1,Number(p[2])); d.setDate(d.getDate()+delta); return isoOf(d); }
 function dayName(iso){ var p=iso.split('-'); var d=new Date(Number(p[0]),Number(p[1])-1,Number(p[2])); return AR_DAYS[d.getDay()]; }
 function dayLabel(iso){ var p=iso.split('-'); return Number(p[2])+' '+AR_MONTHS[Number(p[1])-1]+' '+p[0]; }
@@ -690,7 +693,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-11d';
+var BUILD='2026-12-11e';
 var CAP_WALLETS_OPEN=false, EXP_OPEN=false;
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, SERVER_SRC=false, LEDGER=null;
 var OUT_KIND='shop', WIZ={step:1,vals:{}}, WIZ_STEPS=4;
@@ -886,8 +889,8 @@ function fbDayRows(iso){
   var nxt=isoOf(new Date(base.getTime()+86400000));
   var q={structuredQuery:{from:[{collectionId:'balance'}],
     where:{compositeFilter:{op:'AND',filters:[
-      {fieldFilter:{field:{fieldPath:'dateOfSale'},op:'GREATER_THAN_OR_EQUAL',value:{stringValue:iso+'T00:00:00'}}},
-      {fieldFilter:{field:{fieldPath:'dateOfSale'},op:'LESS_THAN',value:{stringValue:nxt+'T00:00:00'}}}
+      {fieldFilter:{field:{fieldPath:'dateOfSale'},op:'GREATER_THAN_OR_EQUAL',value:{stringValue:iso+'T06:00:00'}}},
+      {fieldFilter:{field:{fieldPath:'dateOfSale'},op:'LESS_THAN',value:{stringValue:nxt+'T06:00:00'}}}
     ]}},
     orderBy:[{field:{fieldPath:'dateOfSale'},direction:'ASCENDING'}],limit:200}};
   return fetch(FB_BASE+':runQuery?key='+FB_KEY,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(q),cache:'no-store'}).then(function(r){
@@ -906,8 +909,8 @@ function fbServiceRows(iso){
   var nxt=isoOf(new Date(base.getTime()+86400000));
   var q={structuredQuery:{from:[{collectionId:'service'}],
     where:{compositeFilter:{op:'AND',filters:[
-      {fieldFilter:{field:{fieldPath:'serviceDate'},op:'GREATER_THAN_OR_EQUAL',value:{stringValue:iso+'T00:00:00'}}},
-      {fieldFilter:{field:{fieldPath:'serviceDate'},op:'LESS_THAN',value:{stringValue:nxt+'T00:00:00'}}}
+      {fieldFilter:{field:{fieldPath:'serviceDate'},op:'GREATER_THAN_OR_EQUAL',value:{stringValue:iso+'T06:00:00'}}},
+      {fieldFilter:{field:{fieldPath:'serviceDate'},op:'LESS_THAN',value:{stringValue:nxt+'T06:00:00'}}}
     ]}},
     orderBy:[{field:{fieldPath:'serviceDate'},direction:'ASCENDING'}],limit:200}};
   return fetch(FB_BASE+':runQuery?key='+FB_KEY,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(q),cache:'no-store'}).then(function(r){
@@ -1153,7 +1156,7 @@ function importOldApp(silent){
     if(d.ops&&d.ops.length){
       var keepOps=[], trash=(d.trash||[]).slice(-40);
       d.ops.forEach(function(o){
-        if(o&&o.src==='old'&&(o.from==='bal'||o.from==='svc')&&!seen[o.id]){
+        if(o&&o.src==='old'&&(o.from==='bal'||o.from==='svc')&&!seen[o.id]&&bizIsoOfMs(o.ts)===iso){
           trash.push({id:o.id,label:o.label,transferred:o.transferred,paid:o.paid,from:o.from,ts:o.ts,at:Date.now()});
           gone++; return;
         }
@@ -1161,6 +1164,19 @@ function importOldApp(silent){
       });
       if(gone){ d.ops=keepOps; d.trash=trash; }
     }
+    /* صف القديم بيتحسب على يوم شغله بس: لو موجود في يوم مفتوح تاني، بيتشال من هناك.
+       الأيام المقفولة مابتتلمسش خالص. */
+    var moved=0;
+    Object.keys(J.days||{}).forEach(function(k){
+      if(k===iso) return;
+      var rr=J.days[k]; if(!rr||rr.closedAt||!rr.ops) return;
+      var kp=[];
+      rr.ops.forEach(function(o){
+        if(o&&o.src==='old'&&seen[o.id]&&bizIsoOfMs(o.ts)===iso){ moved++; return; }
+        kp.push(o);
+      });
+      if(kp.length!==rr.ops.length) rr.ops=kp;
+    });
     d.reconAt=Date.now();
     return reconGhostOps().then(function(g2){
     gone+=g2;
@@ -1180,6 +1196,7 @@ function importOldApp(silent){
       var msg=added+' جديدة';
       if(changed) msg+=' · '+changed+' اتحدّثت';
       if(gone) msg+=' · '+gone+' اتشالت (مش موجودة في التطبيق القديم)';
+      if(moved) msg+=' · '+moved+' اتنقلت على يومها الصح';
       msg+=' · '+svcMerged+' من المحافظ · '+balMerged+' من غير محفظة';
       if(addedW) msg+=' · '+addedW+' محفظة اتضافت من التطبيق القديم';
       if(af.added) msg+=' · '+af.added+' حركة تلقائية على رصيد مكنة فوري';
@@ -1239,7 +1256,7 @@ function incOldApp(){
   var q={structuredQuery:{from:[{collectionId:'service'}],
     where:{compositeFilter:{op:'AND',filters:[
       {fieldFilter:{field:{fieldPath:'serviceDate'},op:'GREATER_THAN',value:{stringValue:String(oa.maxSvc)}}},
-      {fieldFilter:{field:{fieldPath:'serviceDate'},op:'LESS_THAN',value:{stringValue:nxt+'T00:00:00'}}}
+      {fieldFilter:{field:{fieldPath:'serviceDate'},op:'LESS_THAN',value:{stringValue:nxt+'T06:00:00'}}}
     ]}},
     orderBy:[{field:{fieldPath:'serviceDate'},direction:'ASCENDING'}],limit:20}};
   return fetch(FB_BASE+':runQuery?key='+FB_KEY,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(q),cache:'no-store'}).then(function(r){
@@ -2106,12 +2123,12 @@ function paintDay(){
   var iso=DAY||todayIso();
   var d=dayRec(iso,false);
   var closed=!!(d&&d.closedAt);
-  document.getElementById('ymDayName').textContent=(iso===todayIso()?'النهارده · ':'')+dayName(iso);
-  document.getElementById('ymDayDate').textContent=dayLabel(iso);
+  document.getElementById('ymDayName').textContent=(iso===todayIso()?'شغل النهارده · ':'')+dayName(iso);
+  document.getElementById('ymDayDate').textContent=dayLabel(iso)+((iso===todayIso()&&beforeSix())?' · يوم الشغل لحد 6 الصبح':'');
   document.getElementById('ymNext').disabled=(iso>=todayIso());
   var nS=document.getElementById('ymDayNameS'), dS=document.getElementById('ymDayDateS');
-  if(nS) nS.textContent=(iso===todayIso()?'النهارده · ':'')+dayName(iso);
-  if(dS) dS.textContent=dayLabel(iso);
+  if(nS) nS.textContent=(iso===todayIso()?'شغل النهارده · ':'')+dayName(iso);
+  if(dS) dS.textContent=dayLabel(iso)+((iso===todayIso()&&beforeSix())?' · لحد 6 الصبح':'');
   var nxS=document.getElementById('ymNextS'); if(nxS) nxS.disabled=(iso>=todayIso());
   var cS=document.getElementById('ymSalesClosed');
   if(cS){ if(closed){ cS.hidden=false; cS.textContent='اليوم ده مقفول — افتحه من تاب «اليوم» («افتح اليوم تاني») قبل ما تضيف عملية.'; cS.style.color='#e8b04b'; } else { cS.hidden=true; cS.textContent=''; } }
