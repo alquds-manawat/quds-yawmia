@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>فحص اليومية — قراءة بس</title>
+<style>
+body{background:#0e1420;color:#e8eef8;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;margin:0;padding:16px;line-height:1.7}
+h1{font-size:18px;margin:0 0 4px}
+.n{color:#8fa3bf;font-size:13px;margin-bottom:14px}
+.card{background:#16202f;border:1px solid #23324a;border-radius:14px;padding:14px;margin-bottom:12px}
+.k{color:#9fb3cc;font-size:13px}
+.v{font-size:15px;font-weight:700;margin-top:2px;word-break:break-all}
+.bad{color:#ff9b9b}.ok{color:#7fe0a3}
+button{background:#d4a437;color:#20180a;border:0;border-radius:12px;padding:12px 16px;font-size:15px;font-weight:700;width:100%;margin-top:8px}
+input{width:100%;background:#0e1420;color:#e8eef8;border:1px solid #2a3b55;border-radius:12px;padding:12px;font-size:16px;margin-top:8px;box-sizing:border-box}
+</style></head><body>
+<h1>فحص اليومية</h1>
+<div class="n">الصفحة دي بتقرا بس. مش بتكتب ولا بتغيّر ولا بتمسح أي حاجة.</div>
+<div class="card"><div class="k">المفاتيح المحفوظة على الجهاز ده</div><div class="v" id="keys">…</div></div>
+<div class="card"><div class="k">حجم اليومية المحفوظة</div><div class="v" id="size">…</div>
+<div class="n" id="verdict" style="margin:8px 0 0"></div></div>
+<div class="card"><div class="k">افحص محتوى اليومية (بكلمة السر بتاعتك)</div>
+<input id="pin" type="password" placeholder="كلمة السر" autocomplete="off">
+<button id="go" type="button">افحص</button>
+<div class="v" id="out" style="margin-top:10px"></div></div>
+<script>
+function sz(s){ return s==null?-1:s.length; }
+try{
+  var ks=Object.keys(localStorage);
+  document.getElementById('keys').textContent=ks.length?ks.map(function(k){ return k+' ('+localStorage.getItem(k).length+' حرف)'; }).join(' · '):'مفيش أي حاجة محفوظة على الجهاز ده';
+  var j=localStorage.getItem('ym_journal_v1');
+  document.getElementById('size').textContent=j?('ym_journal_v1 موجود · '+j.length+' حرف'):'ym_journal_v1 مش موجود خالص';
+  var v=document.getElementById('verdict');
+  if(!j){ v.textContent='اليومية مش موجودة على الجهاز ده. يعني المتصفح/الجهاز اللي بتفتح منه دلوقتي مش فيه اليومية.'; v.className='n bad'; }
+  else if(j.length<900){ v.textContent='اليومية موجودة لكن حجمها صغير جدًا — أغلب الظن فاضية.'; v.className='n bad'; }
+  else { v.textContent='اليومية موجودة وبحجم طبيعي — يعني البيانات لسه على الجهاز، والمشكلة في قراءتها بس.'; v.className='n ok'; }
+}catch(e){ document.getElementById('keys').textContent='خطأ في القراءة: '+e; }
+document.getElementById('go').addEventListener('click',function(){
+  var out=document.getElementById('out'), pin=document.getElementById('pin').value;
+  out.textContent='بجرب…';
+  var raw=localStorage.getItem('ym_journal_v1');
+  if(!raw){ out.textContent='مفيش يومية محفوظة تفتحها.'; return; }
+  var rec; try{ rec=JSON.parse(raw); }catch(e){ out.textContent='المحفوظ مش بصيغة سليمة.'; return; }
+  function unb64(str){ var bin=atob(String(str||'')),i,u=new Uint8Array(bin.length); for(i=0;i<bin.length;i++) u[i]=bin.charCodeAt(i); return u; }
+  crypto.subtle.importKey('raw',new TextEncoder().encode(String(pin)),'PBKDF2',false,['deriveKey']).then(function(km){
+    return crypto.subtle.deriveKey({name:'PBKDF2',salt:unb64(rec.salt),iterations:Number(rec.iter)||210000,hash:'SHA-256'},km,{name:'AES-GCM',length:256},false,['decrypt']);
+  }).then(function(key){
+    return crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(rec.iv)},key,unb64(rec.ct));
+  }).then(function(buf){
+    var d=JSON.parse(new TextDecoder().decode(buf));
+    var days=Object.keys(d.days||{});
+    out.textContent='اتفتحت · رأس المال: '+(d.capitalTarget==null?'مفيش':d.capitalTarget)+' · أساس الأرباح: '+(d.profitBase==null?'مفيش':d.profitBase)+' · عدد الأيام: '+days.length+(days.length?' ('+days.join(', ')+')':'')+' · محافظ: '+((d.wallets||[]).length);
+    out.className='v ok';
+  }).catch(function(){ out.textContent='مش بتتفتح بكلمة السر دي.'; out.className='v bad'; });
+});
+</script></body></html>
