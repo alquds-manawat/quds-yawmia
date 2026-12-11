@@ -274,6 +274,7 @@ html,body{margin:0;min-height:100%;background:#0f1722}
         <div class="ym-row sub"><span>قراءة بس — مفيش أي كتابة على التطبيق، ومش محتاج أي تسجيل دخول</span><b></b></div>
         <div class="ym-note-line" id="ymOldFresh"></div>
         <button id="ymOldRefresh" class="ym-btn-ghost" type="button">زامن من التطبيق القديم</button>
+        <button id="ymOldRetry" class="ym-btn-ghost" type="button">جرّب تاني</button>
         <div class="ym-note-line" id="ymOldMsg"></div>
       </div>
     </div>
@@ -716,7 +717,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-11t';
+var BUILD='2026-12-11u';
 var CAP_WALLETS_OPEN=false, EXP_OPEN=false;
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, SERVER_SRC=false, LEDGER=null;
 var OUT_KIND='shop', WIZ={step:1,vals:{}}, WIZ_STEPS=4;
@@ -1062,7 +1063,7 @@ function paintOldFresh(){
   }
 }
 function oldMsg(t){ var el=document.getElementById('ymOldMsg'); if(el) el.textContent=t||''; }
-var FB_QUOTA_MSG='التطبيق القديم مش متاح دلوقتي — الحد اليومي للقراءة خلص. مش هنجيب عملياته، والأرصدة مش هتتحرك منه، لحد ما يرجع.';
+var FB_QUOTA_MSG='التطبيق القديم مش متاح دلوقتي — الحد اليومي للقراءة بتاعه خلص. الأرصدة اللي على الشاشة هي آخر قراءة معروفة، ومش هتتحرك من التطبيق القديم لحد ما الحصة ترجع (حوالي ١٠ الصبح). دوس «جرّب تاني» بعد كده.';
 var LS_Q429='ym_q429_v1';
 function q429Rec(){ try{ return JSON.parse(localStorage.getItem(LS_Q429)||'null')||{}; }catch(e){ return {}; } }
 /* يوم حصة القراءة بيبدأ ١٠ الصبح بتوقيتنا (ساعة تصفير حصة فايربيز) */
@@ -1281,7 +1282,7 @@ function tryAutoOld(){
   return;
 }
 /* قراءة الزيادة بس: الصفوف اللي اتسجلت بعد آخر صف عندنا. مش قراءة كاملة ومش بتلمس أرصدة المحافظ */
-var INC_MS=2*60*1000, INC_BUSY=false;
+var INC_MS=10*60*1000, INC_BUSY=false;
 function incOldApp(){
   /* قراءة تلقائية للزيادة بس: صفوف جديدة من التطبيق القديم (محافظ + انستا/فيزا) عشان النقدية
      تتحرك مع السحب والإيداع لوحدها. مش قراءة كاملة: مفيش حذف صفوف، ولا نقل بين الأيام،
@@ -1814,7 +1815,7 @@ function showApp(){
   /* قراءة تلقائية للزيادة بس من التطبيق القديم (صفوف جديدة) عشان النقدية تتحرك مع السحب والإيداع.
      المطابقة الكاملة ونقل الصفوف بين الأيام وأرصدة المحافظ لسه بزر «زامن» بس، عشان ما نرجعش للخبطة القديمة. */
   incOldApp();
-  setInterval(function(){ incOldApp(); },2*60*1000);
+  setInterval(function(){ incOldApp(); },10*60*1000);
   document.addEventListener('visibilitychange',function(){ if(!document.hidden){ fetchPayments().then(function(){ paintCap(); paintDay(); }).catch(function(){}); incOldApp(); } });
 }
 
@@ -2050,7 +2051,7 @@ function paintCap(){
         }
         var note;
         if(!wt) note='لسه مقريتش أرصدة المحافظ من التطبيق القديم.';
-        else if(fbQuotaBlocked()) note='التطبيق القديم مقفول دلوقتي (حصة القراءة) — الأرصدة دي آخر قراءة '+hh+'.';
+        else if(fbQuotaBlocked()) note='التطبيق القديم مقفول دلوقتي (حصة القراءة خلصت) — الأرصدة دي آخر قراءة '+hh+'. الحصة بترجع حوالي ١٠ الصبح، وبعدها «جرّب تاني».';
         else if(fbSnapshotFresh()) note='أرصدة المحافظ من التطبيق القديم، آخر قراءة '+hh;
         else note='الزامن قديم — آخر زامن مع التطبيق القديم '+hh+'. الأرقام دي آخر رصيد معروف + حركات اليومية، ومش بتتغير لوحدها. دوس «زامن من التطبيق القديم» لو فيه حركة جديدة هناك.';
         rows.push('<div class="ym-note-line">'+esc(note)+'</div>');
@@ -3552,6 +3553,12 @@ function init(){
   document.getElementById('ymOpAdd').addEventListener('click',addOp);
   document.getElementById('ymOpWithdraw').addEventListener('click',function(){ OP_KIND='withdraw'; paintOps(DAY||todayIso()); });
   document.getElementById('ymOpDeposit').addEventListener('click',function(){ OP_KIND='deposit'; paintOps(DAY||todayIso()); });
+  var oldRetry=document.getElementById('ymOldRetry');
+  if(oldRetry) oldRetry.addEventListener('click',function(){
+    /* مسح علامة الحصة ونجرب قراءة واحدة — مفيدة أول ما حصة فايربيز ترجع */
+    try{ localStorage.removeItem(LS_Q429); }catch(e){}
+    importOldApp(false,true);
+  });
   var oldBtn=document.getElementById('ymOldRefresh');
   if(oldBtn) oldBtn.addEventListener('click',function(){
     if(!confirm('الزامن ده بيكتب على يومية النهارده: بيضيف الصفوف الجديدة من التطبيق القديم، بيحدّث اللي اتغيّر هناك، وممكن ينقل صف على يومه الصح. اللي سجلته بإيدك مابيتلمسش. تكمّل؟')) return;
