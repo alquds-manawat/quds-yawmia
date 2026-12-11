@@ -201,6 +201,9 @@ html,body{margin:0;min-height:100%;background:#0f1722}
 .aw-shop-amt{font-size:18px;font-weight:900;color:#c3a9e6;white-space:nowrap}
 .aw-shop-note{font-size:11.5px;color:#a99cbb;line-height:1.7;margin-top:6px}
 .aw-empty,.aw-nomatch{text-align:center;color:#8fa4b8;font-size:13.5px;padding:20px 14px}
+.ym-opgrp-h{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;color:#d4a437;font-weight:700;padding:10px 2px 4px;border-top:1px solid #26364f;margin-top:8px}
+.ym-opgrp:first-of-type .ym-opgrp-h{border-top:0;margin-top:0}
+.ym-opgrp-h .ym-opgrp-n{color:#8fa3bf;font-weight:400;font-size:12px}
 </style>
 </head>
 <body>
@@ -712,7 +715,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-11o';
+var BUILD='2026-12-11q';
 var CAP_WALLETS_OPEN=false, EXP_OPEN=false;
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, SERVER_SRC=false, LEDGER=null;
 var OUT_KIND='shop', WIZ={step:1,vals:{}}, WIZ_STEPS=4;
@@ -3041,6 +3044,29 @@ function paintOpsSum(iso){
   var el=document.getElementById('ymOpsSum');
   if(el) el.innerHTML=opsSumHtml(iso);
 }
+/* صف العملية الواحدة */
+function opRowHtml(o,ws){
+  var prof=(Number(o.paid)||0)-(Number(o.transferred)||0);
+  var cls=prof>0?'plus':(prof<0?'minus':'');
+  var tag=o.wallet?esc(chLabel(o.wallet)):(o.insta?(esc(instaLabel(instaById(o.insta)||{}))+' · '+esc((instaById(o.insta)||{}).number||'')):'بدون محفظة');
+  var pick='';
+  if(o.from==='bal'&&instaWord(o.label)&&!o.insta&&(Number(o.ts)||0)>instaBaseAt()&&instaAccounts().length){
+    pick='<select class="ym-input ym-op-pick" data-opinsta="'+esc(o.id)+'"><option value="">انستاباي: اختار الرقم</option>'+
+      instaAccounts().map(function(a){ return '<option value="'+esc(a.id)+'">'+esc(instaLabel(a))+' · كود '+esc(a.code)+' · '+esc(a.number)+'</option>'; }).join('')+'</select>';
+  }
+  if(o.src==='old'&&!o.wallet&&o.from!=='bal'&&ws&&ws.length){
+    pick='<select class="ym-input ym-op-pick" data-opwallet="'+esc(o.id)+'"><option value="">اختار المحفظة (اختياري)</option>'+
+      ws.map(function(w){ return '<option value="'+esc(wKey(w.id))+'">'+esc(walletLabel(w))+'</option>'; }).join('')+'</select>';
+  }
+  return '<div class="ym-mv"><div class="ym-mv-main">'+
+    '<span class="ym-mv-amt">'+(o.kind==='withdraw'?'سحب':'إيداع')+
+    (o.label&&o.label!=='سحب'&&o.label!=='إيداع'&&o.label!=='ايداع'?'<span class="ym-tag">'+esc(o.label)+'</span>':'')+
+    '<span class="ym-tag">'+tag+'</span></span>'+
+    '<span class="ym-mv-note">محول '+fmt(o.transferred)+' · مدفوع '+fmt(o.paid)+' · ربح <b class="'+cls+'">'+fmt(prof)+'</b></span>'+
+    '<button class="ym-chip'+(o.noCash?'':' on')+'" type="button" data-opcash="'+esc(o.id)+'" title="'+(o.noCash?(o.kind==='withdraw'?'آجل: دفعناه كاش من الدرج والعميل لسه ما حوّلش':'آجل: الكاش ما دخلش الدرج'):'العملية دي بتحرّك الدرج')+'">'+(o.noCash?'آجل':'كاش')+'</button>'+
+    pick+
+    '</div><button class="ym-del" type="button" data-opdel="'+esc(o.id)+'" aria-label="امسح">✕</button></div>';
+}
 function paintOps(iso){
   paintOpsSum(iso);
   var d=dayRec(iso,false);
@@ -3058,28 +3084,37 @@ function paintOps(iso){
     var noWallet=ops.filter(function(o){ return o&&!o.wallet&&o.from!=='bal'; }).length;
     var warn=noWallet?'<div class="ym-note-line" style="color:#e8b04b">فيه '+noWallet+' عملية من غير محفظة. اختار المحفظة من القائمة اللي تحت العملية عشان تتحسب صح.</div>':'';
     if(ops.length) warn+='<div class="ym-note-line">دوس على «آجل» جنب العملية اللي العميل لسه ما دفعش فيها: في الإيداع الكاش ما دخلش الدرج. وفي السحب إحنا دفعنا الكاش من الدرج، فالنقدية بتقل بالمحول، واللي عليه بيمشي في الأجل.</div>';
-    list.innerHTML=warn+(ops.length?ops.map(function(o){
-      var prof=(Number(o.paid)||0)-(Number(o.transferred)||0);
-      var cls=prof>0?'plus':(prof<0?'minus':'');
-      var tag=o.wallet?esc(chLabel(o.wallet)):(o.insta?(esc(instaLabel(instaById(o.insta)||{}))+' · '+esc((instaById(o.insta)||{}).number||'')):'بدون محفظة');
-      var pick='';
-      if(o.from==='bal'&&instaWord(o.label)&&!o.insta&&(Number(o.ts)||0)>instaBaseAt()&&instaAccounts().length){
-        pick='<select class="ym-input ym-op-pick" data-opinsta="'+esc(o.id)+'"><option value="">انستاباي: اختار الرقم</option>'+
-          instaAccounts().map(function(a){ return '<option value="'+esc(a.id)+'">'+esc(instaLabel(a))+' · كود '+esc(a.code)+' · '+esc(a.number)+'</option>'; }).join('')+'</select>';
-      }
-      if(o.src==='old'&&!o.wallet&&o.from!=='bal'&&ws.length){
-        pick='<select class="ym-input ym-op-pick" data-opwallet="'+esc(o.id)+'"><option value="">اختار المحفظة (اختياري)</option>'+
-          ws.map(function(w){ return '<option value="'+esc(wKey(w.id))+'">'+esc(walletLabel(w))+'</option>'; }).join('')+'</select>';
-      }
-      return '<div class="ym-mv"><div class="ym-mv-main">'+
-        '<span class="ym-mv-amt">'+(o.kind==='withdraw'?'سحب':'إيداع')+
-        (o.label&&o.label!=='سحب'&&o.label!=='إيداع'&&o.label!=='ايداع'?'<span class="ym-tag">'+esc(o.label)+'</span>':'')+
-        '<span class="ym-tag">'+tag+'</span></span>'+
-        '<span class="ym-mv-note">محول '+fmt(o.transferred)+' · مدفوع '+fmt(o.paid)+' · ربح <b class="'+cls+'">'+fmt(prof)+'</b></span>'+
-        '<button class="ym-chip'+(o.noCash?'':' on')+'" type="button" data-opcash="'+esc(o.id)+'" title="'+(o.noCash?(o.kind==='withdraw'?'آجل: دفعناه كاش من الدرج والعميل لسه ما حوّلش':'آجل: الكاش ما دخلش الدرج'):'العملية دي بتحرّك الدرج')+'">'+(o.noCash?'آجل':'كاش')+'</button>'+
-        pick+
-        '</div><button class="ym-del" type="button" data-opdel="'+esc(o.id)+'" aria-label="امسح">✕</button></div>';
-    }).join(''):'<div class="ym-empty">مفيش عمليات النهارده</div>');
+    if(!ops.length){ list.innerHTML=warn+'<div class="ym-empty">مفيش عمليات النهارده</div>'; }
+    else {
+      var groups=[
+        {k:'insta',t:'انستاباي'},
+        {k:'wallet',t:'كاش'},
+        {k:'cash',t:'بدون محفظة'},
+        {k:'visa',t:'فيزا'}
+      ];
+      var buckets={insta:[],wallet:[],cash:[],visa:[]};
+      ops.forEach(function(o){
+        if(!o) return;
+        var lbl=String(o.label||'');
+        var g;
+        if(o.insta||(typeof instaWord==='function'&&instaWord(lbl))) g='insta';
+        else if(lbl.indexOf('فيزا')>=0) g='visa';
+        else if(o.wallet) g='wallet';
+        else g='cash';
+        buckets[g].push(o);
+      });
+      var html='';
+      groups.forEach(function(gr){
+        var arr=buckets[gr.k];
+        if(!arr.length) return;
+        var prof=0; arr.forEach(function(o){ prof+=(Number(o.paid)||0)-(Number(o.transferred)||0); });
+        html+='<div class="ym-opgrp"><div class="ym-opgrp-h"><span>'+esc(gr.t)+'</span>'+
+          '<span class="ym-opgrp-n">'+arr.length+' عملية · ربح '+(prof>=0?'+':'\u2212')+fmtEx(Math.abs(prof))+'</span></div>';
+        arr.forEach(function(o){ html+=opRowHtml(o,ws); });
+        html+='</div>';
+      });
+      list.innerHTML=warn+html;
+    }
   }
   var pr=document.getElementById('ymOpProfit');
   if(pr){
