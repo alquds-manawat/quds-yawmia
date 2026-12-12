@@ -819,7 +819,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-12s';
+var BUILD='2026-12-12u';
 var CAP_WALLETS_OPEN=false, EXP_OPEN=false;
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, OP_PICK_OPEN=false, SERVER_SRC=false, LEDGER=null;
 var OUT_KIND='shop', WIZ={step:1,vals:{},wTotal:null,wOpen:false}, WIZ_STEPS=4;
@@ -2456,6 +2456,10 @@ function paintCap(){
   } else {
     rows.push('<div class="ym-row sub"><span>الأجل على الناس</span><b>—</b></div>');
   }
+  var gv=goodsValue();
+  total+=gv;
+  rows.push('<div class="ym-row"><span>بضاعة في المحل</span><input class="ym-input ym-goods" id="ymGoods" inputmode="numeric" value="'+fmt(gv)+'" aria-label="بضاعة في المحل"></div>');
+  rows.push('<div class="ym-note-line">قيمة البضاعة اللي اشتريتها ولسه في المحل. بتزيد لوحدها مع كل حركة «مشتريات»، وتقدر تعدّلها بإيدك لما تبيع أو تعيد عد المخزن. مش جزء من رأس المال.</div>');
   var target=Number(J.capitalTarget)||0;
   var _prof=profitAccAll(), _tot=target+_prof;
   var _dot='<span style="color:#d4a437;font-size:12px;margin-inline-end:6px">♦</span>';
@@ -2647,6 +2651,11 @@ function shopTotal(iso){
   var t=0; (d.entries||[]).forEach(function(e){ if(e.type==='out'&&e.kind!=='personal') t+=Number(e.amount)||0; });
   return t;
 }
+/* ---------- بضاعة: قيمة البضاعة اللي في المحل ----------
+   داخلة في «الموجود» والتقفيل، وبرة رأس المال الثابت وبرة مكسب اليوم. */
+function goodsValue(){ return Math.max(0, Number(J&&J.goods)||0); }
+function goodsAdd(amt){ if(!J) return 0; J.goods=Math.max(0, goodsValue()+(Number(amt)||0)); return J.goods; }
+function isGoodsNote(note){ return /مشتريات/.test(String(note||'')); }
 
 /* ---------- الأرباح المتراكمة والسحب المتراكم ---------- */
 function profitBase(){ return Number(J&&J.profitBase)||0; }
@@ -2722,6 +2731,7 @@ function capSnapshot(){
   var shopDue=shopDueAmt();
   var netCredit=(credit===null)?null:(credit-shopDue);
   if(netCredit!==null) total+=netCredit;
+  parts.goods=goodsValue(); total+=parts.goods;
   return {parts:parts,total:total,credit:netCredit,creditGross:credit,shop:shopDue};
 }
 function daySummaryText(){
@@ -2760,6 +2770,7 @@ function daySummaryText(){
   });
   L.push('الأجل على الناس: '+(s.credit!==null?fmt(s.credit):'—'));
   if(s.shop>0) L.push('المحل عليه للناس: -'+fmt(s.shop));
+  if(s.parts.goods) L.push('بضاعة في المحل: '+fmt(s.parts.goods));
   L.push('*الإجمالي: '+fmt(s.total)+' ج.م*');
   if(s.parts.cash!=null&&s.parts.cash<0) L.push('_النقدية بالسالب — فيه حركة ناقصة أو بداية الدرج مش مظبوطة_');
   var target=Number(J.capitalTarget)||0;
@@ -3355,8 +3366,9 @@ function addMove(){
   var rec={id:String(Date.now())+'-'+Math.random().toString(36).slice(2,7),type:ADD_TYPE,amount:amt,channel:ADD_CH,note:(noteEl.value||'').trim(),ts:Date.now()};
   if(ADD_TYPE==='out'){ rec.kind=(OUT_KIND==='personal'?'personal':'shop'); }
   d.entries.push(rec);
+  if(ADD_TYPE==='out'&&isGoodsNote(rec.note)){ goodsAdd(amt); }
   amtEl.value=''; noteEl.value='';
-  saveJournal().then(function(){ paintDay(); msg.textContent='اتسجلت'; setTimeout(function(){ msg.textContent=''; },1600); });
+  saveJournal().then(function(){ paintDay(); paintCap(); msg.textContent=(ADD_TYPE==='out'&&isGoodsNote(rec.note)?'اتسجلت · بضاعة بقت '+fmt(goodsValue()):'اتسجلت'); setTimeout(function(){ msg.textContent=''; },2200); });
 }
 function paintMovePreview(){
   var el=document.getElementById('ymMovePreview');
@@ -4076,13 +4088,19 @@ function wizTotal(){
       activeWallets().forEach(function(w){ var ch=wKey(w.id); t+=(WIZ.vals[ch]!=null?(Number(WIZ.vals[ch])||0):cashAt(iso,ch)); });
       return;
     }
+    if(c.id==='insta'&&instaAccounts().length){
+      /* كل حساب انستاباي بيتحسب لوحده — قبل كده كان بيتساب برة التقفيل فاليوم يطلع ناقص بمقدار الانستاباي */
+      instaPlaces().forEach(function(p){ t+=(WIZ.vals[p.id]!=null?(Number(WIZ.vals[p.id])||0):cashAt(iso,p.id)); });
+      t+=instaLegacyBal();
+      return;
+    }
     if(c.id==='insta'&&!instaAccounts().length) return;
     if(WIZ.vals[c.id]!=null){ t+=Number(WIZ.vals[c.id])||0; return; }
     if(c.id==='cash'&&!cashHasBasis(iso)) return;
     var v=currentCash(c.id);
     t+=v;
   });
-  return t;
+  return t+goodsValue();
 }
 function wizMissing(){
   var miss=[];
@@ -4159,6 +4177,7 @@ function wizPaint(){
     var opsP=profitOfDay(iso);
     var cashGap=Math.round(((t-es)+per-opsP)*100)/100;
     html+='<div class="ym-wiz-line">الموجود: <b>'+money(t)+'</b></div>'+
+      '<div class="ym-wiz-line">منها بضاعة في المحل: <b>'+money(goodsValue())+'</b></div>'+
       '<div class="ym-wiz-line">المفروض يكون معاك: <b>'+(target?money(es):'مش متحدد')+'</b></div>'+
       '<div class="ym-wiz-line">مصروف المحل: <b>'+money(shop)+'</b></div>'+
       '<div class="ym-wiz-line">سحب شخصي: <b>'+money(per)+'</b></div>'+
@@ -4685,8 +4704,9 @@ function init(){
       var pair=target&&target.pair;
       if(target&&target.auto&&target.srcRow){ d.autoSkip=d.autoSkip||{}; d.autoSkip[target.srcRow]=Date.now(); }
       if(!confirm(pair?'تمسح السحب ده ومعاه العمولة؟':'تمسح الحركة دي؟')) return;
+      if(target&&target.type==='out'&&isGoodsNote(target.note)){ goodsAdd(-(Number(target.amount)||0)); }
       d.entries=d.entries.filter(function(e){ return e.id!==id&&(!pair||e.pair!==pair); });
-      saveJournal().then(paintDay); return;
+      saveJournal().then(function(){ paintDay(); paintCap(); }); return;
     }
   });
   document.body.addEventListener('input',function(ev){
@@ -4755,6 +4775,11 @@ function init(){
       if(tv>0) J.capitalTarget=tv; else delete J.capitalTarget;
       /* فصل أساس أرباح 1–9 ديسمبر بيحصل مرة واحدة، وأول ما يتكتب رأس المال كمان */
       try{ migrateJournal(); }catch(e){}
+      saveJournal().then(function(){ paintCap(); paintDay(); });
+      return;
+    }
+    if(tb&&tb.classList&&tb.classList.contains('ym-goods')){
+      J.goods=Math.max(0,num(tb.value));
       saveJournal().then(function(){ paintCap(); paintDay(); });
       return;
     }
