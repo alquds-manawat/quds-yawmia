@@ -4088,6 +4088,12 @@ function wizTotal(){
       activeWallets().forEach(function(w){ var ch=wKey(w.id); t+=(WIZ.vals[ch]!=null?(Number(WIZ.vals[ch])||0):cashAt(iso,ch)); });
       return;
     }
+    if(c.id==='insta'&&instaAccounts().length){
+      /* كل حساب انستاباي بيتحسب لوحده — قبل كده كان بيتساب برة التقفيل فاليوم يطلع ناقص بمقدار الانستاباي */
+      instaPlaces().forEach(function(p){ t+=(WIZ.vals[p.id]!=null?(Number(WIZ.vals[p.id])||0):cashAt(iso,p.id)); });
+      t+=instaLegacyBal();
+      return;
+    }
     if(c.id==='insta'&&!instaAccounts().length) return;
     if(WIZ.vals[c.id]!=null){ t+=Number(WIZ.vals[c.id])||0; return; }
     if(c.id==='cash'&&!cashHasBasis(iso)) return;
