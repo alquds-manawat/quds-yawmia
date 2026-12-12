@@ -89,6 +89,9 @@ html,body{margin:0;min-height:100%;background:#0f1722}
 .ym-tag{font-size:10.5px;font-weight:800;color:#9fb3c6;background:#22303f;border-radius:999px;padding:2px 8px;margin-inline-start:6px;vertical-align:middle}
 .ym-del{flex:0 0 auto;width:30px;height:30px;border-radius:50%;border:1px solid #3a4a5c;background:#0f1722;color:#9fb3c6;font-size:12px;cursor:pointer;font-family:inherit;line-height:1;padding:0}
 .ym-empty{font-size:12.5px;color:#6f8598;padding:4px 0}
+.ym-fld{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;gap:5px}
+.ym-fld-lbl{font-size:10.5px;font-weight:800;color:#8fa4b8;white-space:nowrap}
+.ym-fld .ym-input{width:100%;box-sizing:border-box}
 .ym-stock-it{cursor:pointer;-webkit-tap-highlight-color:transparent}
 .ym-stock-it:active{background:#16202c}
 .ym-stock-it .ym-row:first-child{border-top:none}
@@ -492,9 +495,9 @@ html,body{margin:0;min-height:100%;background:#0f1722}
         <div class="ym-card-title">تعديل الصنف</div>
         <div class="ym-note-line" id="ymStockEditName"></div>
         <div class="ym-add">
-          <input id="ymStockEditQty" class="ym-input" inputmode="numeric" placeholder="العدد">
-          <input id="ymStockEditCost" class="ym-input" inputmode="numeric" placeholder="سعر الشراء">
-          <input id="ymStockEditPrice" class="ym-input" inputmode="numeric" placeholder="سعر البيع">
+          <div class="ym-fld"><span class="ym-fld-lbl">العدد</span><input id="ymStockEditQty" class="ym-input" inputmode="numeric" aria-label="العدد"></div>
+          <div class="ym-fld"><span class="ym-fld-lbl">سعر الشراء</span><input id="ymStockEditCost" class="ym-input" inputmode="numeric" aria-label="سعر الشراء"></div>
+          <div class="ym-fld"><span class="ym-fld-lbl">سعر البيع</span><input id="ymStockEditPrice" class="ym-input" inputmode="numeric" aria-label="سعر البيع"></div>
         </div>
         <button id="ymStockEditSave" class="ym-btn-ghost" type="button">احفظ التعديل</button>
         <div style="display:flex;gap:8px;align-items:center">
@@ -787,7 +790,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-12k';
+var BUILD='2026-12-12m';
 var CAP_WALLETS_OPEN=false, EXP_OPEN=false;
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, SERVER_SRC=false, LEDGER=null;
 var OUT_KIND='shop', WIZ={step:1,vals:{},wTotal:null,wOpen:false}, WIZ_STEPS=4;
