@@ -423,6 +423,12 @@ html,body{margin:0;min-height:100%;background:#0f1722}
         <div class="ym-note-line" id="ymOpMsg"></div>
         <button id="ymOpClear" class="ym-btn-ghost" type="button">امسح عمليات اليوم</button>
         <div class="ym-note-line" id="ymOpClearMsg"></div>
+        <div style="display:flex;gap:8px;align-items:center;margin:10px 0 4px">
+          <input id="ymOpSearch" class="ym-input" type="search" inputmode="search" autocomplete="off"
+                 placeholder="ابحث برقم موبايل أو بيان" style="flex:1;min-width:0">
+          <button id="ymOpSearchX" class="ym-btn-ghost" type="button" style="white-space:nowrap">امسح</button>
+        </div>
+        <div class="ym-note-line" id="ymOpSearchInfo" hidden></div>
         <div id="ymOpList"></div>
         <div class="ym-row strong"><span id="ymOpProfitLbl">مجموع أرباح اليوم</span><b id="ymOpProfit">0</b></div>
       </div>
@@ -726,7 +732,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-12e';
+var BUILD='2026-12-12f';
 var CAP_WALLETS_OPEN=false, EXP_OPEN=false;
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, SERVER_SRC=false, LEDGER=null;
 var OUT_KIND='shop', WIZ={step:1,vals:{},wTotal:null,wOpen:false}, WIZ_STEPS=4;
@@ -3381,6 +3387,32 @@ function opRowHtml(o,ws){
     pick+
     '</div><button class="ym-del" type="button" data-opdel="'+esc(o.id)+'" aria-label="امسح">✕</button></div>';
 }
+var OPS_Q='';
+function opHay(o,ws){
+  var w=(o&&o.wallet)?walletById(String(o.wallet).slice(2)):null;
+  var parts=[o&&o.label,o&&o.num,o&&o.note,o&&o.from,w?w.name:'',w?w.number:''];
+  return instaNorm(parts.filter(Boolean).join(' '));
+}
+function opMatch(o,q){
+  if(!q) return true;
+  var hay=opHay(o), qn=instaNorm(q);
+  if(!qn) return true;
+  if(hay.indexOf(qn)>=0) return true;
+  var qd=fbDigits(qn);
+  if(qd && qd.length>=3 && fbDigits(hay).indexOf(qd)>=0) return true;
+  return false;
+}
+function paintOpsSearchInfo(shown,total,q){
+  var el=document.getElementById('ymOpSearchInfo');
+  if(!el) return;
+  if(!q){ el.hidden=true; el.textContent=''; return; }
+  var paid=0, trans=0;
+  shown.forEach(function(o){ paid+=Number(o.paid)||0; trans+=Number(o.transferred)||0; });
+  var prof=paid-trans;
+  el.hidden=false;
+  el.style.color='';
+  el.textContent='ظهر '+shown.length+' من '+total+' عملية · المدفوع '+fmt(paid)+' · المحول '+fmt(trans)+' · الربح '+(prof>=0?'+':'\u2212')+fmtEx(Math.abs(prof));
+}
 function paintOps(iso){
   paintOpsSum(iso);
   var d=dayRec(iso,false);
@@ -3394,11 +3426,14 @@ function paintOps(iso){
   }
   var list=document.getElementById('ymOpList');
   if(list){
-    var ops=(d&&d.ops)||[];
+    var allOps=(d&&d.ops)||[];
+    var q=OPS_Q;
+    var ops=q?allOps.filter(function(o){ return opMatch(o,q); }):allOps;
+    paintOpsSearchInfo(ops,allOps.length,q);
     var noWallet=ops.filter(function(o){ return o&&!o.wallet&&o.from!=='bal'; }).length;
     var warn=noWallet?'<div class="ym-note-line" style="color:#e8b04b">فيه '+noWallet+' عملية من غير محفظة. اختار المحفظة من القائمة اللي تحت العملية عشان تتحسب صح.</div>':'';
     if(ops.length) warn+='<div class="ym-note-line">دوس على «آجل» جنب العملية اللي العميل لسه ما دفعش فيها: في الإيداع الكاش ما دخلش الدرج. وفي السحب إحنا دفعنا الكاش من الدرج، فالنقدية بتقل بالمحول، واللي عليه بيمشي في الأجل.</div>';
-    if(!ops.length){ list.innerHTML=warn+'<div class="ym-empty">مفيش عمليات النهارده</div>'; }
+    if(!ops.length){ list.innerHTML=warn+'<div class="ym-empty">'+(q?'مفيش عملية فيها «'+esc(q)+'» النهارده':'مفيش عمليات النهارده')+'</div>'; }
     else {
       var groups=[
         {k:'insta',t:'انستاباي'},
@@ -3966,6 +4001,14 @@ function init(){
     });
   });
   document.getElementById('ymBioOff').addEventListener('click',bioOff);
+  var opS=document.getElementById('ymOpSearch');
+  if(opS){
+    opS.addEventListener('input',function(){ OPS_Q=String(opS.value||'').trim(); paintOps(DAY||todayIso()); });
+  }
+  var opX=document.getElementById('ymOpSearchX');
+  if(opX){
+    opX.addEventListener('click',function(){ OPS_Q=''; var s=document.getElementById('ymOpSearch'); if(s) s.value=''; paintOps(DAY||todayIso()); });
+  }
   document.getElementById('ymImportBtn').addEventListener('click',function(){ document.getElementById('ymImportFile').click(); });
   document.getElementById('ymImportFile').addEventListener('change',function(ev){
     var f=ev.target.files&&ev.target.files[0]; if(!f) return;
