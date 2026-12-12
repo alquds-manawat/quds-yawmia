@@ -425,8 +425,8 @@ html,body{margin:0;min-height:100%;background:#0f1722}
         <div class="ym-note-line" id="ymOpClearMsg"></div>
         <div style="display:flex;gap:8px;align-items:center;margin:10px 0 4px">
           <input id="ymOpSearch" class="ym-input" type="search" inputmode="search" autocomplete="off"
-                 placeholder="ابحث برقم موبايل أو بيان" style="flex:1;min-width:0">
-          <button id="ymOpSearchX" class="ym-btn-ghost" type="button" style="white-space:nowrap">امسح</button>
+                 placeholder="ابحث برقم موبايل أو بيان" style="flex:1 1 auto;min-width:0;width:auto">
+          <button id="ymOpSearchX" class="ym-btn-ghost" type="button" style="white-space:nowrap;flex:0 0 auto;width:auto;padding:10px 14px">امسح</button>
         </div>
         <div class="ym-note-line" id="ymOpSearchInfo" hidden></div>
         <div id="ymOpList"></div>
@@ -732,7 +732,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-12f';
+var BUILD='2026-12-12g';
 var CAP_WALLETS_OPEN=false, EXP_OPEN=false;
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, SERVER_SRC=false, LEDGER=null;
 var OUT_KIND='shop', WIZ={step:1,vals:{},wTotal:null,wOpen:false}, WIZ_STEPS=4;
