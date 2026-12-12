@@ -69,6 +69,19 @@ html,body{margin:0;min-height:100%;background:#0f1722}
 .ym-daylabel{flex:1;text-align:center}
 .ym-daylabel b{display:block;font-size:15.5px;font-weight:800;color:#fff}
 .ym-daylabel span{display:block;font-size:12px;color:#8fa4b8;margin-top:3px}
+.ym-balcard{background:linear-gradient(180deg,#3a2f10 0%,#241d08 100%);border:1.5px solid #d4a437;border-radius:18px;text-align:center;padding:16px 14px 15px;margin-top:12px}
+.ym-bal-title{font-size:12.5px;font-weight:800;color:#e7c66a}
+.ym-bal-amount{display:flex;align-items:baseline;justify-content:center;gap:6px;margin-top:6px;line-height:1.1}
+.ym-bal-amount b{font-size:40px;font-weight:900;color:#f2c84d;letter-spacing:-.5px}
+.ym-bal-amount span{font-size:15px;font-weight:800;color:#e7c66a}
+.ym-bal-sub{font-size:13px;font-weight:800;color:#eef2f6;margin-top:8px;letter-spacing:.3px}
+.ym-sec-lbl{font-size:12.5px;font-weight:800;color:#8fa4b8;margin:14px 2px 6px}
+.ym-bigseg{display:flex;gap:10px;margin-top:2px}
+.ym-bigseg button{flex:1;font-family:inherit;font-size:16px;font-weight:900;cursor:pointer;padding:14px 10px;border-radius:14px;border:1.5px solid #2a3a4c;background:#0f1722;color:#c7d4e0}
+.ym-bigseg button.on{background:#1d3a29;border-color:#2f6b45;color:#7fe0a3}
+.ym-bigseg button.on.out{background:#3a1d1d;border-color:#7a3030;color:#ff9b9b}
+.ym-btn-big{width:100%;margin-top:14px;font-family:inherit;font-size:17px;font-weight:900;padding:16px;border-radius:14px;border:none;background:#d4a437;color:#1b1405;cursor:pointer}
+.ym-btn-big:active{background:#c2962e}
 .ym-seg{display:flex;gap:6px;margin-bottom:10px}
 .ym-seg button{flex:1;font-family:inherit;font-size:13.5px;font-weight:800;cursor:pointer;padding:10px;border-radius:12px;border:1.5px solid #2a3a4c;background:#0f1722;color:#9fb3c6}
 .ym-seg button.on{background:#1d3a29;border-color:#2f6b45;color:#7fe0a3}
@@ -413,24 +426,33 @@ html,body{margin:0;min-height:100%;background:#0f1722}
         <div class="ym-card-title">ملخص السحب والإيداع</div>
         <div id="ymOpsSum"></div>
       </div>
+      <div class="ym-card ym-balcard">
+        <div class="ym-bal-title" id="ymOpBalTitle">الرصيد الحالي — محفظة الكاش</div>
+        <div class="ym-bal-amount"><b id="ymOpBalVal">—</b><span>ج.م</span></div>
+        <div class="ym-bal-sub" id="ymOpBalSub"></div>
+      </div>
       <div class="ym-card">
         <div class="ym-card-title">عمليات المحل (من تقرير اليوم)</div>
-        <div class="ym-row sub"><span>المحفظة</span><b></b></div>
-        <div class="ym-chips" id="ymOpWalletChips"></div>
-        <div class="ym-seg">
+        <div class="ym-sec-lbl">رقم المحفظة</div>
+        <div class="aw-search-box" id="ymOpWalletBox">
+          <input class="aw-search-input" id="ymOpWalletField" type="text" readonly placeholder="اختار رقم المحفظة">
+          <svg class="aw-search-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#d4a437" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.6-3.6"></path></svg>
+        </div>
+        <div class="ym-chips" id="ymOpWalletChips" hidden></div>
+        <div class="ym-sec-lbl">نوع الخدمة</div>
+        <div class="ym-bigseg">
           <button id="ymOpWithdraw" class="on" type="button">سحب</button>
           <button id="ymOpDeposit" type="button">إيداع</button>
         </div>
         <div class="ym-add">
-          <input id="ymOpT" class="ym-input" inputmode="numeric" placeholder="المبلغ المحول">
-          <input id="ymOpP" class="ym-input" inputmode="numeric" placeholder="المبلغ المدفوع">
+          <div class="ym-fld"><span class="ym-fld-lbl">المبلغ المحول (ج.م)</span><input id="ymOpT" class="ym-input" inputmode="numeric" placeholder="0"></div>
+          <div class="ym-fld"><span class="ym-fld-lbl">المبلغ المدفوع (ج.م)</span><input id="ymOpP" class="ym-input" inputmode="numeric" placeholder="0"></div>
         </div>
         <div class="ym-note-line" id="ymOpPreview"></div>
-        <button id="ymOpAdd" class="ym-btn-ghost" type="button">ضيف العملية</button>
+        <button id="ymOpAdd" class="ym-btn-big" type="button">سحب / إيداع</button>
         <div class="ym-note-line" id="ymOpMsg"></div>
-        <button id="ymOpClear" class="ym-btn-ghost" type="button">امسح عمليات اليوم</button>
-        <div class="ym-note-line" id="ymOpClearMsg"></div>
-        <div style="display:flex;gap:8px;align-items:center;margin:10px 0 4px">
+        <div class="ym-note-line" id="ymOpBalNote"></div>
+        <div style="display:flex;gap:8px;align-items:center;margin:16px 0 4px">
           <input id="ymOpSearch" class="ym-input" type="search" inputmode="search" autocomplete="off"
                  placeholder="ابحث برقم موبايل أو بيان" style="flex:1 1 auto;min-width:0;width:auto">
           <button id="ymOpSearchX" class="ym-btn-ghost" type="button" style="white-space:nowrap;flex:0 0 auto;width:auto;padding:10px 14px">امسح</button>
@@ -438,6 +460,10 @@ html,body{margin:0;min-height:100%;background:#0f1722}
         <div class="ym-note-line" id="ymOpSearchInfo" hidden></div>
         <div id="ymOpList"></div>
         <div class="ym-row strong"><span id="ymOpProfitLbl">مجموع أرباح اليوم</span><b id="ymOpProfit">0</b></div>
+      </div>
+      <div class="ym-card">
+        <button id="ymOpClear" class="ym-btn-ghost" type="button">امسح عمليات اليوم</button>
+        <div class="ym-note-line" id="ymOpClearMsg"></div>
       </div>
     </div>
 
@@ -790,9 +816,9 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-12n';
+var BUILD='2026-12-12o';
 var CAP_WALLETS_OPEN=false, EXP_OPEN=false;
-var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, SERVER_SRC=false, LEDGER=null;
+var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, OP_PICK_OPEN=false, SERVER_SRC=false, LEDGER=null;
 var OUT_KIND='shop', WIZ={step:1,vals:{},wTotal:null,wOpen:false}, WIZ_STEPS=4;
 
 function blankJournal(){
@@ -3816,17 +3842,67 @@ function paintOpsSearchInfo(shown,total,q){
   el.style.color='';
   el.textContent='ظهر '+shown.length+' من '+total+' عملية · المدفوع '+fmt(paid)+' · المحول '+fmt(trans)+' · الربح '+(prof>=0?'+':'\u2212')+fmtEx(Math.abs(prof));
 }
+var LS_OPW='ym_op_wallet_v1';
+function opWalletSaved(){ try{ return localStorage.getItem(LS_OPW)||null; }catch(e){ return null; } }
+function opWalletSave(k){ try{ if(k) localStorage.setItem(LS_OPW,k); }catch(e){} }
+/* رصيد المحفظة: آخر رقم جاي من التطبيق القديم + العمليات اللي اتسجلت هنا (القديم مابيعرفهاش) */
+function walletSnap(w){
+  var num=fbDigits(w&&w.number), o=J&&J.oldApp;
+  if(!num||!o||!o.wallets) return null;
+  var v=o.wallets[num];
+  if(v==null||v==='') return null;
+  var n=Number(v);
+  return isFinite(n)?n:null;
+}
+function walletOwnDelta(w){
+  if(!w) return 0;
+  var k=wKey(w.id), tot=0;
+  Object.keys((J&&J.days)||{}).forEach(function(dk){
+    (((J.days[dk]||{}).ops)||[]).forEach(function(o){
+      if(!o||o.src==='old'||o.wallet!==k) return;
+      tot+=(o.kind==='withdraw'?(Number(o.paid)||0):-(Number(o.transferred)||0));
+    });
+  });
+  return tot;
+}
+function walletBalNow(w){
+  var s=walletSnap(w);
+  if(s==null) return null;
+  return s+walletOwnDelta(w);
+}
+function paintOpBalance(){
+  var ws=activeWallets(), w=null, i;
+  for(i=0;i<ws.length;i++){ if(wKey(ws[i].id)===OP_WALLET) w=ws[i]; }
+  var nm=w?String(w.name||'').trim():'', num=w?String(w.number||'').trim():'';
+  var title=document.getElementById('ymOpBalTitle');
+  if(title) title.textContent='الرصيد الحالي — '+((nm&&nm!==num)?nm:'محفظة الكاش');
+  var b=walletBalNow(w);
+  var val=document.getElementById('ymOpBalVal');
+  if(val) val.textContent=(b==null?'—':fmt(b));
+  var sub=document.getElementById('ymOpBalSub');
+  if(sub) sub.textContent=num||'مفيش رقم محفظة متسجل';
+  var note=document.getElementById('ymOpBalNote');
+  if(note){
+    note.textContent=(w&&b==null)?'رصيد المحفظة دي لسه مش متسجل هنا — بيتجاب من التطبيق القديم أول ما يتزامن.':'';
+  }
+  var fld=document.getElementById('ymOpWalletField');
+  if(fld) fld.value=w?walletLabel(w):'';
+}
 function paintOps(iso){
   paintOpsSum(iso);
   var d=dayRec(iso,false);
   var ws=activeWallets();
+  if(!OP_WALLET) OP_WALLET=opWalletSaved();
   if(!OP_WALLET||!ws.some(function(w){ return wKey(w.id)===OP_WALLET; })){ OP_WALLET=ws.length?wKey(ws[0].id):null; }
+  opWalletSave(OP_WALLET);
   var chips=document.getElementById('ymOpWalletChips');
   if(chips){
+    chips.hidden=!OP_PICK_OPEN;
     chips.innerHTML=ws.length?ws.map(function(w){
       return '<button class="ym-chip'+(wKey(w.id)===OP_WALLET?' on':'')+'" type="button" data-opw="'+wKey(w.id)+'">'+esc(walletLabel(w))+'</button>';
     }).join(''):'<span class="ym-empty">ضيف محفظة الأول من كارت محافظ المحل تحت</span>';
   }
+  paintOpBalance();
   var list=document.getElementById('ymOpList');
   if(list){
     var allOps=(d&&d.ops)||[];
@@ -4404,6 +4480,17 @@ function init(){
     });
   });
   document.getElementById('ymBioOff').addEventListener('click',bioOff);
+  var opWB=document.getElementById('ymOpWalletBox');
+  if(opWB){
+    opWB.addEventListener('click',function(){
+      OP_PICK_OPEN=!OP_PICK_OPEN;
+      var ch=document.getElementById('ymOpWalletChips');
+      if(ch) ch.hidden=!OP_PICK_OPEN;
+    });
+  }
+  var opT=document.getElementById('ymOpT'), opP=document.getElementById('ymOpP');
+  if(opT) opT.addEventListener('input',paintOpPreview);
+  if(opP) opP.addEventListener('input',paintOpPreview);
   var opS=document.getElementById('ymOpSearch');
   if(opS){
     opS.addEventListener('input',function(){ OPS_Q=String(opS.value||'').trim(); paintOps(DAY||todayIso()); });
@@ -4563,7 +4650,7 @@ function init(){
     var note=t.getAttribute('data-note');
     if(note){ document.getElementById('ymNote').value=note; return; }
     var opw=t.getAttribute('data-opw');
-    if(opw){ OP_WALLET=opw; paintOps(DAY||todayIso()); return; }
+    if(opw){ OP_WALLET=opw; OP_PICK_OPEN=false; opWalletSave(opw); paintOps(DAY||todayIso()); return; }
     var opcash=t.getAttribute('data-opcash');
     if(opcash){
       var dc=dayRec(DAY||todayIso(),false);
