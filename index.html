@@ -470,6 +470,8 @@ html,body{margin:0;min-height:100%;background:#0f1722}
         <div class="ym-card-title">المخزن — البضاعة اللي عندك</div>
         <div class="ym-note-line">ده مخزون البضاعة بس. مش داخل في رأس المال ولا في «المفروض يكون معاك» ولا في التقفيل — أرقامه هنا للعرض.</div>
         <div id="ymStockSum"></div>
+        <button id="ymStockSync" class="ym-btn-ghost" type="button">زامن المخزن من التطبيق القديم</button>
+        <div class="ym-note-line" id="ymStockSyncMsg"></div>
       </div>
       <div class="ym-card">
         <div class="ym-card-title">ضيف صنف</div>
@@ -759,7 +761,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-12h';
+var BUILD='2026-12-12j';
 var CAP_WALLETS_OPEN=false, EXP_OPEN=false;
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, SERVER_SRC=false, LEDGER=null;
 var OUT_KIND='shop', WIZ={step:1,vals:{},wTotal:null,wOpen:false}, WIZ_STEPS=4;
@@ -1423,7 +1425,7 @@ function saveJournal(){
   SAVE_SEQ++;
   if(!KEY||!J) return Promise.resolve(false);
   var iv=rnd(12);
-  var plain=new TextEncoder().encode(JSON.stringify({v:J.v,channels:J.channels,wallets:(J.wallets||[]),days:J.days,owed:(OWED||{amount:0,note:''}),oldApp:(J.oldApp||{}),capitalTarget:Number(J.capitalTarget)||0,profitBase:Number(J.profitBase)||0,baseNote:!!J.baseNote,awagel:(J.awagel||null),ledgerPw:(J.ledgerPw||null),insta:(J.insta||null),instaBaseTs:Number(J.instaBaseTs)||0,instaApplied:(J.instaApplied||null),dailyLimit:(J.dailyLimit||null),calDay:(J.calDay?1:0),stock:(J.stock||[])}));
+  var plain=new TextEncoder().encode(JSON.stringify({v:J.v,channels:J.channels,wallets:(J.wallets||[]),days:J.days,owed:(OWED||{amount:0,note:''}),oldApp:(J.oldApp||{}),capitalTarget:Number(J.capitalTarget)||0,profitBase:Number(J.profitBase)||0,baseNote:!!J.baseNote,awagel:(J.awagel||null),ledgerPw:(J.ledgerPw||null),insta:(J.insta||null),instaBaseTs:Number(J.instaBaseTs)||0,instaApplied:(J.instaApplied||null),dailyLimit:(J.dailyLimit||null),calDay:(J.calDay?1:0),stock:(J.stock||[]),stockSyncedAt:Number(J.stockSyncedAt)||0}));
   return crypto.subtle.encrypt({name:'AES-GCM',iv:iv},KEY,plain).then(function(ct){
     var rec={v:1,iter:ITER,salt:J._saltB64,iv:b64(iv),ct:b64(new Uint8Array(ct)),at:Date.now()};
     try{ localStorage.setItem(LS_J,JSON.stringify(rec)); return true; }catch(e){ return false; }
@@ -3431,6 +3433,30 @@ function opMatch(o,q){
   return false;
 }
 /* ---------- المخزن: بضاعة فقط، مش داخل في أي حساب فلوس ---------- */
+/* تطبيق المحل (quds-phone-store) على نفس الدومين: بنقرا مخزنه زي ما هو — عرض بس */
+var PS_KEY='quds_phone_store_github_v1';
+function psStock(){
+  try{
+    var s=JSON.parse(localStorage.getItem(PS_KEY)||'null');
+    if(!s||!Array.isArray(s.inventory)||!s.inventory.length) return null;
+    return s.inventory.filter(function(it){ return it&&typeof it==='object'; }).map(function(it){
+      return {name:String(it.name||''),qty:Number(it.qty)||0,cost:Number(it.cost)||0,price:Number(it.price)||0};
+    });
+  }catch(e){ return null; }
+}
+function stockIsAsset(nm){
+  var t=String(nm||'');
+  return ['تشطب','تشطيب','اساسيات','أساسيات','ماكنه','ماكينة','مكنه','كاميرات'].some(function(w){ return t.indexOf(w)>=0; });
+}
+function psTotals(list){
+  var merch=0, assets=0, qty=0;
+  list.forEach(function(it){
+    var v=(Number(it.qty)||0)*(Number(it.cost)||0);
+    qty+=Number(it.qty)||0;
+    if(stockIsAsset(it.name)) assets+=v; else merch+=v;
+  });
+  return {items:list.length,qty:qty,merch:merch,assets:assets,total:merch+assets};
+}
 function stockList(){ return (J&&J.stock)||[]; }
 function stockSave(){ return saveJournal().then(function(){ paintStock(); }); }
 function stockTotals(){
@@ -3443,23 +3469,35 @@ function stockTotals(){
   return {items:stockList().length,qty:qty,cost:cost,sale:sale};
 }
 function paintStock(){
+  var ps=psStock();
   var sum=document.getElementById('ymStockSum');
   if(sum){
-    var t=stockTotals();
-    sum.innerHTML='<div class="ym-row"><span>عدد الأصناف</span><b>'+fmt(t.items)+'</b></div>'+
-      '<div class="ym-row"><span>إجمالي القطع</span><b>'+fmt(t.qty)+'</b></div>'+
-      '<div class="ym-row sub"><span>قيمة الشراء</span><b>'+money(t.cost)+'</b></div>'+
-      '<div class="ym-row sub"><span>قيمة البيع المتوقعة</span><b>'+money(t.sale)+'</b></div>'+
-      '<div class="ym-note-line">الأرقام دي للمخزن لوحده، ومش بتتحسب في أي حاجة تانية.</div>';
+    if(ps){
+      var p=psTotals(ps);
+      sum.innerHTML='<div class="ym-row"><span>إجمالي المخزن</span><b>'+money(p.total)+'</b></div>'+
+        '<div class="ym-note-line">'+fmt(p.items)+' صنف • '+fmt(p.qty)+' قطعة</div>'+
+        '<div class="ym-row sub"><span>بضاعة الاكسسوار</span><b>'+money(p.merch)+'</b></div>'+
+        '<div class="ym-row sub"><span>التشطيبات والأساسيات وأصول المحل</span><b>'+money(p.assets)+'</b></div>'+
+        '<div class="ym-note-line">دي نفس أرقام تاب المخزن في تطبيق المحل، بتتقرا منه على طول. للمخزن بس — مش بتتحسب في رأس المال ولا في «المفروض يكون معاك» ولا في التقفيل.</div>';
+    } else {
+      var t=stockTotals();
+      sum.innerHTML='<div class="ym-row"><span>عدد الأصناف</span><b>'+fmt(t.items)+'</b></div>'+
+        '<div class="ym-row"><span>إجمالي القطع</span><b>'+fmt(t.qty)+'</b></div>'+
+        '<div class="ym-row sub"><span>قيمة الشراء</span><b>'+money(t.cost)+'</b></div>'+
+        '<div class="ym-row sub"><span>قيمة البيع المتوقعة</span><b>'+money(t.sale)+'</b></div>'+
+        '<div class="ym-note-line">الأرقام دي للمخزن لوحده، ومش بتتحسب في أي حاجة تانية.</div>'+
+        '<div class="ym-note-line">مفيش مخزن في تطبيق المحل على الجهاز ده. تقدر تزامن من التطبيق القديم تحت.</div>'+
+        (J&&J.stockSyncedAt?('<div class="ym-note-line">آخر مزامنة من التطبيق القديم: '+bkWhen(J.stockSyncedAt)+'</div>'):'');
+    }
   }
   var box=document.getElementById('ymStockList');
   if(!box) return;
-  var list=stockList();
+  var list=ps||stockList();
   if(!list.length){ box.innerHTML='<div class="ym-empty">المخزن فاضي. ضيف أول صنف من فوق.</div>'; return; }
   box.innerHTML=list.map(function(it,i){
+    var del=ps?'':'<button class="ym-btn-ghost ym-stock-del" data-i="'+i+'" type="button" style="width:auto;padding:6px 12px">شيل</button>';
     return '<div class="ym-row"><span>'+esc(it.name||'صنف')+'</span><b>'+fmt(Number(it.qty)||0)+'</b></div>'+
-      '<div class="ym-row sub"><span>شراء '+fmt(Number(it.cost)||0)+' · بيع '+fmt(Number(it.price)||0)+'</span>'+
-      '<button class="ym-btn-ghost ym-stock-del" data-i="'+i+'" type="button" style="width:auto;padding:6px 12px">شيل</button></div>';
+      '<div class="ym-row sub"><span>شراء '+fmt(Number(it.cost)||0)+(Number(it.price)?(' · بيع '+fmt(Number(it.price))):'')+'</span>'+del+'</div>';
   }).join('');
   Array.prototype.forEach.call(box.querySelectorAll('.ym-stock-del'),function(b){
     b.addEventListener('click',function(){
@@ -3471,6 +3509,57 @@ function paintStock(){
       J.stock=stockList().filter(function(x,j){ return j!==i; });
       stockSave();
     });
+  });
+}
+/* المخزن من التطبيق القديم: مجموعة storeItems في Firebase (قراءة بس) */
+var FB_STORE='https://firestore.googleapis.com/v1/projects/phone-store-f967b/databases/(default)/documents/storeItems';
+var FB_KEY2='AIzaSyAXRIhzqLuiEC_nHdl5P91o2a09g1Q-K5Y';
+function stockSync(){
+  var msg=document.getElementById('ymStockSyncMsg');
+  var btn=document.getElementById('ymStockSync');
+  if(btn) btn.disabled=true;
+  if(msg){ msg.style.color=''; msg.textContent='بجيب المخزن من التطبيق القديم…'; }
+  var out=[], token=null, pages=0;
+  function num(f){ return f==null?0:(f.integerValue!=null?Number(f.integerValue):(f.doubleValue!=null?Number(f.doubleValue):(f.stringValue!=null?(Number(f.stringValue)||0):0))); }
+  function str(f){ return f==null?'':(f.stringValue!=null?f.stringValue:String(f.integerValue!=null?f.integerValue:(f.doubleValue!=null?f.doubleValue:''))); }
+  function step(){
+    var url=FB_STORE+'?pageSize=300&key='+FB_KEY2+(token?('&pageToken='+encodeURIComponent(token)):'');
+    return fetch(url,{cache:'no-store'}).then(function(r){
+      if(!r.ok) throw new Error('http '+r.status);
+      return r.json();
+    }).then(function(j){
+      ((j&&j.documents)||[]).forEach(function(d){
+        var f=d.fields||{};
+        out.push({name:str(f.itemName),qty:num(f.quantity),cost:num(f.itemCost)});
+      });
+      token=(j&&j.nextPageToken)||null; pages++;
+      if(token&&pages<20) return step();
+    });
+  }
+  return step().then(function(){
+    var cur=stockList().slice();
+    var byName={};
+    cur.forEach(function(it){ byName[String(it.name||'').trim().toLowerCase()]=it; });
+    var added=0, updated=0;
+    out.forEach(function(x){
+      var nm=String(x.name||'').trim(); if(!nm) return;
+      var k=nm.toLowerCase();
+      if(byName[k]){
+        var it=byName[k];
+        if(Number(it.qty)!==x.qty||Number(it.cost)!==x.cost){ it.qty=x.qty; it.cost=x.cost; updated++; }
+      } else {
+        var rec={id:'s'+Date.now()+'_'+added,name:nm,qty:x.qty,cost:x.cost,price:0,fromOld:1};
+        cur.push(rec); byName[k]=rec; added++;
+      }
+    });
+    J.stock=cur; J.stockSyncedAt=Date.now();
+    return stockSave().then(function(){
+      if(msg){ msg.style.color='#7fe0a3'; msg.textContent='اتزامن: '+out.length+' صنف من التطبيق القديم ('+added+' جديد · '+updated+' اتحدّث).'; }
+      if(btn) btn.disabled=false;
+    });
+  }).catch(function(e){
+    if(msg){ msg.style.color='#ff9b9b'; msg.textContent='مش قادر أجيب المخزن دلوقتي. جرّب تاني.'; }
+    if(btn) btn.disabled=false;
   });
 }
 function stockAdd(){
@@ -4087,6 +4176,8 @@ function init(){
   if(opS){
     opS.addEventListener('input',function(){ OPS_Q=String(opS.value||'').trim(); paintOps(DAY||todayIso()); });
   }
+  var stkSync=document.getElementById('ymStockSync');
+  if(stkSync) stkSync.addEventListener('click',stockSync);
   var stkAdd=document.getElementById('ymStockAdd');
   if(stkAdd) stkAdd.addEventListener('click',stockAdd);
   var opX=document.getElementById('ymOpSearchX');
