@@ -75,6 +75,8 @@ html,body{margin:0;min-height:100%;background:#0f1722}
 .ym-bal-amount b{font-size:40px;font-weight:900;color:#f2c84d;letter-spacing:-.5px}
 .ym-bal-amount span{font-size:15px;font-weight:800;color:#e7c66a}
 .ym-bal-sub{font-size:13px;font-weight:800;color:#eef2f6;margin-top:8px;letter-spacing:.3px}
+.ym-bal-total{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:13px;padding-top:11px;border-top:1px solid rgba(212,164,55,.35);font-size:13px;font-weight:800;color:#e7c66a}
+.ym-bal-total b{font-size:17px;font-weight:900;color:#f2c84d}
 .ym-sec-lbl{font-size:12.5px;font-weight:800;color:#8fa4b8;margin:14px 2px 6px}
 .ym-bigseg{display:flex;gap:10px;margin-top:2px}
 .ym-bigseg button{flex:1;font-family:inherit;font-size:16px;font-weight:900;cursor:pointer;padding:14px 10px;border-radius:14px;border:1.5px solid #2a3a4c;background:#0f1722;color:#c7d4e0}
@@ -422,14 +424,15 @@ html,body{margin:0;min-height:100%;background:#0f1722}
         <button class="ym-nav" id="ymNextS" type="button" aria-label="اليوم اللي بعده">‹</button>
       </div>
       <div class="ym-note-line" id="ymSalesClosed" hidden></div>
+      <div class="ym-card">
+        <div class="ym-card-title">ملخص السحب والإيداع</div>
+        <div id="ymOpsSum"></div>
+      </div>
       <div class="ym-card ym-balcard">
         <div class="ym-bal-title" id="ymOpBalTitle">الرصيد الحالي — محفظة الكاش</div>
         <div class="ym-bal-amount"><b id="ymOpBalVal">—</b><span>ج.م</span></div>
         <div class="ym-bal-sub" id="ymOpBalSub"></div>
-      </div>
-      <div class="ym-card">
-        <div class="ym-card-title">ملخص السحب والإيداع</div>
-        <div id="ymOpsSum"></div>
+        <div class="ym-bal-total"><span>إجمالي المحافظ</span><b id="ymOpWalletsTotal">—</b></div>
       </div>
       <div class="ym-card">
         <div class="ym-card-title">عمليات المحل (من تقرير اليوم)</div>
@@ -816,7 +819,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-12q';
+var BUILD='2026-12-12r';
 var CAP_WALLETS_OPEN=false, EXP_OPEN=false;
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, OP_PICK_OPEN=false, SERVER_SRC=false, LEDGER=null;
 var OUT_KIND='shop', WIZ={step:1,vals:{},wTotal:null,wOpen:false}, WIZ_STEPS=4;
@@ -3866,6 +3869,8 @@ function paintOpBalance(){
   if(note){
     note.textContent=w?'':'مفيش محفظة متسجلة. ضيف محفظتك من الإعدادات الأول.';
   }
+  var tot=document.getElementById('ymOpWalletsTotal');
+  if(tot) tot.textContent=money(walletTotal(todayIso()));
   var fld=document.getElementById('ymOpWalletField');
   if(fld) fld.value=w?walletLabel(w):'';
 }
