@@ -89,6 +89,10 @@ html,body{margin:0;min-height:100%;background:#0f1722}
 .ym-tag{font-size:10.5px;font-weight:800;color:#9fb3c6;background:#22303f;border-radius:999px;padding:2px 8px;margin-inline-start:6px;vertical-align:middle}
 .ym-del{flex:0 0 auto;width:30px;height:30px;border-radius:50%;border:1px solid #3a4a5c;background:#0f1722;color:#9fb3c6;font-size:12px;cursor:pointer;font-family:inherit;line-height:1;padding:0}
 .ym-empty{font-size:12.5px;color:#6f8598;padding:4px 0}
+.ym-stock-it{cursor:pointer;-webkit-tap-highlight-color:transparent}
+.ym-stock-it:active{background:#16202c}
+.ym-stock-it .ym-row:first-child{border-top:none}
+.ym-stock-it .ym-row.sub{padding-top:0;border-top:none}
 .ym-diff{margin-top:10px;font-size:14px;font-weight:800;padding:10px 12px;border-radius:12px;text-align:center}
 .ym-diff.ok{background:#10281b;border:1px solid #2f6b45;color:#7fe0a3}
 .ym-diff.short{background:#2a1414;border:1px solid #7a3030;color:#ff9b9b}
@@ -484,9 +488,31 @@ html,body{margin:0;min-height:100%;background:#0f1722}
         <button id="ymStockAdd" class="ym-btn-ghost" type="button">ضيف للمخزن</button>
         <div class="ym-note-line" id="ymStockMsg"></div>
       </div>
+      <div class="ym-card" id="ymStockEditCard" hidden>
+        <div class="ym-card-title">تعديل الصنف</div>
+        <div class="ym-note-line" id="ymStockEditName"></div>
+        <div class="ym-add">
+          <input id="ymStockEditQty" class="ym-input" inputmode="numeric" placeholder="العدد">
+          <input id="ymStockEditCost" class="ym-input" inputmode="numeric" placeholder="سعر الشراء">
+          <input id="ymStockEditPrice" class="ym-input" inputmode="numeric" placeholder="سعر البيع">
+        </div>
+        <button id="ymStockEditSave" class="ym-btn-ghost" type="button">احفظ التعديل</button>
+        <div style="display:flex;gap:8px;align-items:center">
+          <button id="ymStockEditDel" class="ym-btn-ghost" type="button" style="color:#ff9b9b">شيل الصنف</button>
+          <button id="ymStockEditX" class="ym-btn-ghost" type="button">إلغاء</button>
+        </div>
+        <div class="ym-note-line" id="ymStockEditMsg"></div>
+      </div>
       <div class="ym-card">
         <div class="ym-card-title">أصناف المخزن</div>
-        <div class="ym-note-line">دوس على الصنف تعدّل عدده أو سعره، أو تشيله.</div>
+        <div class="aw-search-box">
+          <svg class="aw-search-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#d4a437" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.6-3.6"></path></svg>
+          <input class="aw-search-input" id="ymStockSearch" type="search" placeholder="دوّر على صنف بالاسم" autocomplete="off" enterkeyhint="search">
+          <button class="aw-search-clear" id="ymStockSearchClear" type="button" aria-label="امسح البحث" hidden>✕</button>
+        </div>
+        <div class="aw-count" id="ymStockCount" hidden></div>
+        <div class="ym-note-line">دوس على أي صنف تعدّل عدده أو سعره، أو تشيله.</div>
+        <div class="ym-note-line" id="ymStockListMsg"></div>
         <div id="ymStockList"></div>
       </div>
     </div>
@@ -761,7 +787,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-12j';
+var BUILD='2026-12-12k';
 var CAP_WALLETS_OPEN=false, EXP_OPEN=false;
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, SERVER_SRC=false, LEDGER=null;
 var OUT_KIND='shop', WIZ={step:1,vals:{},wTotal:null,wOpen:false}, WIZ_STEPS=4;
@@ -3433,17 +3459,25 @@ function opMatch(o,q){
   return false;
 }
 /* ---------- المخزن: بضاعة فقط، مش داخل في أي حساب فلوس ---------- */
-/* تطبيق المحل (quds-phone-store) على نفس الدومين: بنقرا مخزنه زي ما هو — عرض بس */
+/* تطبيق المحل (quds-phone-store) على نفس الدومين: بنقرا مخزنه ونكتب فيه — قايمة واحدة للاتنين */
 var PS_KEY='quds_phone_store_github_v1';
-function psStock(){
+var STOCK_Q='';
+var STOCK_EDIT=null;
+function psState(){
   try{
     var s=JSON.parse(localStorage.getItem(PS_KEY)||'null');
-    if(!s||!Array.isArray(s.inventory)||!s.inventory.length) return null;
-    return s.inventory.filter(function(it){ return it&&typeof it==='object'; }).map(function(it){
-      return {name:String(it.name||''),qty:Number(it.qty)||0,cost:Number(it.cost)||0,price:Number(it.price)||0};
-    });
+    if(!s||!Array.isArray(s.inventory)) return null;
+    return s;
   }catch(e){ return null; }
 }
+function psStock(){
+  var s=psState();
+  if(!s) return null;
+  return s.inventory.filter(function(it){ return it&&typeof it==='object'; }).map(function(it){
+    return {id:it.id?String(it.id):'',name:String(it.name||''),qty:Number(it.qty)||0,cost:Number(it.cost)||0,price:Number(it.price)||0};
+  });
+}
+function stockNewId(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,8); }
 function stockIsAsset(nm){
   var t=String(nm||'');
   return ['تشطب','تشطيب','اساسيات','أساسيات','ماكنه','ماكينة','مكنه','كاميرات'].some(function(w){ return t.indexOf(w)>=0; });
@@ -3468,6 +3502,40 @@ function stockTotals(){
   });
   return {items:stockList().length,qty:qty,cost:cost,sale:sale};
 }
+function stockKey(it){ return (it&&it.id)?String(it.id):('n:'+String((it&&it.name)||'')); }
+function stockCur(){
+  var ps=psStock();
+  return ps?{list:ps,shared:true}:{list:stockList(),shared:false};
+}
+function stockFind(key){
+  var c=stockCur().list;
+  for(var i=0;i<c.length;i++){ if(stockKey(c[i])===key) return c[i]; }
+  return null;
+}
+function stockShown(){
+  var all=stockCur().list;
+  var toks=awNorm(STOCK_Q).split(' ').filter(Boolean);
+  if(!toks.length) return all;
+  return all.filter(function(it){
+    var n=awNorm(it.name);
+    for(var i=0;i<toks.length;i++){ if(n.indexOf(toks[i])<0) return false; }
+    return true;
+  });
+}
+function paintStockCount(shown,total){
+  var el=document.getElementById('ymStockCount'), x=document.getElementById('ymStockSearchClear');
+  if(el){
+    if(STOCK_Q){ el.hidden=false; el.textContent='ظهر '+fmt(shown)+' من '+fmt(total)+' صنف'; }
+    else { el.hidden=true; el.textContent=''; }
+  }
+  if(x) x.hidden=!STOCK_Q;
+}
+function stockListMsg(t,ok){
+  var m=document.getElementById('ymStockListMsg');
+  if(!m) return;
+  m.style.color=ok?'#7fe0a3':'#ff9b9b';
+  m.textContent=t||'';
+}
 function paintStock(){
   var ps=psStock();
   var sum=document.getElementById('ymStockSum');
@@ -3478,7 +3546,7 @@ function paintStock(){
         '<div class="ym-note-line">'+fmt(p.items)+' صنف • '+fmt(p.qty)+' قطعة</div>'+
         '<div class="ym-row sub"><span>بضاعة الاكسسوار</span><b>'+money(p.merch)+'</b></div>'+
         '<div class="ym-row sub"><span>التشطيبات والأساسيات وأصول المحل</span><b>'+money(p.assets)+'</b></div>'+
-        '<div class="ym-note-line">دي نفس أرقام تاب المخزن في تطبيق المحل، بتتقرا منه على طول. للمخزن بس — مش بتتحسب في رأس المال ولا في «المفروض يكون معاك» ولا في التقفيل.</div>';
+        '<div class="ym-note-line">دي نفس أرقام تاب المخزن في تطبيق المحل، بتتقرا منه على طول. أي تعديل هنا بيتكتب في نفس القايمة اللي تطبيق المحل شايفها. للمخزن بس — مش بتتحسب في رأس المال ولا في «المفروض يكون معاك» ولا في التقفيل.</div>';
     } else {
       var t=stockTotals();
       sum.innerHTML='<div class="ym-row"><span>عدد الأصناف</span><b>'+fmt(t.items)+'</b></div>'+
@@ -3492,24 +3560,164 @@ function paintStock(){
   }
   var box=document.getElementById('ymStockList');
   if(!box) return;
-  var list=ps||stockList();
-  if(!list.length){ box.innerHTML='<div class="ym-empty">المخزن فاضي. ضيف أول صنف من فوق.</div>'; return; }
-  box.innerHTML=list.map(function(it,i){
-    var del=ps?'':'<button class="ym-btn-ghost ym-stock-del" data-i="'+i+'" type="button" style="width:auto;padding:6px 12px">شيل</button>';
-    return '<div class="ym-row"><span>'+esc(it.name||'صنف')+'</span><b>'+fmt(Number(it.qty)||0)+'</b></div>'+
-      '<div class="ym-row sub"><span>شراء '+fmt(Number(it.cost)||0)+(Number(it.price)?(' · بيع '+fmt(Number(it.price))):'')+'</span>'+del+'</div>';
+  var all=stockCur().list;
+  if(!all.length){
+    box.innerHTML='<div class="ym-empty">المخزن فاضي. ضيف أول صنف من فوق.</div>';
+    paintStockCount(0,0);
+    closeStockEdit();
+    return;
+  }
+  var shown=stockShown();
+  paintStockCount(shown.length,all.length);
+  if(!shown.length){
+    box.innerHTML='<div class="ym-empty">مفيش صنف فيه «'+esc(STOCK_Q)+'».</div>';
+    return;
+  }
+  box.innerHTML=shown.map(function(it){
+    var q=Number(it.qty)||0, c=Number(it.cost)||0, p=Number(it.price)||0;
+    var sub='شراء '+fmt(c)+(p?(' · بيع '+fmt(p)):'')+' · قيمة '+fmt(q*c);
+    return '<div class="ym-stock-it" data-k="'+esc(stockKey(it))+'" role="button" tabindex="0">'+
+      '<div class="ym-row"><span>'+esc(it.name||'صنف')+'</span><b>'+fmt(q)+'</b></div>'+
+      '<div class="ym-row sub"><span>'+sub+'</span><span style="color:#d4a437;white-space:nowrap">تعديل ›</span></div>'+
+      '</div>';
   }).join('');
-  Array.prototype.forEach.call(box.querySelectorAll('.ym-stock-del'),function(b){
-    b.addEventListener('click',function(){
-      var i=Number(b.getAttribute('data-i'));
-      if(!isFinite(i)) return;
-      var it=stockList()[i];
-      if(!it) return;
-      if(!confirm('تشيل «'+(it.name||'الصنف')+'» من المخزن؟')) return;
-      J.stock=stockList().filter(function(x,j){ return j!==i; });
-      stockSave();
-    });
+  Array.prototype.forEach.call(box.querySelectorAll('.ym-stock-it'),function(el){
+    el.addEventListener('click',function(){ stockEditOpen(el.getAttribute('data-k')); });
   });
+}
+function stockEditOpen(key){
+  var it=stockFind(key);
+  if(!it) return;
+  STOCK_EDIT=key;
+  var nm=document.getElementById('ymStockEditName');
+  if(nm) nm.textContent=String(it.name||'صنف');
+  var q=document.getElementById('ymStockEditQty'), c=document.getElementById('ymStockEditCost'), p=document.getElementById('ymStockEditPrice');
+  if(q) q.value=String(Number(it.qty)||0);
+  if(c) c.value=String(Number(it.cost)||0);
+  if(p) p.value=String(Number(it.price)||0);
+  var m=document.getElementById('ymStockEditMsg');
+  if(m){ m.style.color=''; m.textContent=''; }
+  var card=document.getElementById('ymStockEditCard');
+  if(card){
+    card.hidden=false;
+    try{ card.scrollIntoView({behavior:'smooth',block:'center'}); }catch(e){ card.scrollIntoView(); }
+  }
+}
+function closeStockEdit(){
+  STOCK_EDIT=null;
+  var card=document.getElementById('ymStockEditCard');
+  if(card) card.hidden=true;
+}
+/* كتابة في نفس مخزن تطبيق المحل: بنقرا الحالة كلها من جديد، نعدّل صنف واحد، ونكتبها زي ما هي */
+function stockWrite(key,vals,del){
+  var s=psState();
+  if(s){
+    var inv=s.inventory, idx=-1, i;
+    for(i=0;i<inv.length;i++){
+      var x=inv[i];
+      if(!x||typeof x!=='object') continue;
+      if(stockKey({id:x.id,name:x.name})===key){ idx=i; break; }
+    }
+    if(idx<0) return 'missing';
+    if(del){ inv.splice(idx,1); }
+    else {
+      var t=inv[idx];
+      if(!t.id) t.id=stockNewId();
+      if(vals){
+        if(vals.qty!=null) t.qty=vals.qty;
+        if(vals.cost!=null) t.cost=vals.cost;
+        if(vals.price!=null) t.price=vals.price;
+      }
+    }
+    try{ localStorage.setItem(PS_KEY,JSON.stringify(s)); }catch(e){ return 'quota'; }
+    return 'ok';
+  }
+  var list=stockList().slice(), k=-1, j;
+  for(j=0;j<list.length;j++){ if(stockKey(list[j])===key){ k=j; break; } }
+  if(k<0) return 'missing';
+  if(del){ list.splice(k,1); }
+  else {
+    var t2=list[k];
+    if(!t2.id) t2.id=stockNewId();
+    if(vals){
+      if(vals.qty!=null) t2.qty=vals.qty;
+      if(vals.cost!=null) t2.cost=vals.cost;
+      if(vals.price!=null) t2.price=vals.price;
+    }
+  }
+  J.stock=list;
+  stockSave();
+  return 'ok';
+}
+function stockEditSave(){
+  var key=STOCK_EDIT;
+  if(!key) return;
+  var msg=document.getElementById('ymStockEditMsg');
+  var q=document.getElementById('ymStockEditQty'), c=document.getElementById('ymStockEditCost'), p=document.getElementById('ymStockEditPrice');
+  var vals={qty:num((q&&q.value)||0),cost:num((c&&c.value)||0),price:num((p&&p.value)||0)};
+  var r=stockWrite(key,vals,false);
+  if(r!=='ok'){
+    if(msg){ msg.style.color='#ff9b9b'; msg.textContent=(r==='quota')?'مساحة التليفون مليانة، مش قادر أحفظ.':'الصنف مش موجود. اقفل وافتح تاني.'; }
+    return;
+  }
+  closeStockEdit();
+  paintStock();
+  stockListMsg('اتحفظ التعديل: '+fmt(vals.qty)+' قطعة · شراء '+fmt(vals.cost)+(vals.price?(' · بيع '+fmt(vals.price)):''),true);
+  setTimeout(function(){ stockListMsg('',true); },2600);
+}
+function stockEditDel(){
+  var key=STOCK_EDIT;
+  if(!key) return;
+  var it=stockFind(key);
+  var nm=it?String(it.name||'الصنف'):'الصنف';
+  if(!confirm('تشيل «'+nm+'» من المخزن؟')) return;
+  var r=stockWrite(key,null,true);
+  if(r!=='ok'){
+    var msg=document.getElementById('ymStockEditMsg');
+    if(msg){ msg.style.color='#ff9b9b'; msg.textContent=(r==='quota')?'مساحة التليفون مليانة، مش قادر أحفظ.':'الصنف مش موجود. اقفل وافتح تاني.'; }
+    return;
+  }
+  closeStockEdit();
+  paintStock();
+  stockListMsg('اتشال «'+nm+'» من المخزن.',true);
+  setTimeout(function(){ stockListMsg('',true); },2600);
+}
+/* ضيف / زامن: بيكتب في نفس القايمة اللي تطبيق المحل شايفها لو موجودة */
+function stockUpsertAll(rows){
+  var s=psState();
+  if(s){
+    var byName={}, added=0, updated=0;
+    s.inventory.forEach(function(it){ if(it&&typeof it==='object') byName[String(it.name||'').trim().toLowerCase()]=it; });
+    rows.forEach(function(x){
+      var nm=String(x.name||'').trim();
+      if(!nm) return;
+      var k=nm.toLowerCase(), cur=byName[k];
+      if(cur){
+        if(Number(cur.qty)!==Number(x.qty)||Number(cur.cost)!==Number(x.cost)){ cur.qty=Number(x.qty)||0; cur.cost=Number(x.cost)||0; updated++; }
+      } else {
+        var rec={id:stockNewId(),name:nm,price:0,cost:Number(x.cost)||0,qty:Number(x.qty)||0};
+        s.inventory.push(rec); byName[k]=rec; added++;
+      }
+    });
+    try{ localStorage.setItem(PS_KEY,JSON.stringify(s)); }catch(e){ return {added:0,updated:0,err:'quota'}; }
+    return {added:added,updated:updated};
+  }
+  var cur2=stockList().slice(), by2={}, a2=0, u2=0;
+  cur2.forEach(function(it){ by2[String(it.name||'').trim().toLowerCase()]=it; });
+  rows.forEach(function(x){
+    var nm=String(x.name||'').trim();
+    if(!nm) return;
+    var k=nm.toLowerCase(), c=by2[k];
+    if(c){
+      if(Number(c.qty)!==Number(x.qty)||Number(c.cost)!==Number(x.cost)){ c.qty=Number(x.qty)||0; c.cost=Number(x.cost)||0; u2++; }
+    } else {
+      var rec2={id:stockNewId(),name:nm,qty:Number(x.qty)||0,cost:Number(x.cost)||0,price:0,fromOld:1};
+      cur2.push(rec2); by2[k]=rec2; a2++;
+    }
+  });
+  J.stock=cur2; J.stockSyncedAt=Date.now();
+  stockSave();
+  return {added:a2,updated:u2};
 }
 /* المخزن من التطبيق القديم: مجموعة storeItems في Firebase (قراءة بس) */
 var FB_STORE='https://firestore.googleapis.com/v1/projects/phone-store-f967b/databases/(default)/documents/storeItems';
@@ -3520,8 +3728,8 @@ function stockSync(){
   if(btn) btn.disabled=true;
   if(msg){ msg.style.color=''; msg.textContent='بجيب المخزن من التطبيق القديم…'; }
   var out=[], token=null, pages=0;
-  function num(f){ return f==null?0:(f.integerValue!=null?Number(f.integerValue):(f.doubleValue!=null?Number(f.doubleValue):(f.stringValue!=null?(Number(f.stringValue)||0):0))); }
-  function str(f){ return f==null?'':(f.stringValue!=null?f.stringValue:String(f.integerValue!=null?f.integerValue:(f.doubleValue!=null?f.doubleValue:''))); }
+  function num2(f){ return f==null?0:(f.integerValue!=null?Number(f.integerValue):(f.doubleValue!=null?Number(f.doubleValue):(f.stringValue!=null?(Number(f.stringValue)||0):0))); }
+  function str2(f){ return f==null?'':(f.stringValue!=null?f.stringValue:String(f.integerValue!=null?f.integerValue:(f.doubleValue!=null?f.doubleValue:''))); }
   function step(){
     var url=FB_STORE+'?pageSize=300&key='+FB_KEY2+(token?('&pageToken='+encodeURIComponent(token)):'');
     return fetch(url,{cache:'no-store'}).then(function(r){
@@ -3530,33 +3738,22 @@ function stockSync(){
     }).then(function(j){
       ((j&&j.documents)||[]).forEach(function(d){
         var f=d.fields||{};
-        out.push({name:str(f.itemName),qty:num(f.quantity),cost:num(f.itemCost)});
+        out.push({name:str2(f.itemName),qty:num2(f.quantity),cost:num2(f.itemCost)});
       });
       token=(j&&j.nextPageToken)||null; pages++;
       if(token&&pages<20) return step();
     });
   }
   return step().then(function(){
-    var cur=stockList().slice();
-    var byName={};
-    cur.forEach(function(it){ byName[String(it.name||'').trim().toLowerCase()]=it; });
-    var added=0, updated=0;
-    out.forEach(function(x){
-      var nm=String(x.name||'').trim(); if(!nm) return;
-      var k=nm.toLowerCase();
-      if(byName[k]){
-        var it=byName[k];
-        if(Number(it.qty)!==x.qty||Number(it.cost)!==x.cost){ it.qty=x.qty; it.cost=x.cost; updated++; }
-      } else {
-        var rec={id:'s'+Date.now()+'_'+added,name:nm,qty:x.qty,cost:x.cost,price:0,fromOld:1};
-        cur.push(rec); byName[k]=rec; added++;
-      }
-    });
-    J.stock=cur; J.stockSyncedAt=Date.now();
-    return stockSave().then(function(){
-      if(msg){ msg.style.color='#7fe0a3'; msg.textContent='اتزامن: '+out.length+' صنف من التطبيق القديم ('+added+' جديد · '+updated+' اتحدّث).'; }
+    var r=stockUpsertAll(out);
+    if(r.err==='quota'){
+      if(msg){ msg.style.color='#ff9b9b'; msg.textContent='مساحة التليفون مليانة، مش قادر أحفظ المخزن.'; }
       if(btn) btn.disabled=false;
-    });
+      return;
+    }
+    if(psState()) paintStock();
+    if(msg){ msg.style.color='#7fe0a3'; msg.textContent='اتزامن: '+out.length+' صنف من التطبيق القديم ('+r.added+' جديد · '+r.updated+' اتحدّث).'; }
+    if(btn) btn.disabled=false;
   }).catch(function(e){
     if(msg){ msg.style.color='#ff9b9b'; msg.textContent='مش قادر أجيب المخزن دلوقتي. جرّب تاني.'; }
     if(btn) btn.disabled=false;
@@ -3568,7 +3765,27 @@ function stockAdd(){
   var msg=document.getElementById('ymStockMsg');
   var name=String((n&&n.value)||'').trim();
   if(!name){ if(msg){ msg.style.color='#ff9b9b'; msg.textContent='اكتب اسم الصنف.'; } return; }
-  var item={id:'s'+Date.now(),name:name,qty:num((q&&q.value)||0),cost:num((c&&c.value)||0),price:num((p&&p.value)||0)};
+  var qty=num((q&&q.value)||0), cost=num((c&&c.value)||0), price=num((p&&p.value)||0);
+  var s=psState();
+  if(s){
+    var dup=null;
+    s.inventory.forEach(function(it){ if(it&&typeof it==='object'&&String(it.name||'').trim().toLowerCase()===name.toLowerCase()) dup=it; });
+    if(dup){
+      dup.qty=(Number(dup.qty)||0)+qty;
+      dup.cost=cost; dup.price=price;
+    } else {
+      s.inventory.push({id:stockNewId(),name:name,price:price,cost:cost,qty:qty});
+    }
+    try{ localStorage.setItem(PS_KEY,JSON.stringify(s)); }catch(e){
+      if(msg){ msg.style.color='#ff9b9b'; msg.textContent='مساحة التليفون مليانة، مش قادر أحفظ.'; }
+      return;
+    }
+    [n,q,c,p].forEach(function(el){ if(el) el.value=''; });
+    paintStock();
+    if(msg){ msg.style.color='#7fe0a3'; msg.textContent=(dup?'اتضاف على الصنف الموجود.':'اتضاف للمخزن — تطبيق المحل هيشوفه.'); setTimeout(function(){ msg.textContent=''; },2200); }
+    return;
+  }
+  var item={id:stockNewId(),name:name,qty:qty,cost:cost,price:price};
   J.stock=stockList().concat([item]);
   [n,q,c,p].forEach(function(el){ if(el) el.value=''; });
   stockSave().then(function(){ if(msg){ msg.style.color='#7fe0a3'; msg.textContent='اتضاف.'; setTimeout(function(){ msg.textContent=''; },1600); } });
@@ -4180,6 +4397,16 @@ function init(){
   if(stkSync) stkSync.addEventListener('click',stockSync);
   var stkAdd=document.getElementById('ymStockAdd');
   if(stkAdd) stkAdd.addEventListener('click',stockAdd);
+  var stkS=document.getElementById('ymStockSearch');
+  if(stkS) stkS.addEventListener('input',function(){ STOCK_Q=String(stkS.value||'').trim(); paintStock(); });
+  var stkSX=document.getElementById('ymStockSearchClear');
+  if(stkSX) stkSX.addEventListener('click',function(){ STOCK_Q=''; if(stkS) stkS.value=''; paintStock(); });
+  var stkES=document.getElementById('ymStockEditSave');
+  if(stkES) stkES.addEventListener('click',stockEditSave);
+  var stkEX=document.getElementById('ymStockEditX');
+  if(stkEX) stkEX.addEventListener('click',closeStockEdit);
+  var stkED=document.getElementById('ymStockEditDel');
+  if(stkED) stkED.addEventListener('click',stockEditDel);
   var opX=document.getElementById('ymOpSearchX');
   if(opX){
     opX.addEventListener('click',function(){ OPS_Q=''; var s=document.getElementById('ymOpSearch'); if(s) s.value=''; paintOps(DAY||todayIso()); });
