@@ -719,7 +719,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-12b';
+var BUILD='2026-12-12c';
 var CAP_WALLETS_OPEN=false, EXP_OPEN=false;
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, SERVER_SRC=false, LEDGER=null;
 var OUT_KIND='shop', WIZ={step:1,vals:{},wTotal:null,wOpen:false}, WIZ_STEPS=4;
@@ -1585,10 +1585,38 @@ function ledgerPaidFor(iso){
 
 /* ---------- فتح / إنشاء كلمة السر ---------- */
 function authRec(){ try{ return JSON.parse(localStorage.getItem(LS_AUTH)||'null'); }catch(e){ return null; } }
+function recFrom(raw){ if(!raw) return null; try{ var r=JSON.parse(raw); return (r&&r.ct&&r.salt&&r.iv)?r:null; }catch(e){ return null; } }
+/* فيه يومية مشفّرة على الجهاز؟ (الحالية، أو النسخة اللي قبلها) — من غير أي مسح */
+function localRec(){
+  var a=null,b=null;
+  try{ a=localStorage.getItem(LS_J); }catch(e){}
+  var r=recFrom(a); if(r) return {rec:r,src:'j'};
+  try{ b=localStorage.getItem(LS_PREV); }catch(e){}
+  var r2=recFrom(b); if(r2) return {rec:r2,src:'prev'};
+  return null;
+}
+/* يصلّح علامة كلمة السر بعد ما اليومية تتفتح — عشان المرة الجاية تدخل عادي */
+function repairAuth(){
+  try{
+    var salt=J&&J._saltB64; if(!salt||!PIN) return;
+    checkOf(PIN,salt).then(function(chk){
+      try{ localStorage.setItem(LS_AUTH,JSON.stringify({v:1,salt:salt,chk:chk,at:Date.now()})); }catch(e){}
+    }).catch(function(){});
+  }catch(e){}
+}
 function lockScreen(){
   var box=document.getElementById('ymLockBody');
   document.getElementById('ymLockErr').textContent='';
-  if(!authRec()){
+  var savedRec=localRec();
+  if(!authRec() && savedRec){
+    box.innerHTML='<h2>فيه يومية محفوظة هنا</h2><p>اكتب كلمة السر اللي كنت بتفتح بيها اليومية.</p>'+
+      '<input id="ymP1" class="ym-pin" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="كلمة السر">'+
+      '<button class="ym-btn" id="ymOpenSaved" type="button">افتح</button>'+
+      '<div class="ym-note-line">مفيش حاجة هتتمسح. لو الكلمة غلط، اليومية زي ما هي.</div>';
+    document.getElementById('ymOpenSaved').addEventListener('click', openSaved);
+    var ps=document.getElementById('ymP1');
+    if(ps){ ps.addEventListener('keydown',function(ev){ if(ev.key==='Enter') openSaved(); }); ps.focus(); }
+  } else if(!authRec()){
     box.innerHTML='<h2>اعمل كلمة سر</h2><p>اليومية دي بتاعتك لوحدك. اختار كلمة سر تحفظها.</p>'+
       '<input id="ymP1" class="ym-pin" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="كلمة السر">'+
       '<div style="height:10px"></div>'+
@@ -1688,6 +1716,7 @@ function createPin(){
   var err=document.getElementById('ymLockErr');
   var p1=(a&&a.value||'').trim(), p2=(b&&b.value||'').trim();
   err.textContent='';
+  if(localRec()){ err.textContent='فيه يومية محفوظة هنا — اكتب كلمة سرها، مش كلمة جديدة.'; lockScreen(); return; }
   if(p1.length<4){ err.textContent='كلمة السر ٤ حروف على الأقل'; return; }
   if(p1!==p2){ err.textContent='الكلمتين مش زي بعض'; return; }
   var salt=b64(rnd(16));
@@ -1704,7 +1733,11 @@ function openWithPin(){
   var rec=authRec();
   if(!rec){ lockScreen(); return; }
   checkOf(pin,rec.salt).then(function(chk){
-    if(chk!==rec.chk){ err.textContent='كلمة السر غلط، جرّب تاني'; if(a){ a.value=''; a.focus(); } return; }
+    if(chk!==rec.chk){
+      /* العلامة مش مطابقة — بنجرّب نفكّ اليومية نفسها قبل ما نرفض الكلمة */
+      if(localRec()){ openLocal(pin,'كلمة السر غلط، جرّب تاني'); return; }
+      err.textContent='كلمة السر غلط، جرّب تاني'; if(a){ a.value=''; a.focus(); } return;
+    }
     unlockWith(pin,false);
   });
 }
@@ -1756,19 +1789,29 @@ function afterOpen(pin){
   try{ bkPersist().then(function(){ try{ bkPaint(); }catch(e){} }); }catch(e){}
   try{ setTimeout(function(){ bkAuto(); },2000); }catch(e){}
 }
-function openLocal(pin){
-  var jrec=null;
-  try{ jrec=JSON.parse(localStorage.getItem(LS_J)||'null'); }catch(e){}
+function openSaved(){
+  var a=document.getElementById('ymP1'), err=document.getElementById('ymLockErr');
+  var pin=(a&&a.value||'').trim();
+  if(err) err.textContent='';
+  if(!pin){ if(err) err.textContent='اكتب كلمة السر'; return; }
+  unlockWith(pin,false);
+}
+function openLocal(pin,wrongMsg){
+  PIN=pin;
+  var pick=localRec();
+  var jrec=pick?pick.rec:null;
   var saltB64=jrec&&jrec.salt?jrec.salt:b64(rnd(16));
   return derive(pin,unb64(saltB64)).then(function(key){
     KEY=key;
-    if(!jrec){ J=blankJournal(); J._saltB64=saltB64; migrateJournal(); return saveJournal(); }
+    if(!jrec){ J=blankJournal(); J._saltB64=saltB64; migrateJournal(); return saveJournal().then(repairAuth); }
     return crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(jrec.iv)},key,unb64(jrec.ct)).then(function(buf){
       var d=JSON.parse(new TextDecoder().decode(buf));
       d._saltB64=saltB64;
       J=d;
       if(!J.channels){ J.channels=blankJournal().channels; }
       migrateJournal();
+      /* اليومية تتكتب في مكانها المعتاد، والنسخة اللي قبلها تتساب زي ما هي */
+      return saveJournal().then(repairAuth);
     },function(){
       J=null; KEY=null;
       throw new Error('decrypt');
@@ -1778,12 +1821,16 @@ function openLocal(pin){
     afterOpen(pin);
   }).catch(function(e){
     var err=document.getElementById('ymLockErr');
-    if(err) err.textContent='مش قادر أفتح اليومية. جرّب تاني.';
+    if(err) err.textContent=wrongMsg||'مش قادر أفتح اليومية. جرّب تاني.';
   });
 }
 function unlockWith(pin,fresh){
   PIN=pin;
   return loadServerJournal(pin).then(function(srv){
+    var lr=localRec();
+    var sAt=Number(srv.rec&&srv.rec.at)||0, lAt=(lr&&Number(lr.rec.at))||0;
+    /* نسخة السيرفر تسبق المحلي بس لو مفيش محلي، أو السيرفر أحدث منه فعلاً */
+    if(lr && !(sAt&&lAt&&sAt>lAt)) throw new Error('local_newer');
     var prev=null;
     try{ prev=localStorage.getItem(LS_J); }catch(e){}
     if(prev){ try{ localStorage.setItem(LS_PREV, prev); }catch(e){} }
