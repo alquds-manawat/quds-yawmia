@@ -816,7 +816,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-12o';
+var BUILD='2026-12-12p';
 var CAP_WALLETS_OPEN=false, EXP_OPEN=false;
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, OP_PICK_OPEN=false, SERVER_SRC=false, LEDGER=null;
 var OUT_KIND='shop', WIZ={step:1,vals:{},wTotal:null,wOpen:false}, WIZ_STEPS=4;
@@ -3845,30 +3845,11 @@ function paintOpsSearchInfo(shown,total,q){
 var LS_OPW='ym_op_wallet_v1';
 function opWalletSaved(){ try{ return localStorage.getItem(LS_OPW)||null; }catch(e){ return null; } }
 function opWalletSave(k){ try{ if(k) localStorage.setItem(LS_OPW,k); }catch(e){} }
-/* رصيد المحفظة: آخر رقم جاي من التطبيق القديم + العمليات اللي اتسجلت هنا (القديم مابيعرفهاش) */
-function walletSnap(w){
-  var num=fbDigits(w&&w.number), o=J&&J.oldApp;
-  if(!num||!o||!o.wallets) return null;
-  var v=o.wallets[num];
-  if(v==null||v==='') return null;
-  var n=Number(v);
-  return isFinite(n)?n:null;
-}
-function walletOwnDelta(w){
-  if(!w) return 0;
-  var k=wKey(w.id), tot=0;
-  Object.keys((J&&J.days)||{}).forEach(function(dk){
-    (((J.days[dk]||{}).ops)||[]).forEach(function(o){
-      if(!o||o.src==='old'||o.wallet!==k) return;
-      tot+=(o.kind==='withdraw'?(Number(o.paid)||0):-(Number(o.transferred)||0));
-    });
-  });
-  return tot;
-}
+/* رصيد المحفظة = نفس الرصيد اللي التطبيق بيحسبه لكل مكان (النقدية/المحافظ) —
+   الرصيد اللي كتبه + الحركات لحد دلوقتي. نفس الرقم اللي في كارت المحافظ في الإعدادات. */
 function walletBalNow(w){
-  var s=walletSnap(w);
-  if(s==null) return null;
-  return s+walletOwnDelta(w);
+  if(!w) return null;
+  return currentCash(wKey(w.id));
 }
 function paintOpBalance(){
   var ws=activeWallets(), w=null, i;
@@ -3883,7 +3864,7 @@ function paintOpBalance(){
   if(sub) sub.textContent=num||'مفيش رقم محفظة متسجل';
   var note=document.getElementById('ymOpBalNote');
   if(note){
-    note.textContent=(w&&b==null)?'رصيد المحفظة دي لسه مش متسجل هنا — بيتجاب من التطبيق القديم أول ما يتزامن.':'';
+    note.textContent=w?'':'مفيش محفظة متسجلة. ضيف محفظتك من الإعدادات الأول.';
   }
   var fld=document.getElementById('ymOpWalletField');
   if(fld) fld.value=w?walletLabel(w):'';
