@@ -525,6 +525,13 @@ html,body{margin:0;min-height:100%;background:#0f1722}
         <div class="ym-note-line" id="ymBkMsg"></div>
       </div>
       <div class="ym-card">
+        <div class="ym-card-title">فتح بالبصمة</div>
+        <div class="ym-note-line" id="ymBioStatus"></div>
+        <button id="ymBioArm" class="ym-btn-ghost" type="button">شغّل فتح اليومية بالبصمة</button>
+        <button id="ymBioOff" class="ym-btn-ghost" type="button" hidden>شيل البصمة من التليفون ده</button>
+        <div class="ym-note-line" id="ymBioMsg"></div>
+      </div>
+      <div class="ym-card">
         <div class="ym-card-title">كلمة السر</div>
         <button id="ymPassBtn" class="ym-btn-ghost" type="button">غيّر كلمة السر</button>
         <div id="ymPassForm" hidden>
@@ -719,7 +726,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-12c';
+var BUILD='2026-12-12e';
 var CAP_WALLETS_OPEN=false, EXP_OPEN=false;
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, SERVER_SRC=false, LEDGER=null;
 var OUT_KIND='shop', WIZ={step:1,vals:{},wTotal:null,wOpen:false}, WIZ_STEPS=4;
@@ -1479,6 +1486,203 @@ function bkAuto(){
     if(r&&m){ m.style.color='#7fe0a3'; m.textContent='اتعملت نسخة احتياطية لوحدها ('+bkWhen(r.at)+') ونزلت في ملفات التليفون.'; }
   }).catch(function(){});
 }
+/* ---------- فتح بالبصمة (WebAuthn + PRF) — نفس اللي في الدفتر ---------- */
+var BIO_KEY='ym_bio_v1', BIO_PWC='ym_bio_pwchk', BIO_INFO='quds-yawmia-bio-v1', BIO_SKIP='ym_bio_skip';
+var BIO_PASS=null;
+function bioB64(u8){ var s='',i; for(i=0;i<u8.length;i++){ s+=String.fromCharCode(u8[i]); } return btoa(s); }
+function bioUnb64(str){ var bin=atob(String(str||'')), i, u=new Uint8Array(bin.length); for(i=0;i<bin.length;i++){ u[i]=bin.charCodeAt(i); } return u; }
+function bioRand(n){ return crypto.getRandomValues(new Uint8Array(n)); }
+function bioApiOk(){
+  return !!(window.PublicKeyCredential && navigator.credentials && navigator.credentials.create
+            && navigator.credentials.get && crypto.subtle && crypto.subtle.deriveKey);
+}
+var _bioUv=null;
+function bioUvOk(){
+  if(_bioUv) return _bioUv;
+  _bioUv = (function(){
+    try{
+      if(!window.PublicKeyCredential || !PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable) return Promise.resolve(false);
+      return PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().catch(function(){ return false; });
+    }catch(e){ return Promise.resolve(false); }
+  })();
+  return _bioUv;
+}
+function bioRead(){ try{ return JSON.parse(localStorage.getItem(BIO_KEY)||'null'); }catch(e){ return null; } }
+function bioSave(o){ try{ localStorage.setItem(BIO_KEY, JSON.stringify(o)); return true; }catch(e){ return false; } }
+function bioClear(){ try{ localStorage.removeItem(BIO_KEY); localStorage.removeItem(BIO_PWC); }catch(e){} }
+function bioPrf(ext){
+  try{
+    var p = ext && ext.prf;
+    if(!p || !p.results || !p.results.first) return null;
+    return new Uint8Array(p.results.first);
+  }catch(e){ return null; }
+}
+function bioWrapKey(prfBytes, saltBytes){
+  return crypto.subtle.importKey('raw', prfBytes, 'HKDF', false, ['deriveKey']).then(function(km){
+    return crypto.subtle.deriveKey(
+      { name:'HKDF', hash:'SHA-256', salt: saltBytes, info: new TextEncoder().encode(BIO_INFO) },
+      km, { name:'AES-GCM', length:256 }, false, ['encrypt','decrypt']);
+  });
+}
+function bioPwCheck(pass, saltB64){
+  var salt = bioUnb64(saltB64), msg = new TextEncoder().encode(String(pass));
+  var buf = new Uint8Array(salt.length + msg.length);
+  buf.set(salt, 0); buf.set(msg, salt.length);
+  return crypto.subtle.digest('SHA-256', buf).then(function(d){ return bioB64(new Uint8Array(d)); });
+}
+function bioAssert(credIdBytes, prfSaltBytes){
+  return navigator.credentials.get({ publicKey:{
+    challenge: bioRand(32),
+    allowCredentials: [{ type:'public-key', id: credIdBytes }],
+    userVerification: 'required',
+    timeout: 60000,
+    extensions: { prf:{ eval:{ first: prfSaltBytes } } }
+  }}).then(function(res){
+    var prf = bioPrf(res && res.getClientExtensionResults && res.getClientExtensionResults());
+    if(!prf) throw new Error('no-prf');
+    return prf;
+  });
+}
+function bioUnwrap(prf, blob){
+  return bioWrapKey(prf, bioUnb64(blob.hkdfSalt)).then(function(key){
+    return crypto.subtle.decrypt({ name:'AES-GCM', iv: bioUnb64(blob.iv) }, key, bioUnb64(blob.ct));
+  }).then(function(buf){ return new TextDecoder().decode(buf); });
+}
+function bioArm(pass){
+  if(!bioApiOk()) throw new Error('unsupported');
+  var prfSalt = bioRand(32), hkdfSalt = bioRand(32), iv = bioRand(12);
+  var prev = bioRead();
+  var uid = (prev && prev.uid) ? bioUnb64(prev.uid) : bioRand(16);
+  return navigator.credentials.create({ publicKey:{
+    challenge: bioRand(32),
+    rp: { name: 'يومية المحل' },
+    user: { id: uid, name: 'yawmia', displayName: 'يومية المحل' },
+    pubKeyCredParams: [{ type:'public-key', alg:-7 }, { type:'public-key', alg:-257 }],
+    authenticatorSelection: { authenticatorAttachment:'platform', residentKey:'preferred', userVerification:'required' },
+    attestation: 'none',
+    timeout: 60000,
+    extensions: { prf:{ eval:{ first: prfSalt } } }
+  }}).then(function(cred){
+    if(!cred || !cred.rawId) throw new Error('no-cred');
+    var credId = new Uint8Array(cred.rawId);
+    var prf = bioPrf(cred.getClientExtensionResults && cred.getClientExtensionResults());
+    return (prf ? Promise.resolve(prf) : bioAssert(credId, prfSalt)).then(function(p){
+      return bioWrapKey(p, hkdfSalt).then(function(key){
+        return crypto.subtle.encrypt({ name:'AES-GCM', iv: iv }, key, new TextEncoder().encode(String(pass)));
+      }).then(function(ct){
+        var pwSalt = bioRand(16);
+        return bioPwCheck(pass, bioB64(pwSalt)).then(function(chk){
+          return { v:1, credId: bioB64(credId), prfSalt: bioB64(prfSalt), hkdfSalt: bioB64(hkdfSalt),
+                   iv: bioB64(iv), ct: bioB64(new Uint8Array(ct)), uid: bioB64(uid),
+                   pwSalt: bioB64(pwSalt), at: Date.now(), chk: chk, prf: p };
+        });
+      });
+    });
+  }).then(function(built){
+    /* فحص ذاتي: نفك اللي هنخزنه ونشوف الكلمة رجعت زي ما هي */
+    return bioUnwrap(built.prf, built).then(function(back){
+      if(back !== String(pass)) throw new Error('self-check');
+      return built;
+    });
+  }).then(function(built){
+    var rec={v:built.v,credId:built.credId,prfSalt:built.prfSalt,hkdfSalt:built.hkdfSalt,iv:built.iv,ct:built.ct,uid:built.uid,pwSalt:built.pwSalt,at:built.at};
+    if(!bioSave(rec)) throw new Error('store');
+    try{ localStorage.setItem(BIO_PWC, built.chk); }catch(e){}
+    return rec;
+  });
+}
+function bioUnlock(){
+  var blob = bioRead();
+  if(!blob){ bioPaintLock(); return; }
+  var btn=document.getElementById('ymBioBtn'); if(btn){ btn.disabled=true; }
+  var err=document.getElementById('ymLockErr'); if(err) err.textContent='';
+  bioAssert(bioUnb64(blob.credId), bioUnb64(blob.prfSalt)).then(function(prf){
+    return bioUnwrap(prf, blob);
+  }).then(function(pass){
+    BIO_PASS = pass;
+    return unlockWith(pass,false);
+  }).then(function(){}, function(e){
+    if(!err) return;
+    if(e && e.name==='NotAllowedError'){ err.textContent='البصمة اتلغت. جرّب تاني، أو اكتب كلمة السر.'; }
+    else if(e && (e.message==='no-prf'||e.name==='NotSupportedError')){ err.textContent='البصمة مش راجعة من التليفون ده. اكتب كلمة السر.'; }
+    else { err.textContent='البصمة مامشيتش. اكتب كلمة السر.'; }
+  }).then(function(){ if(btn){ btn.disabled=false; } });
+}
+function bioPaintLock(){
+  var box=document.getElementById('ymLockBody'); if(!box) return;
+  var old=document.getElementById('ymBioWrap'); if(old){ old.parentNode.removeChild(old); }
+  if(!bioRead() || !bioApiOk()) return;
+  var p1=document.getElementById('ymP1'); if(!p1) return;
+  var wrap=document.createElement('div'); wrap.id='ymBioWrap';
+  wrap.innerHTML='<div style="height:10px"></div><button class="ym-btn" id="ymBioBtn" type="button">افتح بالبصمة</button>'+
+    '<div class="ym-note-line">أو اكتب كلمة السر تحت</div>';
+  p1.parentNode.insertBefore(wrap,p1);
+  document.getElementById('ymBioBtn').addEventListener('click',bioUnlock);
+  var once=function(ev){
+    if(ev && ev.target && ev.target.tagName==='INPUT') return;
+    box.removeEventListener('pointerdown',once);
+    bioUnlock();
+  };
+  box.addEventListener('pointerdown',once);
+}
+function bioPaint(){
+  var st=document.getElementById('ymBioStatus'), on=document.getElementById('ymBioArm'), off=document.getElementById('ymBioOff');
+  if(!st||!on||!off) return;
+  var armed=!!bioRead(), ok=bioApiOk();
+  on.hidden = armed || !ok;
+  off.hidden = !armed;
+  if(!ok){ st.textContent='المتصفح ده مش بيدعم الفتح بالبصمة.'; return; }
+  if(armed){ st.textContent='الفتح بالبصمة شغال على التليفون ده. كلمة السر بديل وقت ما تحتاجها.'; return; }
+  bioUvOk().then(function(uv){
+    on.hidden = !uv;
+    st.textContent = uv ? 'افتح اليومية بالبصمة/الوش من غير ما تكتب كلمة السر كل مرة.' : 'التليفون ده مش مسجّل عليه بصمة للفتح من المتصفح.';
+  });
+}
+function bioGo(){
+  var msg=document.getElementById('ymBioBMsg');
+  if(!PIN){ if(msg) msg.textContent='افتح اليومية بكلمة السر الأول.'; return; }
+  if(!bioApiOk()){ if(msg) msg.textContent='المتصفح ده مش بيدعم البصمة.'; return; }
+  if(msg){ msg.style.color=''; msg.textContent='بص على حساس البصمة.'; }
+  Promise.resolve().then(function(){ return bioArm(PIN); }).then(function(){
+    if(msg){ msg.style.color='#7fe0a3'; msg.textContent='تم. من المرة الجاية افتح بالبصمة.'; }
+    bioPaint(); bioPaintLock();
+    setTimeout(function(){ hideBioBanner(); },1800);
+  }, function(e){
+    if(!msg) return;
+    if(e && e.name==='NotAllowedError'){ msg.textContent='ماحصلش تأكيد البصمة. جرّب تاني وقت ما تحب.'; }
+    else if(e && (e.message==='no-prf'||e.message==='unsupported'||e.name==='NotSupportedError')){ msg.textContent='التليفون أو المتصفح ده مش بيرجّع مفتاح البصمة اللي محتاجينه، فسيبنا كلمة السر زي ما هي.'; }
+    else { msg.textContent='مامشيتش. جرّب تاني وقت ما تحب.'; }
+  });
+}
+function hideBioBanner(){ var b=document.getElementById('ymBioBanner'); if(b){ b.hidden=true; } }
+function showBioBanner(){
+  var b=document.getElementById('ymBioBanner');
+  if(!b){
+    b=document.createElement('div'); b.id='ymBioBanner';
+    b.style.cssText='position:fixed;left:10px;right:10px;bottom:70px;z-index:60;background:#12212e;border:1px solid #2b4257;border-radius:14px;padding:12px;box-shadow:0 8px 24px rgba(0,0,0,.45)';
+    b.innerHTML='<div style="font-size:13.5px;color:#cfe0ee;line-height:1.7;margin-bottom:10px">تحب تفتح اليومية بالبصمة من غير كلمة سر كل مرة؟</div>'+
+      '<button id="ymBioGo" class="ym-btn" type="button" style="width:100%">شغّل فتح البصمة</button>'+
+      '<div style="height:8px"></div>'+
+      '<button id="ymBioLater" class="ym-btn-ghost" type="button" style="width:100%">مش دلوقتي</button>'+
+      '<div id="ymBioBMsg" class="ym-note-line"></div>';
+    document.body.appendChild(b);
+    document.getElementById('ymBioGo').addEventListener('click',bioGo);
+    document.getElementById('ymBioLater').addEventListener('click',function(){ try{ localStorage.setItem(BIO_SKIP,'1'); }catch(e){} hideBioBanner(); });
+  }
+  b.hidden=false;
+}
+function bioAfterUnlock(){
+  try{ bioPaint(); }catch(e){}
+  if(bioRead() || !bioApiOk() || !PIN){ hideBioBanner(); return; }
+  try{ if(localStorage.getItem(BIO_SKIP)==='1'){ hideBioBanner(); return; } }catch(e){}
+  bioUvOk().then(function(ok){ if(ok) showBioBanner(); else hideBioBanner(); });
+}
+function bioOff(){
+  if(!confirm('تشيل فتح البصمة من التليفون ده؟ كلمة السر هتفضل زي ما هي.')) return;
+  bioClear();
+  bioPaint(); bioPaintLock();
+  var m=document.getElementById('ymBioMsg'); if(m){ m.style.color='#7fe0a3'; m.textContent='اتشالت. هتفتح بكلمة السر من دلوقتي.'; }
+}
 function bkPersist(){
   try{
     if(!navigator.storage||!navigator.storage.persist) return Promise.resolve(false);
@@ -1683,6 +1887,7 @@ function lockScreen(){
       fr.readAsText(f);
     });
   }
+  try{ bioPaintLock(); }catch(e){}
 }
 function lockRestore(rec){
   var err=document.getElementById('ymLockErr');
@@ -1787,6 +1992,7 @@ function afterOpen(pin){
   showApp();
   try{ awagelRead(false); }catch(e){}
   try{ bkPersist().then(function(){ try{ bkPaint(); }catch(e){} }); }catch(e){}
+  try{ bioAfterUnlock(); }catch(e){}
   try{ setTimeout(function(){ bkAuto(); },2000); }catch(e){}
 }
 function openSaved(){
@@ -3028,7 +3234,7 @@ function view(v){
   if(VIEW==='cap') paintCap();
   else if(VIEW==='awagel'){ paintAwagel(); awagelRead(false); }
   else paintDay();
-  if(VIEW==='set'){ try{ bkPaint(); }catch(e){} }
+  if(VIEW==='set'){ try{ bkPaint(); }catch(e){} try{ bioPaint(); }catch(e){} }
 }
 function setType(t){
   ADD_TYPE=t;
@@ -3744,6 +3950,22 @@ function init(){
       else { msg.style.color='#ff9b9b'; msg.textContent='مفيش يومية محفوظة أنسخها.'; }
     }).catch(function(){ if(msg){ msg.style.color='#ff9b9b'; msg.textContent='مش قادر أعمل نسخة دلوقتي.'; } });
   });
+  document.getElementById('ymBioArm').addEventListener('click',function(){
+    var m=document.getElementById('ymBioMsg');
+    if(!PIN){ if(m) m.textContent='افتح اليومية بكلمة السر الأول.'; return; }
+    if(!bioApiOk()){ if(m) m.textContent='المتصفح ده مش بيدعم البصمة.'; return; }
+    if(m){ m.style.color=''; m.textContent='بص على حساس البصمة.'; }
+    Promise.resolve().then(function(){ return bioArm(PIN); }).then(function(){
+      if(m){ m.style.color='#7fe0a3'; m.textContent='اتفعّلت. المرة الجاية افتح بالبصمة.'; }
+      bioPaint(); bioPaintLock(); hideBioBanner();
+    }, function(e){
+      if(!m) return;
+      if(e && e.name==='NotAllowedError'){ m.textContent='اتلغت. جرّب تاني.'; }
+      else if(e && (e.message==='no-prf'||e.message==='unsupported'||e.name==='NotSupportedError')){ m.textContent='التليفون أو المتصفح ده مش بيرجّع مفتاح البصمة اللي محتاجينه.'; }
+      else { m.textContent='مامشيتش. جرّب تاني.'; }
+    });
+  });
+  document.getElementById('ymBioOff').addEventListener('click',bioOff);
   document.getElementById('ymImportBtn').addEventListener('click',function(){ document.getElementById('ymImportFile').click(); });
   document.getElementById('ymImportFile').addEventListener('change',function(ev){
     var f=ev.target.files&&ev.target.files[0]; if(!f) return;
