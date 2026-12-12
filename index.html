@@ -790,7 +790,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-12m';
+var BUILD='2026-12-12n';
 var CAP_WALLETS_OPEN=false, EXP_OPEN=false;
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, SERVER_SRC=false, LEDGER=null;
 var OUT_KIND='shop', WIZ={step:1,vals:{},wTotal:null,wOpen:false}, WIZ_STEPS=4;
@@ -3622,7 +3622,14 @@ function stockWrite(key,vals,del){
       if(stockKey({id:x.id,name:x.name})===key){ idx=i; break; }
     }
     if(idx<0) return 'missing';
-    if(del){ inv.splice(idx,1); }
+    if(del){
+      var gone=String(inv[idx].name||'').trim().toLowerCase();
+      if(gone){
+        if(!Array.isArray(s.invDeleted)) s.invDeleted=[];
+        if(s.invDeleted.indexOf(gone)<0) s.invDeleted.push(gone);
+      }
+      inv.splice(idx,1);
+    }
     else {
       var t=inv[idx];
       if(!t.id) t.id=stockNewId();
@@ -3631,6 +3638,8 @@ function stockWrite(key,vals,del){
         if(vals.cost!=null) t.cost=vals.cost;
         if(vals.price!=null) t.price=vals.price;
       }
+      /* علامة إن الصنف ده اتعدّل بإيدك — مزامنة التطبيق القديم متغطيهوش */
+      t.localEdit=Date.now();
     }
     try{ localStorage.setItem(PS_KEY,JSON.stringify(s)); }catch(e){ return 'quota'; }
     return 'ok';
@@ -3691,10 +3700,13 @@ function stockUpsertAll(rows){
   if(s){
     var byName={}, added=0, updated=0;
     s.inventory.forEach(function(it){ if(it&&typeof it==='object') byName[String(it.name||'').trim().toLowerCase()]=it; });
+    var goneList=Array.isArray(s.invDeleted)?s.invDeleted:[];
     rows.forEach(function(x){
       var nm=String(x.name||'').trim();
       if(!nm) return;
-      var k=nm.toLowerCase(), cur=byName[k];
+      var k=nm.toLowerCase();
+      if(goneList.indexOf(k)>=0) return;
+      var cur=byName[k];
       if(cur){
         if(Number(cur.qty)!==Number(x.qty)||Number(cur.cost)!==Number(x.cost)){ cur.qty=Number(x.qty)||0; cur.cost=Number(x.cost)||0; updated++; }
       } else {
@@ -3775,9 +3787,9 @@ function stockAdd(){
     s.inventory.forEach(function(it){ if(it&&typeof it==='object'&&String(it.name||'').trim().toLowerCase()===name.toLowerCase()) dup=it; });
     if(dup){
       dup.qty=(Number(dup.qty)||0)+qty;
-      dup.cost=cost; dup.price=price;
+      dup.cost=cost; dup.price=price; dup.localEdit=Date.now();
     } else {
-      s.inventory.push({id:stockNewId(),name:name,price:price,cost:cost,qty:qty});
+      s.inventory.push({id:stockNewId(),name:name,price:price,cost:cost,qty:qty,localEdit:Date.now()});
     }
     try{ localStorage.setItem(PS_KEY,JSON.stringify(s)); }catch(e){
       if(msg){ msg.style.color='#ff9b9b'; msg.textContent='مساحة التليفون مليانة، مش قادر أحفظ.'; }
