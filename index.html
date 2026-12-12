@@ -422,14 +422,14 @@ html,body{margin:0;min-height:100%;background:#0f1722}
         <button class="ym-nav" id="ymNextS" type="button" aria-label="اليوم اللي بعده">‹</button>
       </div>
       <div class="ym-note-line" id="ymSalesClosed" hidden></div>
-      <div class="ym-card">
-        <div class="ym-card-title">ملخص السحب والإيداع</div>
-        <div id="ymOpsSum"></div>
-      </div>
       <div class="ym-card ym-balcard">
         <div class="ym-bal-title" id="ymOpBalTitle">الرصيد الحالي — محفظة الكاش</div>
         <div class="ym-bal-amount"><b id="ymOpBalVal">—</b><span>ج.م</span></div>
         <div class="ym-bal-sub" id="ymOpBalSub"></div>
+      </div>
+      <div class="ym-card">
+        <div class="ym-card-title">ملخص السحب والإيداع</div>
+        <div id="ymOpsSum"></div>
       </div>
       <div class="ym-card">
         <div class="ym-card-title">عمليات المحل (من تقرير اليوم)</div>
@@ -816,7 +816,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-12p';
+var BUILD='2026-12-12q';
 var CAP_WALLETS_OPEN=false, EXP_OPEN=false;
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, OP_PICK_OPEN=false, SERVER_SRC=false, LEDGER=null;
 var OUT_KIND='shop', WIZ={step:1,vals:{},wTotal:null,wOpen:false}, WIZ_STEPS=4;
