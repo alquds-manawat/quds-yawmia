@@ -891,7 +891,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-13f';
+var BUILD='2026-12-13g';
 var CAP_WALLETS_OPEN=false, EXP_OPEN=false;
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, OP_PICK_OPEN=false, SERVER_SRC=false, LEDGER=null;
 var OUT_KIND='shop', GOODS_FLAG=false, EXP_STATE='paid', WIZ={step:1,vals:{},wTotal:null,wOpen:false}, WIZ_STEPS=4;
@@ -2762,9 +2762,10 @@ function monthExp(ym){
   return {total:t,by:by,count:n};
 }
 function monthProfit(ym){
-  var t=0;
-  monthDayKeys(ym).forEach(function(iso){ t+=profitOfDay(iso); });
-  if(String(BASE_UNTIL).indexOf(String(ym))===0) t+=profitBase();
+  /* أيام 1–9 ديسمبر أرباحها داخلة جوه profitBase، فما تتجمعش تاني من اليومية */
+  var t=0, base=(String(BASE_UNTIL).indexOf(String(ym))===0);
+  monthDayKeys(ym).forEach(function(iso){ if(base&&inBase(iso)) return; t+=profitOfDay(iso); });
+  if(base) t+=profitBase();
   return t;
 }
 function expAccAll(){ var t=0; Object.keys((J&&J.days)||{}).forEach(function(k){ t+=expDayTotal(k); }); return t; }
