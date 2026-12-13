@@ -879,7 +879,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-12z';
+var BUILD='2026-12-13a';
 var CAP_WALLETS_OPEN=false, EXP_OPEN=false;
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, OP_PICK_OPEN=false, SERVER_SRC=false, LEDGER=null;
 var OUT_KIND='shop', WIZ={step:1,vals:{},wTotal:null,wOpen:false}, WIZ_STEPS=4;
@@ -2772,6 +2772,31 @@ function expPaintChips(){
     sel.innerHTML=leaf.map(function(c){ return '<option value="'+esc(c.id)+'"'+(c.id===MEXP_CH?' selected':'')+'>'+esc(c.label)+'</option>'; }).join('');
   }
 }
+/* ---------- اللي على صاحب المحل نفسه في دفتر الأواجل ---------- */
+var LS_SELF='ym_ledger_self_v1';
+var LEDGER_FEED='https://alquds-manawat.github.io/quds-daftar-k7p2/data-c6dc6d2a0f7a6114d12628633b510e86e3da05f9.json';
+var SELF_NAMES=['احمد ابراهيم','أحمد إبراهيم'];
+function normAr(s){
+  return String(s||'').replace(/[\u0623\u0625\u0622\u0627]/g,'\u0627').replace(/[\u0649\u064A]/g,'\u064A').replace(/[\u0629\u0647]/g,'\u0647')
+    .replace(/[\u064B-\u0652\u0640]/g,'').replace(/\s+/g,'');
+}
+function selfDueCache(){ try{ return JSON.parse(localStorage.getItem(LS_SELF)||'null'); }catch(e){ return null; } }
+function selfDue(){ var c=selfDueCache(); if(!c||c.remaining==null) return null; var v=Number(c.remaining); return isFinite(v)?v:null; }
+function selfDueWhen(){ var c=selfDueCache(); if(!c||!c.at) return ''; var t=new Date(Number(c.at)); return ('0'+t.getHours()).slice(-2)+':'+('0'+t.getMinutes()).slice(-2); }
+function fetchSelfDue(force){
+  var c=selfDueCache();
+  if(!force && c && (Date.now()-(Number(c.at)||0))<10*60*1000) return Promise.resolve(c);
+  return fetch(LEDGER_FEED+'?cb='+Date.now(),{cache:'no-store'}).then(function(r){ return r.json(); }).then(function(j){
+    var ps=(j&&j.people)||[], hit=null;
+    for(var i=0;i<ps.length;i++){
+      for(var k=0;k<SELF_NAMES.length;k++){ if(normAr(ps[i].name)===normAr(SELF_NAMES[k])){ hit=ps[i]; break; } }
+      if(hit) break;
+    }
+    var rec={remaining:(hit?(Number(hit.remaining)||0):0),name:(hit?hit.name:''),found:!!hit,at:Date.now()};
+    try{ localStorage.setItem(LS_SELF,JSON.stringify(rec)); }catch(e){}
+    return rec;
+  }).catch(function(){ var c2=selfDueCache(); return c2||{remaining:null,found:false,at:0,err:true}; });
+}
 /* ---------- توزيع الأرباح ---------- */
 var PAY_HIS='cash', PAY_MAL='cash';
 function payList(){ return ((J&&J.payouts)||[]).slice(); }
@@ -2779,23 +2804,41 @@ function payTotalAll(){ var t=0; payList().forEach(function(p){ t+=Number(p.amou
 function payTotalBefore(iso){ var t=0; payList().forEach(function(p){ var d=String(p.day||''); if(d&&d<iso) t+=Number(p.amount)||0; }); return t; }
 function payTotalDay(iso){ var t=0; payList().forEach(function(p){ if(String(p.day||'')===iso) t+=Number(p.amount)||0; }); return t; }
 function unpaidProfit(){ var v=profitAccAll(); return v>0.5?Math.round(v*100)/100:0; }
+function payCalc(){
+  var P=unpaidProfit();
+  var H=Math.round(P/2*100)/100, M=Math.round((P-H)*100)/100;
+  var debtIn=document.getElementById('ymPayDebt');
+  var debt=(debtIn?num(debtIn.value):selfDue());
+  if(debt==null||!isFinite(debt)) debt=0;
+  debt=Math.max(0,debt);
+  var settled=Math.min(debt, Math.max(0,H));
+  var take=Math.round((H-settled)*100)/100;
+  var short=Math.round((debt-H)*100)/100;
+  return {P:P,H:H,M:M,debt:debt,settled:settled,take:take,short:(short>0?short:0)};
+}
 function paintPay(){
   var box=document.getElementById('ymPayBox'); if(!box) return;
-  var unpaid=unpaidProfit();
-  var half=Math.round(unpaid/2*100)/100, mal=Math.round((unpaid-half)*100)/100;
-  var h='<div class="ym-row"><span>أرباح لسه ما اتوزعتش</span><b>'+fmtEx(unpaid)+' ج.م</b></div>';
-  h+='<div class="ym-split"><div><span>نصيبك</span><b>'+fmtEx(half)+'</b></div><div><span>أرباح المال</span><b>'+fmtEx(mal)+'</b></div></div>';
-  if(unpaid>0.5){
+  var c=payCalc();
+  var h='';
+  h+='<div class="ym-row"><span>أرباح لسه ما اتوزعتش</span><b>'+fmtEx(c.P)+' ج.م</b></div>';
+  h+='<div class="ym-row"><span>نصيبك (النص)</span><b>'+fmtEx(c.H)+' ج.م</b></div>';
+  h+='<div class="ym-row"><span>− اللي عليك (من الدفتر)</span><input class="ym-input ym-debt" id="ymPayDebt" inputmode="numeric" value="'+(c.debt?fmt(c.debt):'')+'" placeholder="0"></div>';
+  var _w=selfDueWhen();
+  h+='<div class="ym-note-line">الرقم ده بيتقرا من دفتر الأواجل باسم «احمد ابراهيم»'+(selfDue()!=null?(' — آخر قراءة '+(_w||'—')):' — لسه ما اتقراش، وتقدر تكتبه بإيدك')+'. إيجار شقتك داخل في الرقم ده، مش سطر لوحده.</div>';
+  h+='<div class="ym-row strong"><span>= اللي تقبضه</span><b style="color:'+(c.take>0?'#7fe0a3':'#e8b04b')+'">'+fmtEx(c.take)+' ج.م</b></div>';
+  if(c.short>0.5) h+='<div class="ym-note-line" style="color:#e8b04b">نصيبك مش كفاية لللي عليك بـ '+fmtEx(c.short)+' ج.م — الزيادة تفضل عليك في الدفتر.</div>';
+  h+='<div class="ym-split"><div><span>أرباح المال</span><b>'+fmtEx(c.M)+'</b></div><div><span>إجمالي التوزيع</span><b>'+fmtEx(c.P)+'</b></div></div>';
+  if(c.P>0.5){
     var leaf=leafChannels();
-    function opts(sel){ return leaf.map(function(c){ return '<option value="'+esc(c.id)+'"'+(c.id===sel?' selected':'')+'>'+esc(c.label)+'</option>'; }).join(''); }
-    h+='<div class="ym-row"><span>نصيبك يخرج من</span><select id="ymPayHisCh" class="ym-input" style="flex:1 1 auto;width:auto;min-width:0">'+opts(PAY_HIS)+'</select></div>';
+    function opts(sel){ return leaf.map(function(x){ return '<option value="'+esc(x.id)+'"'+(x.id===sel?' selected':'')+'>'+esc(x.label)+'</option>'; }).join(''); }
     h+='<div class="ym-row"><span>أرباح المال تخرج من</span><select id="ymPayMalCh" class="ym-input" style="flex:1 1 auto;width:auto;min-width:0">'+opts(PAY_MAL)+'</select></div>';
-    h+='<button id="ymPayGo" class="ym-btn-ghost" type="button">وزّع الأرباح — '+money(unpaid)+'</button>';
+    h+='<div class="ym-row"><span>نصيبك يخرج من</span><select id="ymPayHisCh" class="ym-input" style="flex:1 1 auto;width:auto;min-width:0">'+opts(PAY_HIS)+'</select></div>';
+    h+='<button id="ymPayGo" class="ym-btn-ghost" type="button">وزّع أرباح '+fmtEx(c.P)+' ج.م</button>';
   } else {
     h+='<div class="ym-note-line">مفيش أرباح لسه ما اتوزعتش. أول ما يبقى فيه مكسب، الزرار يظهر هنا.</div>';
   }
   h+='<div class="ym-note-line" id="ymPayMsg"></div>';
-  h+='<div class="ym-note-line">التوزيع بيسجّل خروج الفلوس من المكان اللي تختاره، والأرباح المتراكمة بترجع صفر عشان الشهر الجديد يبدأ من جديد.</div>';
+  h+='<div class="ym-note-line">أرباح المال ونصيبك اللي هتقبضه بيخرجوا كاش من المكان اللي تختاره. اللي بيتسدد على الأجل ما بيخرجش كاش — بيتخصم من نصيبك، وبتقول للدفتر ينزّل بيه. والأرباح المتراكمة بترجع صفر.</div>';
   box.innerHTML=h;
 }
 function paintPayHist(){
@@ -2805,30 +2848,33 @@ function paintPayHist(){
   el.innerHTML=ps.map(function(p){
     return '<div class="ym-mv"><div class="ym-mv-main">'+
       '<span class="ym-mv-amt out">− '+fmt(p.amount)+'<span class="ym-tag">توزيع أرباح'+(p.ym?' · '+esc(ymLabel(p.ym)):'')+'</span></span>'+
-      '<span class="ym-mv-note">نصيبك '+fmt(p.his)+' · أرباح المال '+fmt(p.mal)+(p.day?' · '+esc(dayLabel(p.day)):'')+'</span>'+
+      '<span class="ym-mv-note">نصيبك '+fmt(p.his)+' · أرباح المال '+fmt(p.mal)+(p.settled?' · اتسدد من الأجل '+fmt(p.settled):'')+(p.take?' · قبضت '+fmt(p.take):'')+(p.day?' · '+esc(dayLabel(p.day)):'')+'</span>'+
       '</div><button class="ym-del" type="button" data-paydel="'+esc(p.id)+'" aria-label="امسح">✕</button></div>';
   }).join('');
 }
 function payOut(){
   var msg=document.getElementById('ymPayMsg');
-  var unpaid=unpaidProfit();
-  if(!(unpaid>0.5)) return;
-  var half=Math.round(unpaid/2*100)/100, mal=Math.round((unpaid-half)*100)/100;
+  var c=payCalc();
+  if(!(c.P>0.5)) return;
   var hisCh=String((document.getElementById('ymPayHisCh')||{}).value||'cash');
   var malCh=String((document.getElementById('ymPayMalCh')||{}).value||'cash');
   var ym=MEXP_YM||ymNow();
-  if(!confirm('توزيع أرباح '+ymLabel(ym)+'؟\nنصيبك '+money(half)+' — من '+chLabel(hisCh)+'\nأرباح المال '+money(mal)+' — من '+chLabel(malCh)+'\nالإجمالي '+money(unpaid)+'، والأرباح المتراكمة ترجع صفر.')) return;
+  var lines='توزيع أرباح '+ymLabel(ym)+'؟\nأرباح المال '+money(c.M)+' — من '+chLabel(malCh)+
+            '\nنصيبك اللي تقبضه '+money(c.take)+' — من '+chLabel(hisCh);
+  if(c.settled>0.5) lines+='\nيتسدد من الأجل '+money(c.settled)+' (كاش ما بيخرجش)';
+  lines+='\nالإجمالي '+money(c.P)+'، والأرباح المتراكمة ترجع صفر.';
+  if(!confirm(lines)) return;
   var iso=todayIso(), now=Date.now(), d=dayRec(iso,true);
   if(d.closedAt){ if(msg){ msg.style.color='#ff9b9b'; msg.textContent='النهارده مقفول. افتحه من تاب «اليوم» الأول.'; } return; }
-  var payId=String(now)+'-pay';
-  if(half>0) d.entries.push({id:payId+'-h',type:'out',amount:half,channel:hisCh,kind:'payout',pay:payId,note:'توزيع أرباح — نصيبي ('+ymLabel(ym)+')',ts:now});
-  if(mal>0) d.entries.push({id:payId+'-m',type:'out',amount:mal,channel:malCh,kind:'payout',pay:payId,note:'توزيع أرباح — أرباح المال ('+ymLabel(ym)+')',ts:now});
+  var payId=String(now)+'-pay', tag='توزيع أرباح '+ymLabel(ym);
+  if(c.M>0) d.entries.push({id:payId+'-m',type:'out',amount:c.M,channel:malCh,kind:'payout',pay:payId,note:tag+' — أرباح المال',ts:now});
+  if(c.take>0) d.entries.push({id:payId+'-t',type:'out',amount:c.take,channel:hisCh,kind:'payout',pay:payId,note:tag+' — نصيبي',ts:now});
   J.payouts=payList();
-  J.payouts.push({id:payId,ym:ym,day:iso,at:now,amount:unpaid,his:half,mal:mal,hisCh:hisCh,malCh:malCh});
+  J.payouts.push({id:payId,ym:ym,day:iso,at:now,amount:c.P,his:c.H,mal:c.M,debt:c.debt,settled:c.settled,take:c.take,hisCh:hisCh,malCh:malCh});
   saveJournal().then(function(){
     paintExp(); try{ paintCap(); paintDay(); }catch(e){}
     var m2=document.getElementById('ymPayMsg');
-    if(m2){ m2.style.color='#7fe0a3'; m2.textContent='اتوزع '+money(unpaid)+' — الأرباح بقت صفر.'; }
+    if(m2){ m2.style.color='#7fe0a3'; m2.textContent='اتوزع '+money(c.P)+' — الأرباح بقت صفر'+(c.settled>0.5?('، ونزّل '+money(c.settled)+' من أجل «احمد ابراهيم» في الدفتر'):'')+'.'; }
   });
 }
 function paintExp(){
@@ -2851,8 +2897,11 @@ function paintExp(){
     if(String(BASE_UNTIL).indexOf(String(ym))===0 && profitBase()) h+='<div class="ym-note-line">منهم '+fmtEx(profitBase())+' ج.م أرباح 1–9 ديسمبر من التطبيق القديم، داخلة في مكسب الشهر.</div>';
     h+='<div class="ym-split"><div><span>نصيبك</span><b>'+fmtEx(half)+'</b></div><div><span>أرباح المال</span><b>'+fmtEx(other)+'</b></div></div>';
     h+='<div class="ym-row"><span>الأرباح المتراكمة دلوقتي</span><b>'+fmtEx(profitAccAll())+' ج.م</b></div>';
-    h+='<div class="ym-row"><span>إيجار الشقة (من نصيبك)</span><input class="ym-input ym-rent" id="ymHouseRent" inputmode="numeric" value="'+(rent?fmt(rent):'')+'" placeholder="0"></div>';
-    h+='<div class="ym-row sub"><span>يفضل لك بعد الإيجار</span><b>'+fmtEx(half-rent)+' ج.م</b></div>';
+    var _selfD=selfDue();
+    if(_selfD!=null){
+      h+='<div class="ym-row"><span>− اللي عليك (من الدفتر)</span><b>'+fmtEx(_selfD)+' ج.م</b></div>';
+      h+='<div class="ym-row sub"><span>اللي تقبضه من الشهر</span><b>'+fmtEx(half-Math.min(_selfD,half))+' ج.م</b></div>';
+    }
     var _pd=payOfMonth(ym);
     if(_pd>0.5) h+='<div class="ym-row sub"><span>اتوزع من أرباح الشهر ده</span><b>'+fmtEx(_pd)+' ج.م</b></div>';
     calc.innerHTML=h;
@@ -3600,7 +3649,7 @@ function view(v){
   if(VIEW==='cap') paintCap();
   else if(VIEW==='awagel'){ paintAwagel(); awagelRead(false); }
   else if(VIEW==='stock') paintStock();
-  else if(VIEW==='exp') paintExp();
+  else if(VIEW==='exp'){ paintExp(); fetchSelfDue(false).then(function(){ try{ paintExp(); }catch(e){} }); }
   else paintDay();
   if(VIEW==='set'){ try{ bkPaint(); }catch(e){} try{ bioPaint(); }catch(e){} }
 }
@@ -4596,6 +4645,7 @@ function init(){
   if(wBack){ wBack.addEventListener('click',wizBack); }
   if(wX){ wX.addEventListener('click',wizClose); }
   document.getElementById('ymAdd').addEventListener('click',addMove);
+  fetchSelfDue(false).then(function(){ try{ if(VIEW==='exp') paintExp(); }catch(e){} });
   (function(){
     document.addEventListener('click',function(ev){
       var t=ev.target;
@@ -4659,6 +4709,7 @@ function init(){
       var t=ev.target;
       if(!t||!t.id) return;
       if(t.id==='ymPayHisCh'){ PAY_HIS=String(t.value||'cash'); return; }
+      if(t.classList&&t.classList.contains('ym-debt')){ try{ paintPay(); }catch(e){} return; }
       if(t.id==='ymPayMalCh'){ PAY_MAL=String(t.value||'cash'); return; }
     });
   })();
