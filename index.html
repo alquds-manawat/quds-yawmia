@@ -879,7 +879,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-13b';
+var BUILD='2026-12-13c';
 var CAP_WALLETS_OPEN=false, EXP_OPEN=false;
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, OP_PICK_OPEN=false, SERVER_SRC=false, LEDGER=null;
 var OUT_KIND='shop', WIZ={step:1,vals:{},wTotal:null,wOpen:false}, WIZ_STEPS=4;
@@ -2803,6 +2803,7 @@ function payList(){ return ((J&&J.payouts)||[]).slice(); }
 function payTotalAll(){ var t=0; payList().forEach(function(p){ t+=Number(p.amount)||0; }); return t; }
 function payTotalBefore(iso){ var t=0; payList().forEach(function(p){ var d=String(p.day||''); if(d&&d<iso) t+=Number(p.amount)||0; }); return t; }
 function payTotalDay(iso){ var t=0; payList().forEach(function(p){ if(String(p.day||'')===iso) t+=Number(p.amount)||0; }); return t; }
+function payCashDay(iso){ var t=0; payList().forEach(function(p){ if(String(p.day||'')===iso) t+=(Number(p.mal)||0)+(Number(p.take)||0); }); return t; }
 function payOfMonth(ym){ var t=0; payList().forEach(function(p){ if(String(p.ym||'')===String(ym)) t+=Number(p.amount)||0; }); return t; }
 function unpaidProfit(){ var v=profitAccAll(); return v>0.5?Math.round(v*100)/100:0; }
 function payCalc(){
@@ -2849,7 +2850,7 @@ function paintPayHist(){
   el.innerHTML=ps.map(function(p){
     return '<div class="ym-mv"><div class="ym-mv-main">'+
       '<span class="ym-mv-amt out">− '+fmt(p.amount)+'<span class="ym-tag">توزيع أرباح'+(p.ym?' · '+esc(ymLabel(p.ym)):'')+'</span></span>'+
-      '<span class="ym-mv-note">نصيبك '+fmt(p.his)+' · أرباح المال '+fmt(p.mal)+(p.settled?' · اتسدد من الأجل '+fmt(p.settled):'')+(p.take?' · قبضت '+fmt(p.take):'')+(p.day?' · '+esc(dayLabel(p.day)):'')+'</span>'+
+      '<span class="ym-mv-note">نصيبك '+fmtEx(p.his)+' · أرباح المال '+fmtEx(p.mal)+(p.settled?' · اتسدد من الأجل '+fmtEx(p.settled):'')+(p.take?' · قبضت '+fmtEx(p.take):'')+(p.day?' · '+esc(dayLabel(p.day)):'')+'</span>'+
       '</div><button class="ym-del" type="button" data-paydel="'+esc(p.id)+'" aria-label="امسح">✕</button></div>';
   }).join('');
 }
@@ -2863,6 +2864,11 @@ function payOut(){
   var lines='توزيع أرباح '+ymLabel(ym)+'؟\nأرباح المال '+money(c.M)+' — من '+chLabel(malCh)+
             '\nنصيبك اللي تقبضه '+money(c.take)+' — من '+chLabel(hisCh);
   if(c.settled>0.5) lines+='\nيتسدد من الأجل '+money(c.settled)+' (كاش ما بيخرجش)';
+  var iso0=todayIso();
+  var avM=expectedAt(iso0,malCh), avH=expectedAt(iso0,hisCh);
+  if(c.M>avM+0.5) lines+='\n\nتنبيه: '+chLabel(malCh)+' فيه '+money(avM)+' بس، وأرباح المال '+money(c.M)+'.';
+  if(c.take>0.5&&hisCh===malCh&&(c.M+c.take)>avH+0.5) lines+='\n\nتنبيه: '+chLabel(hisCh)+' فيه '+money(avH)+' بس، واللي هيخرج منه '+money(c.M+c.take)+'.';
+  else if(c.take>0.5&&hisCh!==malCh&&c.take>avH+0.5) lines+='\n\nتنبيه: '+chLabel(hisCh)+' فيه '+money(avH)+' بس، ونصيبك '+money(c.take)+'.';
   lines+='\nالإجمالي '+money(c.P)+'، والأرباح المتراكمة ترجع صفر.';
   if(!confirm(lines)) return;
   var iso=todayIso(), now=Date.now(), d=dayRec(iso,true);
@@ -4488,14 +4494,14 @@ function wizPaint(){
     var per=personalTotal(iso), shop=shopTotal(iso);
     var es=expectedStart(iso);
     var opsP=profitOfDay(iso);
-    var expD=expDayTotal(iso), payD=payTotalDay(iso);
+    var expD=expDayTotal(iso), payD=payCashDay(iso);
     var cashGap=Math.round(((t-es)+per+expD+payD-opsP)*100)/100;
     html+='<div class="ym-wiz-line">الموجود: <b>'+money(t)+'</b></div>'+
       '<div class="ym-wiz-line">منها بضاعة في المحل: <b>'+money(goodsValue())+'</b></div>'+
       '<div class="ym-wiz-line">المفروض يكون معاك: <b>'+(target?money(es):'مش متحدد')+'</b></div>'+
       '<div class="ym-wiz-line">مصروف المحل: <b>'+money(shop)+'</b></div>'+
       (expD>0.5?'<div class="ym-wiz-line">منها مصاريف بالبند: <b>'+money(expD)+'</b> <span style="color:#9fb3c6">(خرجت من الدرج — متحسبة في الفرق، مش عجز)</span></div>':'')+
-      (payD>0.5?'<div class="ym-wiz-line">توزيع أرباح النهارده: <b>'+money(payD)+'</b> <span style="color:#9fb3c6">(خرج من الدرج — مش عجز)</span></div>':'')+
+      (payD>0.5?'<div class="ym-wiz-line">توزيع أرباح النهارده (كاش): <b>'+money(payD)+'</b> <span style="color:#9fb3c6">(خرج من الدرج — مش عجز)</span></div>':'')+
       '<div class="ym-wiz-line">سحب شخصي: <b>'+money(per)+'</b></div>'+
       '<div class="ym-wiz-line" style="color:#e8c15a">مكسب العمليات النهارده: <b>'+money(opsP)+'</b></div>';
     if(!target){ html+='<div class="ym-note-line" style="color:#e8b04b">اكتب رأس المال الثابت في كارت رأس المال الأول عشان يطلعلك الفرق.</div>'; }
