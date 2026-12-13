@@ -899,7 +899,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-13j';
+var BUILD='2026-12-13k';
 var CAP_WALLETS_OPEN=false, EXP_OPEN=false;
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, OP_PICK_OPEN=false, SERVER_SRC=false, LEDGER=null;
 var OUT_KIND='shop', GOODS_FLAG=false, EXP_STATE='paid', WIZ={step:1,vals:{},wTotal:null,wOpen:false}, WIZ_STEPS=4;
@@ -2076,11 +2076,12 @@ function lockScreen(){
     if(ps){ ps.addEventListener('keydown',function(ev){ if(ev.key==='Enter') openSaved(); }); ps.focus(); }
   } else if(noAuth){
     box.innerHTML='<h2>مفيش كلمة سر على المتصفح ده</h2>'+
-      '<p>لو اليومية كانت شغالة هنا قبل كده، ابدأ باسترجاع نسخة احتياطية.</p>'+
+      '<p>المتصفح ده مفيهوش كلمة سر لليومية. لو كانت شغالة هنا قبل كده، ابدأ باسترجاع نسخة احتياطية.</p>'+
       '<div id="ymNoBk"></div>'+
       '<div style="height:6px"></div>'+
       '<input id="ymBkPin" class="ym-pin" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="كلمة السر بتاعة النسخة">'+
-      '<button class="ym-btn" id="ymBkPick" type="button">استرجع نسخة احتياطية — اختار الملف</button>'+
+      '<div id="ymLastBkWrap"></div>'+
+      '<button class="ym-btn-ghost" id="ymBkPick" type="button">أو استرجع من ملف — اختار الملف</button>'+
       '<input id="ymBkFile" type="file" accept="application/json,.json" hidden>'+
       '<div class="ym-note-line">الملف اسمه quds-yawmia-التاريخ.json وبتلاقيه في «الملفات» على التليفون. اكتب كلمة السر الأول وبعدين اختار الملف.</div>'+
       '<div style="height:16px"></div>'+
@@ -2121,9 +2122,11 @@ function lockScreen(){
       var el=document.getElementById('ymNoBk'); if(!el) return;
       if(!list.length){ el.innerHTML='<div class="ym-note-line">مفيش نسخ محفوظة جوه المتصفح ده.</div>'; return; }
       var last=list[0];
-      el.innerHTML='<div class="ym-note-line">فيه '+list.length+' نسخة احتياطية محفوظة جوه المتصفح ده — آخرها '+esc(bkWhen(last.at))+
-        (list.length>1?(' · وقبلها '+esc(bkWhen(list[1].at))):'')+'.</div>'+
-        '<button class="ym-btn" id="ymLastBk" type="button">رجّع آخر نسخة ('+esc(bkWhen(last.at))+')</button>';
+      var cnt = list.length===1 ? 'نسخة واحدة محفوظة' : (list.length===2 ? 'نسختين محفوظتين' : (list.length+' نسخ محفوظة'));
+      el.innerHTML='<div class="ym-note-line">فيه '+cnt+' جوه المتصفح ده — آخرها '+esc(bkWhen(last.at))+
+        (list.length>1?(' · وقبلها '+esc(bkWhen(list[1].at))):'')+'.</div>';
+      var lw2=document.getElementById('ymLastBkWrap');
+      if(lw2) lw2.innerHTML='<button class="ym-btn" id="ymLastBk" type="button">رجّع آخر نسخة ('+esc(bkWhen(last.at))+')</button>';
       var b=document.getElementById('ymLastBk');
       if(b) b.addEventListener('click',function(){
         var pinEl=document.getElementById('ymBkPin');
@@ -2284,6 +2287,7 @@ function calMigrate(){
   return moved;
 }
 function afterOpen(pin){
+  try{ var _le=document.getElementById('ymLockErr'); if(_le) _le.textContent=''; }catch(e){}
   try{ sessionStorage.setItem(LS_PIN,pin); }catch(e){}
   OWED=(J&&J.owed&&typeof J.owed.amount==='number')
     ? {amount:Number(J.owed.amount)||0,note:String(J.owed.note||'')}
