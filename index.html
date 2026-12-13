@@ -899,7 +899,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-13i';
+var BUILD='2026-12-13k';
 var CAP_WALLETS_OPEN=false, EXP_OPEN=false;
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, OP_PICK_OPEN=false, SERVER_SRC=false, LEDGER=null;
 var OUT_KIND='shop', GOODS_FLAG=false, EXP_STATE='paid', WIZ={step:1,vals:{},wTotal:null,wOpen:false}, WIZ_STEPS=4;
@@ -1921,12 +1921,33 @@ function bkPersist(){
     return navigator.storage.persisted().then(function(p){ return p?true:navigator.storage.persist(); }).catch(function(){ return false; });
   }catch(e){ return Promise.resolve(false); }
 }
+/* المتصفح: اطلب تخزين دائم عشان ما يمسحش البيانات لوحده (بهدوء، من غير رسايل) */
+function askPersist(){
+  try{
+    if(!navigator.storage||!navigator.storage.persist) return Promise.resolve(false);
+    return navigator.storage.persisted().then(function(p){
+      if(p) return true;
+      return navigator.storage.persist().then(function(ok){ try{ bkPaint(); }catch(e){} return !!ok; });
+    }).catch(function(){ return false; });
+  }catch(e){ return Promise.resolve(false); }
+}
 function bkPaint(){
   var box=document.getElementById('ymBkList');
   var st=document.getElementById('ymBkPersist');
   if(st){
     if(!navigator.storage||!navigator.storage.persisted){ st.textContent='المتصفح ده مش بيدعم التخزين الدائم.'; }
-    else navigator.storage.persisted().then(function(p){ st.textContent=p?'التخزين الدائم مفعّل — المتصفح مش هيمسح البيانات لوحده.':'التخزين الدائم مش مفعّل لسه.'; }).catch(function(){});
+    else navigator.storage.persisted().then(function(p){
+      if(p){ st.textContent='التخزين الدائم مفعّل — المتصفح مش هيمسح البيانات لوحده.'; return; }
+      st.innerHTML='التخزين الدائم مش مفعّل لسه. <button class="ym-btn-ghost" id="ymPersistBtn" type="button" style="margin-top:6px">خلّي المتصفح يحفظها</button>';
+      var pb=document.getElementById('ymPersistBtn');
+      if(pb) pb.addEventListener('click',function(){
+        pb.disabled=true;
+        askPersist().then(function(ok){
+          st.textContent = ok ? 'التخزين الدائم اتفعّل — المتصفح مش هيمسح البيانات لوحده.'
+                              : 'المتصفح رفض دلوقتي — هنجرّب تاني لوحده المرة الجاية. (لو التطبيق متثبّت على الشاشة الرئيسية بيبقى أسهل)';
+        });
+      });
+    }).catch(function(){});
   }
   if(!box) return;
   bkList().then(function(list){
@@ -2044,7 +2065,8 @@ function lockScreen(){
   var box=document.getElementById('ymLockBody');
   document.getElementById('ymLockErr').textContent='';
   var savedRec=localRec();
-  if(!authRec() && savedRec){
+  var noAuth=!authRec();
+  if(noAuth && savedRec){
     box.innerHTML='<h2>فيه يومية محفوظة هنا</h2><p>اكتب كلمة السر اللي كنت بتفتح بيها اليومية.</p>'+
       '<input id="ymP1" class="ym-pin" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="كلمة السر">'+
       '<button class="ym-btn" id="ymOpenSaved" type="button">افتح</button>'+
@@ -2052,61 +2074,29 @@ function lockScreen(){
     document.getElementById('ymOpenSaved').addEventListener('click', openSaved);
     var ps=document.getElementById('ymP1');
     if(ps){ ps.addEventListener('keydown',function(ev){ if(ev.key==='Enter') openSaved(); }); ps.focus(); }
-  } else if(!authRec()){
-    box.innerHTML='<h2>اعمل كلمة سر</h2><p>اليومية دي بتاعتك لوحدك. اختار كلمة سر تحفظها.</p>'+
-      '<input id="ymP1" class="ym-pin" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="كلمة السر">'+
-      '<div style="height:10px"></div>'+
-      '<input id="ymP2" class="ym-pin" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="تاني مرة">'+
-      '<button class="ym-btn" id="ymCreate" type="button">اعملها</button>';
-    document.getElementById('ymCreate').addEventListener('click', createPin);
+  } else if(noAuth){
+    box.innerHTML='<h2>مفيش كلمة سر على المتصفح ده</h2>'+
+      '<p>المتصفح ده مفيهوش كلمة سر لليومية. لو كانت شغالة هنا قبل كده، ابدأ باسترجاع نسخة احتياطية.</p>'+
+      '<div id="ymNoBk"></div>'+
+      '<div style="height:6px"></div>'+
+      '<input id="ymBkPin" class="ym-pin" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="كلمة السر بتاعة النسخة">'+
+      '<div id="ymLastBkWrap"></div>'+
+      '<button class="ym-btn-ghost" id="ymBkPick" type="button">أو استرجع من ملف — اختار الملف</button>'+
+      '<input id="ymBkFile" type="file" accept="application/json,.json" hidden>'+
+      '<div class="ym-note-line">الملف اسمه quds-yawmia-التاريخ.json وبتلاقيه في «الملفات» على التليفون. اكتب كلمة السر الأول وبعدين اختار الملف.</div>'+
+      '<div style="height:16px"></div>'+
+      '<button class="ym-btn-ghost" id="ymNewBtn" type="button">اعمل كلمة سر جديدة (يومية فاضية)</button>'+
+      '<div id="ymNewBox" hidden>'+
+        '<div class="ym-note-line" style="color:#e8b04b">تحذير: ده بيبدأ يومية فاضية جديدة على المتصفح ده. مش بيرجّع أي بيانات قديمة، ومش بيمسح حاجة على تليفون تاني.</div>'+
+        '<input id="ymP1" class="ym-pin" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="كلمة السر">'+
+        '<div style="height:10px"></div>'+
+        '<input id="ymP2" class="ym-pin" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="تاني مرة">'+
+        '<button class="ym-btn" id="ymCreate" type="button">اعملها</button>'+
+      '</div>';
+    var nb=document.getElementById('ymNewBtn'), nbx=document.getElementById('ymNewBox');
+    if(nb&&nbx){ nb.addEventListener('click',function(){ nbx.hidden=!nbx.hidden; if(!nbx.hidden){ var q=document.getElementById('ymP1'); if(q) q.focus(); } }); }
     var p2=document.getElementById('ymP2');
     if(p2){ p2.addEventListener('keydown',function(ev){ if(ev.key==='Enter') createPin(); }); }
-  } else {
-    box.innerHTML='<h2>ادخل كلمة السر</h2><p>اليومية فيها فلوس المحل.</p>'+
-      '<input id="ymP1" class="ym-pin" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="كلمة السر">'+
-      '<button class="ym-btn" id="ymOpen" type="button">افتح</button>';
-    document.getElementById('ymOpen').addEventListener('click', openWithPin);
-    var p1=document.getElementById('ymP1');
-    if(p1){ p1.addEventListener('keydown',function(ev){ if(ev.key==='Enter') openWithPin(); }); p1.focus(); }
-  }
-  if(!document.getElementById('ymBkLocal')){
-    var lw=document.createElement('div');
-    lw.id='ymBkLocal';
-    box.appendChild(lw);
-    bkList().then(function(list){
-      if(!list.length){ lw.innerHTML=''; return; }
-      lw.innerHTML='<div class="ym-note-line">فيه '+list.length+' نسخة احتياطية محفوظة على التليفون. اكتب كلمة السر فوق ودوس على اللي عايز ترجعها.</div>'+
-        list.slice(0,3).map(function(x){
-          return '<button class="ym-btn-ghost ym-bk-lock" data-at="'+x.at+'" type="button">استرجع نسخة '+esc(bkWhen(x.at))+'</button>';
-        }).join('');
-      Array.prototype.forEach.call(lw.querySelectorAll('.ym-bk-lock'),function(b){
-        b.addEventListener('click',function(){
-          var at=Number(b.getAttribute('data-at'));
-          bkList().then(function(l2){
-            var hit=null; l2.forEach(function(x){ if(Number(x.at)===at) hit=x; });
-            if(!hit) return;
-            if(!confirm('ترجع النسخة بتاعة '+bkWhen(at)+'؟')) return;
-            lockRestore(hit.rec);
-          });
-        });
-      });
-    }).catch(function(){ lw.innerHTML=''; });
-  }
-  if(!document.getElementById('ymBkOpen')){
-    var wrap=document.createElement('div');
-    wrap.innerHTML='<div style="height:10px"></div>'+
-      '<button class="ym-btn-ghost" id="ymBkOpen" type="button">عندي نسخة احتياطية</button>'+
-      '<div id="ymBkBox" hidden>'+
-        '<div style="height:8px"></div>'+
-        '<input id="ymBkPin" class="ym-pin" type="password" autocomplete="off" placeholder="كلمة السر بتاعة النسخة">'+
-        '<div style="height:8px"></div>'+
-        '<button class="ym-btn-ghost" id="ymBkPick" type="button">اختار ملف النسخة</button>'+
-        '<input id="ymBkFile" type="file" accept="application/json,.json" hidden>'+
-      '</div>';
-    box.appendChild(wrap);
-    document.getElementById('ymBkOpen').addEventListener('click',function(){
-      var b=document.getElementById('ymBkBox'); if(b) b.hidden=!b.hidden;
-    });
     document.getElementById('ymBkPick').addEventListener('click',function(){ document.getElementById('ymBkFile').click(); });
     document.getElementById('ymBkFile').addEventListener('change',function(ev){
       var f=ev.target.files&&ev.target.files[0]; if(!f) return;
@@ -2118,6 +2108,89 @@ function lockScreen(){
       };
       fr.readAsText(f);
     });
+  } else {
+    box.innerHTML='<h2>ادخل كلمة السر</h2><p>اليومية فيها فلوس المحل.</p>'+
+      '<input id="ymP1" class="ym-pin" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="كلمة السر">'+
+      '<button class="ym-btn" id="ymOpen" type="button">افتح</button>';
+    document.getElementById('ymOpen').addEventListener('click', openWithPin);
+    var p1=document.getElementById('ymP1');
+    if(p1){ p1.addEventListener('keydown',function(ev){ if(ev.key==='Enter') openWithPin(); }); p1.focus(); }
+  }
+  if(noAuth){
+    /* النسخ اللي جوه المتصفح: تظهر في شاشة الاسترجاع، وبضغطة واحدة على آخر نسخة */
+    bkList().then(function(list){
+      var el=document.getElementById('ymNoBk'); if(!el) return;
+      if(!list.length){ el.innerHTML='<div class="ym-note-line">مفيش نسخ محفوظة جوه المتصفح ده.</div>'; return; }
+      var last=list[0];
+      var cnt = list.length===1 ? 'نسخة واحدة محفوظة' : (list.length===2 ? 'نسختين محفوظتين' : (list.length+' نسخ محفوظة'));
+      el.innerHTML='<div class="ym-note-line">فيه '+cnt+' جوه المتصفح ده — آخرها '+esc(bkWhen(last.at))+
+        (list.length>1?(' · وقبلها '+esc(bkWhen(list[1].at))):'')+'.</div>';
+      var lw2=document.getElementById('ymLastBkWrap');
+      if(lw2) lw2.innerHTML='<button class="ym-btn" id="ymLastBk" type="button">رجّع آخر نسخة ('+esc(bkWhen(last.at))+')</button>';
+      var b=document.getElementById('ymLastBk');
+      if(b) b.addEventListener('click',function(){
+        var pinEl=document.getElementById('ymBkPin');
+        var pin=(pinEl&&pinEl.value||'').trim();
+        if(!pin){
+          var e2=document.getElementById('ymLockErr');
+          if(e2) e2.textContent='اكتب كلمة السر بتاعة النسخة، وبعدها دوس «رجّع آخر نسخة» تاني.';
+          if(pinEl) pinEl.focus();
+          return;
+        }
+        lockRestore(last.rec);
+      });
+    }).catch(function(){});
+  } else {
+    if(!document.getElementById('ymBkLocal')){
+      var lw=document.createElement('div');
+      lw.id='ymBkLocal';
+      box.appendChild(lw);
+      bkList().then(function(list){
+        if(!list.length){ lw.innerHTML=''; return; }
+        lw.innerHTML='<div class="ym-note-line">فيه '+list.length+' نسخة احتياطية محفوظة على التليفون. اكتب كلمة السر فوق ودوس على اللي عايز ترجعها.</div>'+
+          list.slice(0,3).map(function(x){
+            return '<button class="ym-btn-ghost ym-bk-lock" data-at="'+x.at+'" type="button">استرجع نسخة '+esc(bkWhen(x.at))+'</button>';
+          }).join('');
+        Array.prototype.forEach.call(lw.querySelectorAll('.ym-bk-lock'),function(b){
+          b.addEventListener('click',function(){
+            var at=Number(b.getAttribute('data-at'));
+            bkList().then(function(l2){
+              var hit=null; l2.forEach(function(x){ if(Number(x.at)===at) hit=x; });
+              if(!hit) return;
+              if(!confirm('ترجع النسخة بتاعة '+bkWhen(at)+'؟')) return;
+              lockRestore(hit.rec);
+            });
+          });
+        });
+      }).catch(function(){ lw.innerHTML=''; });
+    }
+    if(!document.getElementById('ymBkOpen')){
+      var wrap=document.createElement('div');
+      wrap.innerHTML='<div style="height:10px"></div>'+
+        '<button class="ym-btn-ghost" id="ymBkOpen" type="button">عندي نسخة احتياطية</button>'+
+        '<div id="ymBkBox" hidden>'+
+          '<div style="height:8px"></div>'+
+          '<input id="ymBkPin" class="ym-pin" type="password" autocomplete="off" placeholder="كلمة السر بتاعة النسخة">'+
+          '<div style="height:8px"></div>'+
+          '<button class="ym-btn-ghost" id="ymBkPick" type="button">اختار ملف النسخة</button>'+
+          '<input id="ymBkFile" type="file" accept="application/json,.json" hidden>'+
+        '</div>';
+      box.appendChild(wrap);
+      document.getElementById('ymBkOpen').addEventListener('click',function(){
+        var b=document.getElementById('ymBkBox'); if(b) b.hidden=!b.hidden;
+      });
+      document.getElementById('ymBkPick').addEventListener('click',function(){ document.getElementById('ymBkFile').click(); });
+      document.getElementById('ymBkFile').addEventListener('change',function(ev){
+        var f=ev.target.files&&ev.target.files[0]; if(!f) return;
+        var fr=new FileReader();
+        fr.onload=function(){
+          var rec=null; try{ rec=JSON.parse(String(fr.result)); }catch(e){ rec=null; }
+          ev.target.value='';
+          lockRestore(rec);
+        };
+        fr.readAsText(f);
+      });
+    }
   }
   try{ bioPaintLock(); }catch(e){}
 }
@@ -2214,6 +2287,7 @@ function calMigrate(){
   return moved;
 }
 function afterOpen(pin){
+  try{ var _le=document.getElementById('ymLockErr'); if(_le) _le.textContent=''; }catch(e){}
   try{ sessionStorage.setItem(LS_PIN,pin); }catch(e){}
   OWED=(J&&J.owed&&typeof J.owed.amount==='number')
     ? {amount:Number(J.owed.amount)||0,note:String(J.owed.note||'')}
@@ -2226,6 +2300,7 @@ function afterOpen(pin){
   try{ bkPersist().then(function(){ try{ bkPaint(); }catch(e){} }); }catch(e){}
   try{ bioAfterUnlock(); }catch(e){}
   try{ setTimeout(function(){ bkAuto(); },2000); }catch(e){}
+  try{ setTimeout(function(){ askPersist(); },3000); }catch(e){}
 }
 function openSaved(){
   var a=document.getElementById('ymP1'), err=document.getElementById('ymLockErr');
