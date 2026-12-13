@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>فحص تخزين اليومية — قراءة بس</title>
+<style>
+:root{--bg:#0f1a2b;--card:#16233a;--gold:#d8b25a;--txt:#eef3fb;--dim:#93a4bd;--green:#7fe0a3;--red:#ff8b8b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;padding:16px 14px 40px;line-height:1.7}
+h1{font-size:19px;margin:6px 0 4px}
+h2{font-size:15px;color:var(--gold);margin:18px 0 6px}
+p{font-size:13px;color:var(--dim);margin:4px 0}
+.card{background:var(--card);border:1px solid #24334d;border-radius:14px;padding:12px;margin-top:10px}
+.row{display:flex;justify-content:space-between;gap:10px;font-size:13px;padding:5px 0;border-bottom:1px dashed #22314a}
+.row:last-child{border-bottom:0}
+.k{color:var(--dim)}
+.v{font-weight:600;text-align:left;word-break:break-all;direction:ltr}
+.ok{color:var(--green)}.bad{color:var(--red)}
+pre{white-space:pre-wrap;word-break:break-all;font-size:11.5px;background:#0b1422;border:1px solid #22314a;border-radius:10px;padding:10px;margin:8px 0 0;direction:ltr;text-align:left}
+button{width:100%;margin-top:12px;padding:14px;border:0;border-radius:12px;background:var(--gold);color:#17202e;font-size:16px;font-weight:700}
+.note{background:#1a2740;border:1px solid #2b3d5c;border-radius:12px;padding:10px 12px;font-size:12.5px;color:#c8d5e8;margin-top:10px}
+</style>
+</head>
+<body>
+<h1>فحص تخزين اليومية</h1>
+<p>الصفحة دي بتقرأ بس — مش بتغيّر ولا بتمسح أي حاجة، ومش بتسأل على كلمة السر. بتورينا إيه اللي لسه موجود جوه المتصفح ده.</p>
+
+<div class="note">لو شفت مكان فاضي أو كلمة «مش موجود»، دوس الزرار اللي تحت وابعت النص اللي اتنسخ.</div>
+
+<h2>المتصفح</h2>
+<div class="card" id="env"></div>
+
+<h2>مفاتيح التخزين</h2>
+<div class="card" id="ls"></div>
+
+<h2>النسخ الاحتياطية جوه المتصفح</h2>
+<div class="card" id="idb"></div>
+
+<h2>النص الكامل</h2>
+<pre id="rep">بيفحص…</pre>
+<button id="cp" type="button">انسخ الفحص</button>
+
+<script>
+(function(){
+  var lines=[];
+  function L(s){ lines.push(s); }
+  function pad(n){ return ('0'+n).slice(-2); }
+  function when(ms){ if(!ms) return '—'; var d=new Date(Number(ms)); if(isNaN(d.getTime())) return '—';
+    return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+' '+pad(d.getHours())+':'+pad(d.getMinutes()); }
+  function row(k,v,cls){ return '<div class="row"><span class="k">'+k+'</span><span class="v '+(cls||'')+'">'+v+'</span></div>'; }
+  function esc(s){ return String(s).replace(/[&<>]/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;'}[c]; }); }
+
+  /* ---------- 1) بيئة الصفحة ---------- */
+  var env=document.getElementById('env');
+  var standalone=false;
+  try{ standalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || !!navigator.standalone; }catch(e){}
+  var lsOk=false, lsWrite='مش معروف';
+  try{ localStorage.getItem('ym_journal_v1'); lsOk=true; }catch(e){ lsOk=false; }
+  if(lsOk){
+    try{ localStorage.setItem('__diag_probe','1'); localStorage.removeItem('__diag_probe'); lsWrite='شغال (فيه مكان)'; }
+    catch(e){ lsWrite='مفيهوش مكان (quota) — '+(e&&e.name||''); }
+  }
+  var envRows=[
+    row('العنوان', esc(location.origin)),
+    row('الصفحة', esc(location.pathname)),
+    row('مثبّت كتطبيق؟', standalone?'أيوه (standalone)':'لأ (تاب في المتصفح)'),
+    row('المتصفح', esc(navigator.userAgent)),
+    row('قراءة التخزين', lsOk?'شغال':'مقفول', lsOk?'ok':'bad'),
+    row('كتابة التخزين', esc(lsWrite), /شغال/.test(lsWrite)?'ok':'bad')
+  ];
+  env.innerHTML=envRows.join('');
+  L('العنوان: '+location.origin+location.pathname);
+  L('مثبّت كتطبيق: '+(standalone?'أيوه':'لأ'));
+  L('المتصفح: '+navigator.userAgent);
+  L('قراءة التخزين: '+(lsOk?'شغال':'مقفول'));
+  L('كتابة التخزين: '+lsWrite);
+
+  /* ---------- 2) localStorage ---------- */
+  var lsBox=document.getElementById('ls');
+  var out=[];
+  var keys=[];
+  try{ for(var i=0;i<localStorage.length;i++){ keys.push(localStorage.key(i)); } }catch(e){}
+  keys.sort();
+  L('');
+  L('مفاتيح التخزين ('+keys.length+'):');
+  keys.forEach(function(k){
+    var v=null; try{ v=localStorage.getItem(k); }catch(e){}
+    var len=v?String(v).length:0;
+    var extra='';
+    if(/^ym_journal(_prev)?_v1$/.test(k)){
+      var r=null, ok=false;
+      try{ r=JSON.parse(v); ok=!!(r&&r.ct&&r.salt&&r.iv); }catch(e){ ok=false; }
+      extra = ok ? ('سجل يومية سليم · اتحفظ '+when(r.at)+' · حجم المشفّر '+(String(r.ct||'').length)+' حرف · iter '+(r.iter||'—'))
+                 : 'موجود بس مش مقروء كسجل يومية (ممكن يكون باظ)';
+      if(ok){ extra += ' · salt '+String(r.salt).slice(0,6)+'…'; }
+      L('  - '+k+' — '+len+' حرف — '+extra);
+    } else if(k==='ym_auth_v1'){
+      var a=null,aok=false;
+      try{ a=JSON.parse(v); aok=!!(a&&a.salt&&a.chk); }catch(e){}
+      extra = aok ? ('علامة كلمة سر · اتعملت '+when(a.at)+' · salt '+String(a.salt).slice(0,6)+'…') : 'موجود بس مش مقروء';
+      L('  - '+k+' — '+len+' حرف — '+extra);
+    } else if(k==='ym_bk_last'){
+      extra='آخر نسخة احتياطية تلقائية: '+when(Number(v));
+      L('  - '+k+' — '+extra);
+    } else {
+      L('  - '+k+' — '+len+' حرف');
+    }
+    out.push(row(esc(k), len+' حرف<div style="font-weight:400;color:#93a4bd;font-size:12px;margin-top:2px">'+esc(extra||'')+'</div>'));
+  });
+  if(!keys.length){ out.push(row('مفيش أي مفتاح','المتصفح ده فاضي تمامًا','bad')); L('  (مفيش أي مفتاح — التخزين فاضي تمامًا)'); }
+  var hasJ = keys.indexOf('ym_journal_v1')>=0, hasPrev = keys.indexOf('ym_journal_prev_v1')>=0, hasAuth = keys.indexOf('ym_auth_v1')>=0;
+  lsBox.innerHTML=out.join('')||row('—','—');
+
+  /* ---------- 3) IndexedDB backups ---------- */
+  var idbBox=document.getElementById('idb');
+  function idbList(){
+    return new Promise(function(res){
+      var done=false;
+      try{
+        var rq=indexedDB.open('ym_bk_v1');
+        rq.onerror=function(){ if(!done){done=true;res({err:'مش قادر يفتح قاعدة النسخ'});} };
+        rq.onupgradeneeded=function(){ /* مفيش إنشاء — قراءة بس */ };
+        rq.onsuccess=function(){
+          var db=rq.result;
+          if(!db.objectStoreNames.contains('snaps')){ db.close(); if(!done){done=true;res({list:[]});} return; }
+          var tx=db.transaction('snaps','readonly'), st=tx.objectStore('snaps'), arr=[];
+          st.openCursor().onsuccess=function(ev){
+            var c=ev.target.result;
+            if(c){ var v=c.value||{}; var rec=v.rec||{}; arr.push({at:Number(v.at)||0, ctLen:String(rec.ct||'').length, ok:!!(rec.ct&&rec.salt&&rec.iv)}); c.continue(); }
+            else { db.close(); if(!done){done=true;res({list:arr.sort(function(a,b){return b.at-a.at;})});} }
+          };
+          tx.onerror=function(){ db.close(); if(!done){done=true;res({err:'خطأ في قراءة النسخ'});} };
+        };
+      }catch(e){ if(!done){done=true;res({err:String(e&&e.name||e)});} }
+      setTimeout(function(){ if(!done){done=true;res({err:'مفيش رد من قاعدة النسخ'});} },4000);
+    });
+  }
+  idbList().then(function(r){
+    if(r.err){ idbBox.innerHTML=row('النسخ', esc(r.err),'bad'); L(''); L('النسخ الاحتياطية جوه المتصفح: '+r.err); return; }
+    var list=r.list||[];
+    L(''); L('النسخ الاحتياطية جوه المتصفح: '+list.length);
+    if(!list.length){ idbBox.innerHTML=row('مفيش نسخ جوه المتصفح','0','bad'); return; }
+    idbBox.innerHTML=list.slice(0,8).map(function(x){
+      L('  - نسخة '+when(x.at)+' · حجم '+x.ctLen+' حرف · '+(x.ok?'سليمة':'ناقصة'));
+      return row('نسخة '+when(x.at), x.ctLen+' حرف · '+(x.ok?'سليمة':'ناقصة'), x.ok?'ok':'bad');
+    }).join('');
+  });
+
+  /* ---------- 4) المساحة ---------- */
+  if(navigator.storage&&navigator.storage.estimate){
+    navigator.storage.estimate().then(function(e){
+      L(''); L('المساحة: مستخدم '+(e.usage||0)+' من '+(e.quota||0));
+      if(navigator.storage.persisted){ navigator.storage.persisted().then(function(p){ L('التخزين محفوظ من المتصفح: '+(p?'أيوه':'لأ')); paint(); }); }
+      else paint();
+    }).catch(function(){ paint(); });
+  }
+
+  function paint(){
+    L(''); L('الخلاصة: '+(hasJ?'مفتاح اليومية موجود':'مفتاح اليومية مش موجود')+' · '+(hasPrev?'نسخة اللي قبلها موجودة':'نسخة اللي قبلها مش موجودة')+' · '+(hasAuth?'علامة كلمة السر موجودة':'علامة كلمة السر مش موجودة'));
+    document.getElementById('rep').textContent=lines.join('\n');
+  }
+  setTimeout(paint,1200);
+  setTimeout(paint,3000);
+
+  document.getElementById('cp').addEventListener('click',function(){
+    var t=document.getElementById('rep').textContent;
+    function fallback(){
+      var ta=document.createElement('textarea'); ta.value=t; document.body.appendChild(ta); ta.select();
+      try{ document.execCommand('copy'); }catch(e){}
+      ta.remove();
+      document.getElementById('cp').textContent='اتنسخ — ابعته زي ما هو';
+    }
+    if(navigator.clipboard&&navigator.clipboard.writeText){
+      navigator.clipboard.writeText(t).then(function(){ document.getElementById('cp').textContent='اتنسخ — ابعته زي ما هو'; },fallback);
+    } else fallback();
+  });
+})();
+</script>
+</body>
+</html>
