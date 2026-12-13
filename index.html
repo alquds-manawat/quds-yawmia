@@ -618,6 +618,13 @@ html,body{margin:0;min-height:100%;background:#0f1722}
 
     <div id="ymViewSet" hidden>
       <div class="ym-card">
+        <div class="ym-card-title">قراءة التطبيق القديم</div>
+        <div class="ym-note-line" id="ymReadsLine"></div>
+        <div class="ym-note-line">القراءة التلقائية بقت مرتين في اليوم بس: 9 الصبح و11 بالليل. وفي أي وقت تدوس «زامن من التطبيق القديم» في تاب اليوم، وبيقرا الجديد بس.</div>
+        <button id="ymOldFull" class="ym-btn-ghost" type="button">مطابقة كاملة (تقرا اليوم كله)</button>
+        <div class="ym-note-line">المطابقة الكاملة بتشيل كمان أي صف اتمسح من التطبيق القديم. قراءة أكبر بكتير، فاستعملها نادرًا.</div>
+      </div>
+      <div class="ym-card">
         <div class="ym-card-title">المحافظ والحسابات</div>
         <div id="ymChannelToggles"></div>
         <div class="ym-note-line">المحافظ الإلكترونية بتجمع محافظك اللي تحت. انستاباي والمكن و ماي فوري كل واحد لوحده.</div>
@@ -891,7 +898,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-13g';
+var BUILD='2026-12-13h';
 var CAP_WALLETS_OPEN=false, EXP_OPEN=false;
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, OP_PICK_OPEN=false, SERVER_SRC=false, LEDGER=null;
 var OUT_KIND='shop', GOODS_FLAG=false, EXP_STATE='paid', WIZ={step:1,vals:{},wTotal:null,wOpen:false}, WIZ_STEPS=4;
@@ -1090,6 +1097,7 @@ function fbWallets(){
     return r.json();
   }).then(function(j){
     var out={};
+    fbCount(((j&&j.documents)||[]).length||1);
     ((j&&j.documents)||[]).forEach(function(d){
       var f=d.fields||{};
       var n=fbDigits(fbVal(f.phoneNumber));
@@ -1102,12 +1110,14 @@ function fbWallets(){
     return out;
   });
 }
-function fbDayRows(iso){
+function fbDayRows(iso, after){
   var base=new Date(iso+'T12:00:00');
   var nxt=isoOf(new Date(base.getTime()+86400000));
+  var f1=after?{fieldFilter:{field:{fieldPath:'dateOfSale'},op:'GREATER_THAN',value:{stringValue:after}}}
+              :{fieldFilter:{field:{fieldPath:'dateOfSale'},op:'GREATER_THAN_OR_EQUAL',value:{stringValue:iso+'T00:00:00'}}};
   var q={structuredQuery:{from:[{collectionId:'balance'}],
     where:{compositeFilter:{op:'AND',filters:[
-      {fieldFilter:{field:{fieldPath:'dateOfSale'},op:'GREATER_THAN_OR_EQUAL',value:{stringValue:iso+'T00:00:00'}}},
+      f1,
       {fieldFilter:{field:{fieldPath:'dateOfSale'},op:'LESS_THAN',value:{stringValue:nxt+'T00:00:00'}}}
     ]}},
     orderBy:[{field:{fieldPath:'dateOfSale'},direction:'ASCENDING'}],limit:200}};
@@ -1115,6 +1125,7 @@ function fbDayRows(iso){
     if(!r.ok) throw new Error('day '+r.status);
     return r.json();
   }).then(function(arr){
+    fbCount((arr||[]).filter(function(x){ return x.document; }).length||1);
     return (arr||[]).filter(function(x){ return x.document; }).map(function(x){
       var f=x.document.fields||{};
       var id=(x.document.name||'').split('/').pop();
@@ -1122,12 +1133,14 @@ function fbDayRows(iso){
     });
   });
 }
-function fbServiceRows(iso){
+function fbServiceRows(iso, after){
   var base=new Date(iso+'T12:00:00');
   var nxt=isoOf(new Date(base.getTime()+86400000));
+  var f1=after?{fieldFilter:{field:{fieldPath:'serviceDate'},op:'GREATER_THAN',value:{stringValue:after}}}
+              :{fieldFilter:{field:{fieldPath:'serviceDate'},op:'GREATER_THAN_OR_EQUAL',value:{stringValue:iso+'T00:00:00'}}};
   var q={structuredQuery:{from:[{collectionId:'service'}],
     where:{compositeFilter:{op:'AND',filters:[
-      {fieldFilter:{field:{fieldPath:'serviceDate'},op:'GREATER_THAN_OR_EQUAL',value:{stringValue:iso+'T00:00:00'}}},
+      f1,
       {fieldFilter:{field:{fieldPath:'serviceDate'},op:'LESS_THAN',value:{stringValue:nxt+'T00:00:00'}}}
     ]}},
     orderBy:[{field:{fieldPath:'serviceDate'},direction:'ASCENDING'}],limit:200}};
@@ -1135,6 +1148,7 @@ function fbServiceRows(iso){
     if(!r.ok) throw new Error('service '+r.status);
     return r.json();
   }).then(function(arr){
+    fbCount((arr||[]).filter(function(x){ return x.document; }).length||1);
     return (arr||[]).filter(function(x){ return x.document; }).map(function(x){
       var f=x.document.fields||{};
       var id=(x.document.name||'').split('/').pop();
@@ -1237,7 +1251,50 @@ function paintOldFresh(){
   }
 }
 function oldMsg(t){ var el=document.getElementById('ymOldMsg'); if(el) el.textContent=t||''; }
-var FB_QUOTA_MSG='التطبيق القديم مش متاح دلوقتي — الحد اليومي للقراءة بتاعه خلص. الأرصدة اللي على الشاشة هي آخر قراءة معروفة، ومش هتتحرك من التطبيق القديم لحد ما الحصة ترجع (حوالي ١٠ الصبح). دوس «جرّب تاني» بعد كده.';
+/* ---------- عدّاد قراءات التطبيق القديم (محلي، بيتعرض في الإعدادات) ---------- */
+var LS_RD='ym_reads_v1';
+function readsRec(){
+  var r=null;
+  try{ r=JSON.parse(localStorage.getItem(LS_RD)||'null'); }catch(e){ r=null; }
+  if(!r||r.day!==todayIso()) r={day:todayIso(),reads:0,calls:0,at:0};
+  return r;
+}
+function fbCount(n){
+  var r=readsRec();
+  r.reads+=(Number(n)||0); r.calls++; r.at=Date.now();
+  try{ localStorage.setItem(LS_RD,JSON.stringify(r)); }catch(e){}
+  q429Clear();
+  return r;
+}
+function readsLine(){
+  var r=readsRec();
+  if(!r.at) return 'قراءات النهارده: 0 · مفيش استعلام لسه النهارده';
+  var t=new Date(r.at);
+  return 'قراءات النهارده: '+fmt(r.reads)+' · آخر استعلام '+('0'+t.getHours()).slice(-2)+':'+('0'+t.getMinutes()).slice(-2)+' · عدد المرات '+fmt(r.calls);
+}
+/* ---------- قراءة بميعاد: 9 الصبح و11 بالليل ---------- */
+var OLD_SLOTS=[{k:'am',m:9*60,label:'9 الصبح'},{k:'pm',m:23*60,label:'11 بالليل'}];
+function readDueSlot(mins){
+  if(!J) return null;
+  var day=todayIso(), st=J.oldRead||{};
+  var slots=(st.day===day)?(st.slots||{}):{};
+  for(var i=0;i<OLD_SLOTS.length;i++){ if(mins>=OLD_SLOTS[i].m && !slots[OLD_SLOTS[i].k]) return OLD_SLOTS[i].k; }
+  return null;
+}
+function markSlot(k){
+  if(!J) return;
+  var day=todayIso();
+  if(!J.oldRead||J.oldRead.day!==day) J.oldRead={day:day,slots:{}};
+  J.oldRead.slots[k]=1;
+}
+function oldReadTick(){
+  if(!J||!KEY) return;
+  var now=new Date(), k=readDueSlot(now.getHours()*60+now.getMinutes());
+  if(!k) return;
+  markSlot(k);
+  importOldApp(false,false);
+}
+var FB_QUOTA_MSG='فايربيز رفض القراءة دلوقتي (429). ده ممكن يكون ضغط مؤقت على الطلبات، وممكن يكون الحصة اليومية. استنى شوية ودوس «جرّب تاني» — لو رجعت القراءة يبقى كان مؤقت. الأرصدة اللي على الشاشة هي آخر قراءة معروفة.';
 var LS_Q429='ym_q429_v1';
 function q429Rec(){ try{ return JSON.parse(localStorage.getItem(LS_Q429)||'null')||{}; }catch(e){ return {}; } }
 /* يوم حصة القراءة بيبدأ ١٠ الصبح بتوقيتنا (ساعة تصفير حصة فايربيز) */
@@ -1253,13 +1310,14 @@ function q429Set(iso){
   if(o.day===iso){ o.count=(Number(o.count)||0)+1; } else { o.day=iso; o.count=1; }
   try{ localStorage.setItem(LS_Q429,JSON.stringify(o)); }catch(e){}
 }
+function q429Clear(){ try{ localStorage.removeItem(LS_Q429); }catch(e){} }
 function fbQuotaBlocked(){
   var o=q429Rec();
   var at=Number(o.at)||0;
   /* قراءة قديمة من يوم حصة سابق متعدّية — الحصة رجعت، متحجبهاش */
   if(at&&at<qStartMs()) return false;
-  if(o.day&&o.day===todayIso()&&(Number(o.count)||0)>=2) return true;
-  return !!(at&&(Date.now()-at)<2*60*60*1000);
+  /* الحجب بعد 3 رفضات متتالية في نفس اليوم بس — أول ولا تاني مرة بيسيبوا «جرّب تاني» شغال */
+  return !!(o.day&&o.day===todayIso()&&(Number(o.count)||0)>=3);
 }
 function ensureOldWallets(fwBal){
   if(!fwBal) return 0;
@@ -1321,8 +1379,15 @@ function importOldApp(silent, full){
   }
   if(!silent) oldMsg('بقرأ من التطبيق القديم…');
   var noLim=!(J.oldApp&&J.oldApp.limit&&Object.keys(J.oldApp.limit).length);
-  var wDue=noLim||!(J.oldApp&&J.oldApp.wAt&&(Date.now()-Number(J.oldApp.wAt))<2*60*60*1000);
-  return Promise.all([fbDayRows(iso),fbServiceRows(iso),wDue?fbWallets():Promise.resolve(null)]).then(function(res){
+  /* المحافظ تتقرا كل 12 ساعة بدل ساعتين */
+  var wDue=noLim||!(J.oldApp&&J.oldApp.wAt&&(Date.now()-Number(J.oldApp.wAt))<12*60*60*1000);
+  /* الوضع العادي (زامن) بيقرا الجديد بس: الصفوف اللي بعد آخر صف عندنا.
+     «مطابقة كاملة» هي اللي بتقرا اليوم كله وتشيل الممسوح. */
+  var afterBal=full?null:((J.oldApp&&J.oldApp.maxBal)||null);
+  var afterSvc=full?null:((J.oldApp&&J.oldApp.maxSvc)||null);
+  var incOnly=!full&&(!!afterBal||!!afterSvc);
+  if(incOnly&&!wDue) wDue=false;
+  return Promise.all([fbDayRows(iso,afterBal),fbServiceRows(iso,afterSvc),wDue?fbWallets():Promise.resolve(null)]).then(function(res){
     var balRows=res[0], svcRows=res[1], fwBal=res[2];
     var d=dayRec(iso,true);
     if(!d.ops) d.ops=[];
@@ -1438,7 +1503,8 @@ function importOldApp(silent, full){
     return null;
   }).then(function(x){
     FB_BUSY=false;
-    if(x&&x.gone){ setTimeout(function(){ importOldApp(true); },800); }
+    q429Clear();
+    if(x&&x.gone&&full){ setTimeout(function(){ importOldApp(true,true); },800); }
     return x;
   });
 }
@@ -1555,7 +1621,7 @@ function saveJournal(){
   SAVE_SEQ++;
   if(!KEY||!J) return Promise.resolve(false);
   var iv=rnd(12);
-  var plain=new TextEncoder().encode(JSON.stringify({v:J.v,channels:J.channels,wallets:(J.wallets||[]),days:J.days,owed:(OWED||{amount:0,note:''}),oldApp:(J.oldApp||{}),capitalTarget:Number(J.capitalTarget)||0,profitBase:Number(J.profitBase)||0,baseNote:!!J.baseNote,awagel:(J.awagel||null),ledgerPw:(J.ledgerPw||null),insta:(J.insta||null),instaBaseTs:Number(J.instaBaseTs)||0,instaApplied:(J.instaApplied||null),dailyLimit:(J.dailyLimit||null),calDay:(J.calDay?1:0),stock:(J.stock||[]),stockSyncedAt:Number(J.stockSyncedAt)||0,goods:Number(J.goods)||0,payouts:(J.payouts||[]),expPending:(J.expPending||[]),houseRent:(J.houseRent==null?null:Number(J.houseRent)||0)}));
+  var plain=new TextEncoder().encode(JSON.stringify({v:J.v,channels:J.channels,wallets:(J.wallets||[]),days:J.days,owed:(OWED||{amount:0,note:''}),oldApp:(J.oldApp||{}),capitalTarget:Number(J.capitalTarget)||0,profitBase:Number(J.profitBase)||0,baseNote:!!J.baseNote,awagel:(J.awagel||null),ledgerPw:(J.ledgerPw||null),insta:(J.insta||null),instaBaseTs:Number(J.instaBaseTs)||0,instaApplied:(J.instaApplied||null),dailyLimit:(J.dailyLimit||null),calDay:(J.calDay?1:0),stock:(J.stock||[]),stockSyncedAt:Number(J.stockSyncedAt)||0,goods:Number(J.goods)||0,payouts:(J.payouts||[]),expPending:(J.expPending||[]),oldRead:(J.oldRead||null),houseRent:(J.houseRent==null?null:Number(J.houseRent)||0)}));
   return crypto.subtle.encrypt({name:'AES-GCM',iv:iv},KEY,plain).then(function(ct){
     var rec={v:1,iter:ITER,salt:J._saltB64,iv:b64(iv),ct:b64(new Uint8Array(ct)),at:Date.now()};
     try{ localStorage.setItem(LS_J,JSON.stringify(rec)); return true; }catch(e){ return false; }
@@ -2069,7 +2135,7 @@ function lockRestore(rec){
       J={v:d.v||1,channels:d.channels||blankJournal().channels,wallets:(d.wallets||[]),days:d.days,
          oldApp:(d.oldApp||{}),capitalTarget:Number(d.capitalTarget)||0,
          profitBase:(d.profitBase==null?undefined:Number(d.profitBase)||0),baseNote:!!d.baseNote,
-         awagel:(d.awagel||null),ledgerPw:(d.ledgerPw||null),payouts:(d.payouts||[]),expPending:(d.expPending||[]),houseRent:(d.houseRent==null?undefined:Number(d.houseRent)||0),_saltB64:rec.salt};
+         awagel:(d.awagel||null),ledgerPw:(d.ledgerPw||null),payouts:(d.payouts||[]),expPending:(d.expPending||[]),oldRead:(d.oldRead||null),houseRent:(d.houseRent==null?undefined:Number(d.houseRent)||0),_saltB64:rec.salt};
       migrateJournal();
       return checkOf(pin,rec.salt).then(function(chk){
         try{ localStorage.setItem(LS_AUTH,JSON.stringify({v:1,salt:rec.salt,chk:chk,at:Date.now()})); }catch(e){}
@@ -2219,6 +2285,7 @@ function unlockWith(pin,fresh){
        goods:Number(srv.payload.goods)||0,
        payouts:(srv.payload.payouts||[]),
        expPending:(srv.payload.expPending||[]),
+       oldRead:(srv.payload.oldRead||null),
        houseRent:(srv.payload.houseRent==null?undefined:Number(srv.payload.houseRent)||0),
        _saltB64:srv.rec.salt};
     migrateJournal();
@@ -2238,9 +2305,9 @@ function showApp(){
   setInterval(function(){ fetchPayments().then(function(){ paintCap(); paintDay(); }).catch(function(){}); },10*60*1000);
   /* قراءة تلقائية للزيادة بس من التطبيق القديم (صفوف جديدة) عشان النقدية تتحرك مع السحب والإيداع.
      المطابقة الكاملة ونقل الصفوف بين الأيام وأرصدة المحافظ لسه بزر «زامن» بس، عشان ما نرجعش للخبطة القديمة. */
-  incOldApp();
-  setInterval(function(){ incOldApp(); },10*60*1000);
-  document.addEventListener('visibilitychange',function(){ if(!document.hidden){ fetchPayments().then(function(){ paintCap(); paintDay(); }).catch(function(){}); incOldApp(); } });
+  setTimeout(function(){ oldReadTick(); },4000);
+  setInterval(oldReadTick,60*1000);
+  document.addEventListener('visibilitychange',function(){ if(!document.hidden){ fetchPayments().then(function(){ paintCap(); paintDay(); }).catch(function(){}); } });
 }
 
 /* ---------- رأس المال ---------- */
@@ -3721,7 +3788,7 @@ function view(v){
   else if(VIEW==='stock') paintStock();
   else if(VIEW==='exp'){ paintExp(); fetchSelfDue(false).then(function(){ try{ paintExp(); }catch(e){} }); }
   else paintDay();
-  if(VIEW==='set'){ try{ bkPaint(); }catch(e){} try{ bioPaint(); }catch(e){} }
+  if(VIEW==='set'){ var rl=document.getElementById('ymReadsLine'); if(rl) rl.textContent=readsLine(); try{ bkPaint(); }catch(e){} try{ bioPaint(); }catch(e){} }
 }
 function setType(t){
   ADD_TYPE=t;
@@ -4858,7 +4925,12 @@ function init(){
   });
   var oldBtn=document.getElementById('ymOldRefresh');
   if(oldBtn) oldBtn.addEventListener('click',function(){
-    if(!confirm('الزامن ده بيكتب على يومية النهارده: بيضيف الصفوف الجديدة من التطبيق القديم، بيحدّث اللي اتغيّر هناك، وممكن ينقل صف على يومه الصح. اللي سجلته بإيدك مابيتلمسش. تكمّل؟')) return;
+    if(!confirm('زامن بيقرا الصفوف الجديدة بس من التطبيق القديم ويضيفها. اللي سجلته بإيدك مابيتلمسش. تكمّل؟')) return;
+    importOldApp(false,false);
+  });
+  var oldFull=document.getElementById('ymOldFull');
+  if(oldFull) oldFull.addEventListener('click',function(){
+    if(!confirm('مطابقة كاملة: بتقرا اليوم كله من التطبيق القديم، بتحدّث اللي اتغيّر، وبتشيل الصفوف اللي اتمسحت هناك. دي قراءة أكبر — استعملها لما تحس إن فيه حاجة ناقصة أو زيادة. تكمّل؟')) return;
     importOldApp(false,true);
   });
   document.addEventListener('change',function(e){
