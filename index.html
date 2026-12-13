@@ -580,6 +580,12 @@ html,body{margin:0;min-height:100%;background:#0f1722}
       </div>
 
       <div class="ym-card">
+        <div class="ym-card-title">مصاريف لسه ما اتدفعت</div>
+        <div id="ymMExpPend"></div>
+        <div class="ym-note-line">دي مسجلة بس مش مدفوعة: مش بتنزل من الكاش ولا من الأرباح. أول ما تدوس «ادفعها» تخرج من المكان اللي تختاره وتنزل من أرباح الشهر.</div>
+      </div>
+
+      <div class="ym-card">
         <div class="ym-card-title">مصاريف الشهر بالبند</div>
         <div id="ymMExpCats"></div>
       </div>
@@ -594,6 +600,11 @@ html,body{margin:0;min-height:100%;background:#0f1722}
         </div>
         <div class="ym-row"><span>خرجت من</span><select id="ymExpChSel" class="ym-input" style="flex:1 1 auto;width:auto;min-width:0"></select></div>
         <div class="ym-row"><span>التاريخ</span><input id="ymExpDate" class="ym-input" type="date" style="flex:1 1 auto;width:auto;min-width:0"></div>
+        <div class="ym-seg" id="ymExpStateSeg">
+          <button id="ymExpPaid" class="on" type="button">دفعته خلاص</button>
+          <button id="ymExpDue" type="button">لسه ما دفعتهوش</button>
+        </div>
+        <div class="ym-note-line" id="ymExpStateNote">المدفوع بينزل من الكاش ومن أرباح الشهر. اللي ما اتدفعش بيتسجل في «مصاريف لسه ما اتدفعت» وبيقعد برة الأرباح لحد ما تدفعه.</div>
         <button id="ymExpAdd" class="ym-btn-ghost" type="button">سجّل المصروف</button>
         <div class="ym-note-line" id="ymExpMsg"></div>
         <div class="ym-note-line">المصروف بيتسجل خارج من المكان اللي دفعت منه، فالدرج أو المحفظة بينقصوا بنفس المبلغ. إقفال اليوم زي ما هو.</div>
@@ -880,10 +891,10 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-13e';
+var BUILD='2026-12-13f';
 var CAP_WALLETS_OPEN=false, EXP_OPEN=false;
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, OP_PICK_OPEN=false, SERVER_SRC=false, LEDGER=null;
-var OUT_KIND='shop', GOODS_FLAG=false, WIZ={step:1,vals:{},wTotal:null,wOpen:false}, WIZ_STEPS=4;
+var OUT_KIND='shop', GOODS_FLAG=false, EXP_STATE='paid', WIZ={step:1,vals:{},wTotal:null,wOpen:false}, WIZ_STEPS=4;
 
 function blankJournal(){
   var chs={}; CHANNELS.forEach(function(c){ chs[c.id]=!!c.def; });
@@ -1544,7 +1555,7 @@ function saveJournal(){
   SAVE_SEQ++;
   if(!KEY||!J) return Promise.resolve(false);
   var iv=rnd(12);
-  var plain=new TextEncoder().encode(JSON.stringify({v:J.v,channels:J.channels,wallets:(J.wallets||[]),days:J.days,owed:(OWED||{amount:0,note:''}),oldApp:(J.oldApp||{}),capitalTarget:Number(J.capitalTarget)||0,profitBase:Number(J.profitBase)||0,baseNote:!!J.baseNote,awagel:(J.awagel||null),ledgerPw:(J.ledgerPw||null),insta:(J.insta||null),instaBaseTs:Number(J.instaBaseTs)||0,instaApplied:(J.instaApplied||null),dailyLimit:(J.dailyLimit||null),calDay:(J.calDay?1:0),stock:(J.stock||[]),stockSyncedAt:Number(J.stockSyncedAt)||0,goods:Number(J.goods)||0,payouts:(J.payouts||[]),houseRent:(J.houseRent==null?null:Number(J.houseRent)||0)}));
+  var plain=new TextEncoder().encode(JSON.stringify({v:J.v,channels:J.channels,wallets:(J.wallets||[]),days:J.days,owed:(OWED||{amount:0,note:''}),oldApp:(J.oldApp||{}),capitalTarget:Number(J.capitalTarget)||0,profitBase:Number(J.profitBase)||0,baseNote:!!J.baseNote,awagel:(J.awagel||null),ledgerPw:(J.ledgerPw||null),insta:(J.insta||null),instaBaseTs:Number(J.instaBaseTs)||0,instaApplied:(J.instaApplied||null),dailyLimit:(J.dailyLimit||null),calDay:(J.calDay?1:0),stock:(J.stock||[]),stockSyncedAt:Number(J.stockSyncedAt)||0,goods:Number(J.goods)||0,payouts:(J.payouts||[]),expPending:(J.expPending||[]),houseRent:(J.houseRent==null?null:Number(J.houseRent)||0)}));
   return crypto.subtle.encrypt({name:'AES-GCM',iv:iv},KEY,plain).then(function(ct){
     var rec={v:1,iter:ITER,salt:J._saltB64,iv:b64(iv),ct:b64(new Uint8Array(ct)),at:Date.now()};
     try{ localStorage.setItem(LS_J,JSON.stringify(rec)); return true; }catch(e){ return false; }
@@ -2058,7 +2069,7 @@ function lockRestore(rec){
       J={v:d.v||1,channels:d.channels||blankJournal().channels,wallets:(d.wallets||[]),days:d.days,
          oldApp:(d.oldApp||{}),capitalTarget:Number(d.capitalTarget)||0,
          profitBase:(d.profitBase==null?undefined:Number(d.profitBase)||0),baseNote:!!d.baseNote,
-         awagel:(d.awagel||null),ledgerPw:(d.ledgerPw||null),payouts:(d.payouts||[]),houseRent:(d.houseRent==null?undefined:Number(d.houseRent)||0),_saltB64:rec.salt};
+         awagel:(d.awagel||null),ledgerPw:(d.ledgerPw||null),payouts:(d.payouts||[]),expPending:(d.expPending||[]),houseRent:(d.houseRent==null?undefined:Number(d.houseRent)||0),_saltB64:rec.salt};
       migrateJournal();
       return checkOf(pin,rec.salt).then(function(chk){
         try{ localStorage.setItem(LS_AUTH,JSON.stringify({v:1,salt:rec.salt,chk:chk,at:Date.now()})); }catch(e){}
@@ -2207,6 +2218,7 @@ function unlockWith(pin,fresh){
        ledgerPw:(srv.payload.ledgerPw||null),
        goods:Number(srv.payload.goods)||0,
        payouts:(srv.payload.payouts||[]),
+       expPending:(srv.payload.expPending||[]),
        houseRent:(srv.payload.houseRent==null?undefined:Number(srv.payload.houseRent)||0),
        _saltB64:srv.rec.salt};
     migrateJournal();
@@ -2734,6 +2746,8 @@ function expCatOf(e){
   if(/نثري/.test(n)) return 'misc';
   return 'other';
 }
+function expPending(){ if(!J) return []; if(!Array.isArray(J.expPending)) J.expPending=[]; return J.expPending; }
+function expPendingTotal(){ return expPending().reduce(function(s2,e){ return s2+(Number(e.amount)||0); },0); }
 function expList(iso){ var d=dayRec(iso,false); if(!d) return []; return (d.entries||[]).filter(isExpenseEntry); }
 function expDayTotal(iso){ return expList(iso).reduce(function(s,e){ return s+(Number(e.amount)||0); },0); }
 function monthDayKeys(ym){
@@ -2903,7 +2917,9 @@ function paintExp(){
   if(calc){
     var h='<div class="ym-mhero"><b>'+fmtEx(net)+'</b><span>صافي الشهر بعد المصاريف</span></div>';
     h+='<div class="ym-row"><span>مكسب الشهر (أرباح العمليات)</span><b>'+fmtEx(prof)+' ج.م</b></div>';
-    h+='<div class="ym-row"><span>− مصاريف المحل</span><b>'+fmtEx(ex.total)+' ج.م</b></div>';
+    h+='<div class="ym-row"><span>− مصاريف الشهر المدفوعة</span><b>'+fmtEx(ex.total)+' ج.م</b></div>';
+    var _pendT=expPendingTotal();
+    if(_pendT>0.5) h+='<div class="ym-row sub"><span>لسه ما اتدفعت (برة الحساب)</span><b>'+fmtEx(_pendT)+' ج.م</b></div>';
     h+='<div class="ym-row strong"><span>= الصافي</span><b>'+fmtEx(net)+' ج.م</b></div>';
     if(String(BASE_UNTIL).indexOf(String(ym))===0 && profitBase()) h+='<div class="ym-note-line">منهم '+fmtEx(profitBase())+' ج.م أرباح 1–9 ديسمبر من التطبيق القديم، داخلة في مكسب الشهر.</div>';
     h+='<div class="ym-split"><div><span>نصيبك</span><b>'+fmtEx(half)+'</b></div><div><span>أرباح المال</span><b>'+fmtEx(other)+'</b></div></div>';
@@ -2919,6 +2935,18 @@ function paintExp(){
   }
   var note=document.getElementById('ymMExpCalcNote');
   if(note) note.textContent='الصافي بيتقسم نصين: نص ليك ونص «أرباح المال». إيجار شقتك مصروف شخصي عليك، مش على المحل، وبيتحسب على نصيبك انت بس.';
+  var pend=document.getElementById('ymMExpPend');
+  if(pend){
+    var pl=expPending();
+    if(!pl.length) pend.innerHTML='<div class="ym-empty">مفيش مصاريف مستنية الدفع</div>';
+    else pend.innerHTML=pl.map(function(e){
+      return '<div class="ym-mv"><div class="ym-mv-main">'+
+        '<span class="ym-mv-amt out">'+fmt(e.amount)+'<span class="ym-tag">'+esc(expCatLabel(e.cat))+' · لسه ما اتدفعش</span></span>'+
+        (e.note?'<span class="ym-mv-note">'+esc(e.note)+'</span>':'')+
+        '</div><button class="ym-chip" type="button" data-payexp="'+esc(e.id)+'" style="margin-inline-end:6px">ادفعها</button>'+
+        '<button class="ym-del" type="button" data-penddel="'+esc(e.id)+'" aria-label="امسح">✕</button></div>';
+    }).join('');
+  }
   var cats=document.getElementById('ymMExpCats');
   if(cats){
     cats.innerHTML=EXP_CATS.map(function(c){
@@ -2950,6 +2978,20 @@ function paintExp(){
     list.innerHTML=rows.length?rows.join(''):'<div class="ym-empty">مفيش مصاريف في الشهر ده</div>';
   }
 }
+function payExpense(id){
+  var pl=expPending(), p=null;
+  pl.forEach(function(x){ if(x.id===id) p=x; });
+  if(!p) return;
+  var iso=String((document.getElementById('ymExpDate')||{}).value||'')||todayIso();
+  var ch=MEXP_CH;
+  if(!confirm('تدفع '+expCatLabel(p.cat)+' '+money(p.amount)+'؟\nهتخرج من '+chLabel(ch)+' وتنزل من أرباح الشهر.')) return;
+  var d=dayRec(iso,true);
+  if(d.closedAt){ alert('اليوم ده مقفول. افتحه من تاب «اليوم» الأول.'); return; }
+  var now=Date.now();
+  d.entries.push({id:String(now)+'-'+Math.random().toString(36).slice(2,7),type:'out',amount:Number(p.amount)||0,channel:ch,kind:'shop',cat:p.cat,note:(p.note||''),paid:1,ts:(iso===todayIso()?now:(Date.parse(iso+'T12:00:00')||now))});
+  J.expPending=pl.filter(function(x){ return x.id!==id; });
+  saveJournal().then(function(){ paintExp(); try{ paintCap(); paintDay(); }catch(e){} });
+}
 function expSave(){
   var amtEl=document.getElementById('ymExpAmt'), noteEl=document.getElementById('ymExpNote'), dateEl=document.getElementById('ymExpDate'), msg=document.getElementById('ymExpMsg');
   if(!amtEl||!dateEl||!msg) return;
@@ -2959,9 +3001,21 @@ function expSave(){
   var iso=String(dateEl.value||'').trim()||todayIso();
   if(!/^\d{4}-\d{2}-\d{2}$/.test(iso)){ msg.textContent='التاريخ مش مظبوط'; return; }
   if(iso>todayIso()){ msg.textContent='التاريخ في المستقبل'; return; }
+  var now=Date.now(), cat=MEXP_CAT;
+  if(EXP_STATE==='due'){
+    var pl=expPending();
+    pl.push({id:String(now)+'-due',cat:cat,amount:amt,note:(noteEl.value||'').trim(),at:now,day:iso,channel:MEXP_CH});
+    J.expPending=pl;
+    saveJournal().then(function(){
+      amtEl.value=''; noteEl.value='';
+      MEXP_YM=iso.slice(0,7); paintExp(); try{ paintCap(); }catch(e){}
+      msg.style.color='#e8c15a'; msg.textContent='اتسجل في اللي ما اتدفعش: '+expCatLabel(cat)+' '+money(amt);
+      setTimeout(function(){ if(msg.textContent) msg.textContent=''; },2800);
+    });
+    return;
+  }
   var d=dayRec(iso,true);
   if(d.closedAt){ msg.textContent='اليوم ده مقفول. افتحه من تاب «اليوم» الأول.'; return; }
-  var now=Date.now(), cat=MEXP_CAT;
   d.entries.push({id:String(now)+'-'+Math.random().toString(36).slice(2,7),type:'out',amount:amt,channel:MEXP_CH,kind:'shop',cat:cat,note:(noteEl.value||'').trim(),ts:(iso===todayIso()?now:(Date.parse(iso+'T12:00:00')||now))});
   saveJournal().then(function(){
     amtEl.value=''; noteEl.value='';
@@ -4712,6 +4766,32 @@ function init(){
     if(pv) pv.addEventListener('click',function(){ MEXP_YM=addMonths(MEXP_YM||ymNow(),-1); var de=document.getElementById('ymExpDate'); if(de) de.value=''; paintExp(); });
     var nx2=document.getElementById('ymMExpNext');
     if(nx2) nx2.addEventListener('click',function(){ var n=addMonths(MEXP_YM||ymNow(),1); if(n>ymNow()) n=ymNow(); MEXP_YM=n; var de=document.getElementById('ymExpDate'); if(de) de.value=''; paintExp(); });
+    document.addEventListener('click',function(ev){
+      var t=ev.target;
+      while(t&&t!==document){
+        if(t.id==='ymExpPaid'||t.id==='ymExpDue'){
+          EXP_STATE=(t.id==='ymExpDue')?'due':'paid';
+          var a=document.getElementById('ymExpPaid'), b=document.getElementById('ymExpDue');
+          if(a) a.className=(EXP_STATE==='paid'?'on':'');
+          if(b) b.className=(EXP_STATE==='due'?'on':'');
+          var n=document.getElementById('ymExpStateNote');
+          if(n) n.textContent=(EXP_STATE==='due'?'هيتسجل في «مصاريف لسه ما اتدفعت» — مش هينزل من الكاش ولا من الأرباح لحد ما تدفعه.':'المدفوع بينزل من الكاش ومن أرباح الشهر.');
+          return;
+        }
+        var pe=t.getAttribute&&t.getAttribute('data-payexp');
+        if(pe){ payExpense(pe); return; }
+        var pd2=t.getAttribute&&t.getAttribute('data-penddel');
+        if(pd2){
+          var pl2=expPending(), px=null; pl2.forEach(function(x){ if(x.id===pd2) px=x; });
+          if(!px) return;
+          if(!confirm('تمسح مصروف '+expCatLabel(px.cat)+' '+money(px.amount)+' من اللي ما اتدفعش؟')) return;
+          J.expPending=pl2.filter(function(x){ return x.id!==pd2; });
+          saveJournal().then(function(){ paintExp(); });
+          return;
+        }
+        t=t.parentNode;
+      }
+    });
     var ea=document.getElementById('ymExpAdd');
     if(ea) ea.addEventListener('click',expSave);
     document.addEventListener('click',function(ev){
@@ -5071,6 +5151,7 @@ function init(){
     if(note){
       document.getElementById('ymNote').value=note;
       GOODS_FLAG=(note==='مشتريات');
+      if(GOODS_FLAG){ setType('out'); setOutKind('shop'); }
       var gf=document.getElementById('ymGoodsFlag'); if(gf) gf.hidden=!GOODS_FLAG;
       return;
     }
