@@ -879,7 +879,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-13a';
+var BUILD='2026-12-13b';
 var CAP_WALLETS_OPEN=false, EXP_OPEN=false;
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, OP_PICK_OPEN=false, SERVER_SRC=false, LEDGER=null;
 var OUT_KIND='shop', WIZ={step:1,vals:{},wTotal:null,wOpen:false}, WIZ_STEPS=4;
@@ -2803,6 +2803,7 @@ function payList(){ return ((J&&J.payouts)||[]).slice(); }
 function payTotalAll(){ var t=0; payList().forEach(function(p){ t+=Number(p.amount)||0; }); return t; }
 function payTotalBefore(iso){ var t=0; payList().forEach(function(p){ var d=String(p.day||''); if(d&&d<iso) t+=Number(p.amount)||0; }); return t; }
 function payTotalDay(iso){ var t=0; payList().forEach(function(p){ if(String(p.day||'')===iso) t+=Number(p.amount)||0; }); return t; }
+function payOfMonth(ym){ var t=0; payList().forEach(function(p){ if(String(p.ym||'')===String(ym)) t+=Number(p.amount)||0; }); return t; }
 function unpaidProfit(){ var v=profitAccAll(); return v>0.5?Math.round(v*100)/100:0; }
 function payCalc(){
   var P=unpaidProfit();
