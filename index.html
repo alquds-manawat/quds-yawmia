@@ -581,8 +581,8 @@ html,body{margin:0;min-height:100%;background:#0f1722}
           <input id="ymExpAmt" class="ym-input" inputmode="numeric" placeholder="المبلغ">
           <input id="ymExpNote" class="ym-input wide" type="text" placeholder="على إيه؟ (اختياري)">
         </div>
-        <div class="ym-row"><span>خرجت من</span><select id="ymExpChSel" class="ym-input" style="max-width:170px"></select></div>
-        <div class="ym-row"><span>التاريخ</span><input id="ymExpDate" class="ym-input" type="date" style="max-width:170px"></div>
+        <div class="ym-row"><span>خرجت من</span><select id="ymExpChSel" class="ym-input" style="flex:1 1 auto;width:auto;min-width:0"></select></div>
+        <div class="ym-row"><span>التاريخ</span><input id="ymExpDate" class="ym-input" type="date" style="flex:1 1 auto;width:auto;min-width:0"></div>
         <button id="ymExpAdd" class="ym-btn-ghost" type="button">سجّل المصروف</button>
         <div class="ym-note-line" id="ymExpMsg"></div>
         <div class="ym-note-line">المصروف بيتسجل خارج من المكان اللي دفعت منه، فالدرج أو المحفظة بينقصوا بنفس المبلغ. إقفال اليوم زي ما هو.</div>
@@ -869,7 +869,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-12x';
+var BUILD='2026-12-12y';
 var CAP_WALLETS_OPEN=false, EXP_OPEN=false;
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, OP_PICK_OPEN=false, SERVER_SRC=false, LEDGER=null;
 var OUT_KIND='shop', WIZ={step:1,vals:{},wTotal:null,wOpen:false}, WIZ_STEPS=4;
