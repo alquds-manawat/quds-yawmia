@@ -348,6 +348,7 @@ html,body{margin:0;min-height:100%;background:#0f1722}
           <button class="ym-chip" type="button" data-note="شحن رصيد المكنة">شحن رصيد مكنة</button>
           <button class="ym-chip" type="button" data-note="سحب رصيد من المكنة">سحب رصيد مكنة</button>
         </div>
+        <div class="ym-note-line" id="ymGoodsFlag" hidden style="color:#e8c15a">دي بضاعة — هتتزود في «بضاعة في المحل»، ومش هتتحسب مصروف.</div>
         <div class="ym-seg" id="ymOutKind" hidden>
           <button id="ymKindShop" class="on" type="button">مصروف المحل</button>
           <button id="ymKindPersonal" type="button">سحب شخصي</button>
@@ -879,10 +880,10 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-13d';
+var BUILD='2026-12-13e';
 var CAP_WALLETS_OPEN=false, EXP_OPEN=false;
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, OP_PICK_OPEN=false, SERVER_SRC=false, LEDGER=null;
-var OUT_KIND='shop', WIZ={step:1,vals:{},wTotal:null,wOpen:false}, WIZ_STEPS=4;
+var OUT_KIND='shop', GOODS_FLAG=false, WIZ={step:1,vals:{},wTotal:null,wOpen:false}, WIZ_STEPS=4;
 
 function blankJournal(){
   var chs={}; CHANNELS.forEach(function(c){ chs[c.id]=!!c.def; });
@@ -2720,7 +2721,7 @@ function shopTotal(iso){
 var EXP_CATS=[{id:'damage',label:'هالك'},{id:'misc',label:'نثريات'},{id:'power',label:'كهربا'},{id:'salaries',label:'مرتبات'},{id:'net',label:'نت'},{id:'transport',label:'مواصلات'},{id:'other',label:'أخرى'}];
 var MEXP_YM=null, MEXP_CAT='misc', MEXP_CH='cash';
 function expCatLabel(id){ for(var i=0;i<EXP_CATS.length;i++){ if(EXP_CATS[i].id===id) return EXP_CATS[i].label; } return 'أخرى'; }
-function isExpenseEntry(e){ return !!e&&e.type==='out'&&e.kind!=='personal'&&e.kind!=='payout'&&!isGoodsNote(e.note); }
+function isExpenseEntry(e){ return !!e&&e.type==='out'&&e.kind!=='personal'&&e.kind!=='payout'&&!isPurchase(e); }
 function expCatOf(e){
   var c=String((e&&e.cat)||'');
   if(c){ for(var i=0;i<EXP_CATS.length;i++){ if(EXP_CATS[i].id===c) return c; } }
@@ -2830,7 +2831,7 @@ function paintPay(){
   var _w=selfDueWhen();
   h+='<div class="ym-note-line">الرقم ده بيتقرا من دفتر الأواجل باسم «احمد ابراهيم»'+(selfDue()!=null?(' — آخر قراءة '+(_w||'—')):' — لسه ما اتقراش، وتقدر تكتبه بإيدك')+'. إيجار شقتك داخل في الرقم ده، مش سطر لوحده.</div>';
   h+='<div class="ym-row strong"><span>= اللي تقبضه</span><b style="color:'+(c.take>0?'#7fe0a3':'#e8b04b')+'">'+fmtEx(c.take)+' ج.م</b></div>';
-  if(c.short>0.5) h+='<div class="ym-note-line" style="color:#e8b04b">نصيبك مش كفاية لللي عليك بـ '+fmtEx(c.short)+' ج.م — الزيادة تفضل عليك في الدفتر.</div>';
+  if(c.short>0.5) h+='<div class="ym-note-line" style="color:#e8b04b">نصيبك اتسدد بيه '+fmtEx(c.settled)+' من اللي عليك، وفاضل عليك '+fmtEx(c.short)+' ج.م في الدفتر.</div>';
   h+='<div class="ym-split"><div><span>أرباح المال</span><b>'+fmtEx(c.M)+'</b></div><div><span>إجمالي التوزيع</span><b>'+fmtEx(c.P)+'</b></div></div>';
   if(c.P>0.5){
     var leaf=leafChannels();
@@ -2865,7 +2866,8 @@ function payOut(){
   var ym=MEXP_YM||ymNow();
   var lines='توزيع أرباح '+ymLabel(ym)+'؟\nأرباح المال '+money(c.M)+' — من '+chLabel(malCh)+
             '\nنصيبك اللي تقبضه '+money(c.take)+' — من '+chLabel(hisCh);
-  if(c.settled>0.5) lines+='\nيتسدد من الأجل '+money(c.settled)+' (كاش ما بيخرجش)';
+  if(c.short>0.5) lines+='\nنصيبك اتسدد بيه '+money(c.settled)+' من اللي عليك، وفاضل عليك '+money(c.short)+' في الدفتر.';
+  else if(c.settled>0.5) lines+='\nيتسدد من الأجل '+money(c.settled)+' (كاش ما بيخرجش)';
   var iso0=todayIso();
   var avM=expectedAt(iso0,malCh), avH=expectedAt(iso0,hisCh);
   if(c.M>avM+0.5) lines+='\n\nتنبيه: '+chLabel(malCh)+' فيه '+money(avM)+' بس، وأرباح المال '+money(c.M)+'.';
@@ -2883,7 +2885,7 @@ function payOut(){
   saveJournal().then(function(){
     paintExp(); try{ paintCap(); paintDay(); }catch(e){}
     var m2=document.getElementById('ymPayMsg');
-    if(m2){ m2.style.color='#7fe0a3'; m2.textContent='اتوزع '+money(c.P)+' — الأرباح بقت صفر'+(c.settled>0.5?('، ونزّل '+money(c.settled)+' من أجل «احمد ابراهيم» في الدفتر'):'')+'.'; }
+    if(m2){ m2.style.color='#7fe0a3'; m2.textContent='اتوزع '+money(c.P)+' — الأرباح بقت صفر'+(c.short>0.5?('، ونصيبك اتسدد بيه '+money(c.settled)+' من اللي عليك وفاضل عليك '+money(c.short)+' في الدفتر'):(c.settled>0.5?('، ونزّل '+money(c.settled)+' من أجل «احمد ابراهيم» في الدفتر'):''))+'.'; }
   });
 }
 function paintExp(){
@@ -2941,7 +2943,8 @@ function paintExp(){
         rows.push('<div class="ym-mv"><div class="ym-mv-main">'+
           '<span class="ym-mv-amt out">− '+fmt(e.amount)+'<span class="ym-tag">'+esc(expCatLabel(expCatOf(e)))+' · '+esc(chLabel(e.channel))+'</span></span>'+
           (e.note?'<span class="ym-mv-note">'+esc(e.note)+'</span>':'')+
-          '</div><button class="ym-del" type="button" data-expdel="'+esc(iso)+'|'+esc(e.id)+'" aria-label="امسح">✕</button></div>');
+          '</div><button class="ym-chip" type="button" data-togoods="'+esc(iso)+'|'+esc(e.id)+'" style="margin-inline-end:6px">حوّلها لبضاعة</button>'+
+          '<button class="ym-del" type="button" data-expdel="'+esc(iso)+'|'+esc(e.id)+'" aria-label="امسح">✕</button></div>');
       });
     });
     list.innerHTML=rows.length?rows.join(''):'<div class="ym-empty">مفيش مصاريف في الشهر ده</div>';
@@ -2973,6 +2976,9 @@ function expSave(){
 function goodsValue(){ return Math.max(0, Number(J&&J.goods)||0); }
 function goodsAdd(amt){ if(!J) return 0; J.goods=Math.max(0, goodsValue()+(Number(amt)||0)); return J.goods; }
 function isGoodsNote(note){ return /مشتريات/.test(String(note||'')); }
+/* علامة «بضاعة» على الحركة نفسها: تزوّد بضاعة المحل وتشيلها من المصاريف.
+   النص القديم («مشتريات» في الملاحظة) بيتقري كعلامة برضه عشان الحركات القديمة. */
+function isPurchase(e){ return !!(e&&(e.goods||e.cat==='goods')) || isGoodsNote(e&&e.note); }
 
 /* ---------- الأرباح المتراكمة والسحب المتراكم ---------- */
 function profitBase(){ return Number(J&&J.profitBase)||0; }
@@ -3207,7 +3213,7 @@ function paintDay(){
     var sign=e.type==='in'?'+':'−';
     return '<div class="ym-mv"><div class="ym-mv-main">'+
       '<span class="ym-mv-amt '+(e.type==='in'?'in':'out')+'">'+sign+' '+fmt(e.amount)+
-      '<span class="ym-tag">'+esc(chLabel(e.channel))+(e.type==='out'?(e.kind==='personal'?' · سحب شخصي':(e.kind==='payout'?' · توزيع أرباح':' · مصروف المحل')):'')+'</span>'+
+      '<span class="ym-tag">'+esc(chLabel(e.channel))+(e.type==='out'?(e.kind==='personal'?' · سحب شخصي':(e.kind==='payout'?' · توزيع أرباح':(isPurchase(e)?' · بضاعة':' · مصروف المحل'))):'')+'</span>'+
       (e.auto?'<span class="ym-baltag">تلقائي</span>':'')+'</span>'+
       (e.note?'<span class="ym-mv-note">'+esc(e.note)+'</span>':'')+
       '</div><button class="ym-del" type="button" data-id="'+esc(e.id)+'" aria-label="امسح">✕</button></div>';
@@ -3687,9 +3693,11 @@ function addMove(){
   var rec={id:String(Date.now())+'-'+Math.random().toString(36).slice(2,7),type:ADD_TYPE,amount:amt,channel:ADD_CH,note:(noteEl.value||'').trim(),ts:Date.now()};
   if(ADD_TYPE==='out'){ rec.kind=(OUT_KIND==='personal'?'personal':'shop'); }
   d.entries.push(rec);
-  if(ADD_TYPE==='out'&&isGoodsNote(rec.note)){ goodsAdd(amt); }
+  if(ADD_TYPE==='out'&&(GOODS_FLAG||isPurchase(rec))){ rec.goods=1; goodsAdd(amt); }
   amtEl.value=''; noteEl.value='';
-  saveJournal().then(function(){ paintDay(); paintCap(); msg.textContent=(ADD_TYPE==='out'&&isGoodsNote(rec.note)?'اتسجلت · بضاعة بقت '+fmt(goodsValue()):'اتسجلت'); setTimeout(function(){ msg.textContent=''; },2200); });
+  var wasGoods=!!rec.goods; GOODS_FLAG=false;
+  var gf=document.getElementById('ymGoodsFlag'); if(gf) gf.hidden=true;
+  saveJournal().then(function(){ paintDay(); paintCap(); msg.textContent=(wasGoods?'اتسجلت · بضاعة بقت '+fmt(goodsValue()):'اتسجلت'); setTimeout(function(){ msg.textContent=''; },2200); });
 }
 function paintMovePreview(){
   var el=document.getElementById('ymMovePreview');
@@ -4662,6 +4670,18 @@ function init(){
         if(t.getAttribute){
           var cc=t.getAttribute('data-expcat');
           if(cc){ MEXP_CAT=cc; expPaintChips(); return; }
+          var tg=t.getAttribute('data-togoods');
+          if(tg){
+            var tp=String(tg).split('|'), tiso=tp[0], tid=tp.slice(1).join('|');
+            var td=dayRec(tiso,false); if(!td) return;
+            var te=null; (td.entries||[]).forEach(function(x){ if(x.id===tid) te=x; });
+            if(!te) return;
+            if(!confirm('تحوّل حركة '+money(te.amount)+' يوم '+dayLabel(tiso)+' لبضاعة؟\nهتتزود في «بضاعة في المحل» وتخرج من مصاريف الشهر، والأرباح ترجع تزيد بنفس المبلغ.')) return;
+            te.goods=1; te.cat='goods';
+            goodsAdd(Number(te.amount)||0);
+            saveJournal().then(function(){ paintExp(); try{ paintCap(); paintDay(); }catch(e){} });
+            return;
+          }
           var xd=t.getAttribute('data-expdel');
           if(xd){
             var pp=String(xd).split('|'), xiso=pp[0], xid=pp.slice(1).join('|');
@@ -5048,7 +5068,12 @@ function init(){
       return;
     }
     var note=t.getAttribute('data-note');
-    if(note){ document.getElementById('ymNote').value=note; return; }
+    if(note){
+      document.getElementById('ymNote').value=note;
+      GOODS_FLAG=(note==='مشتريات');
+      var gf=document.getElementById('ymGoodsFlag'); if(gf) gf.hidden=!GOODS_FLAG;
+      return;
+    }
     var opw=t.getAttribute('data-opw');
     if(opw){ OP_WALLET=opw; OP_PICK_OPEN=false; opWalletSave(opw); paintOps(DAY||todayIso()); return; }
     var opcash=t.getAttribute('data-opcash');
@@ -5097,7 +5122,7 @@ function init(){
       var pair=target&&target.pair;
       if(target&&target.auto&&target.srcRow){ d.autoSkip=d.autoSkip||{}; d.autoSkip[target.srcRow]=Date.now(); }
       if(!confirm(pair?'تمسح السحب ده ومعاه العمولة؟':'تمسح الحركة دي؟')) return;
-      if(target&&target.type==='out'&&isGoodsNote(target.note)){ goodsAdd(-(Number(target.amount)||0)); }
+      if(target&&target.type==='out'&&isPurchase(target)){ goodsAdd(-(Number(target.amount)||0)); }
       d.entries=d.entries.filter(function(e){ return e.id!==id&&(!pair||e.pair!==pair); });
       saveJournal().then(function(){ paintDay(); paintCap(); }); return;
     }
