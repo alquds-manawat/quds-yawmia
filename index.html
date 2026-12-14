@@ -899,7 +899,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-13k';
+var BUILD='2026-12-14a';
 var CAP_WALLETS_OPEN=false, EXP_OPEN=false;
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, OP_PICK_OPEN=false, SERVER_SRC=false, LEDGER=null;
 var OUT_KIND='shop', GOODS_FLAG=false, EXP_STATE='paid', WIZ={step:1,vals:{},wTotal:null,wOpen:false}, WIZ_STEPS=4;
@@ -2061,6 +2061,31 @@ function repairAuth(){
     }).catch(function(){});
   }catch(e){}
 }
+/* المتصفح اللي هو فاتح منه — عشان يبان لو كان متصفح تاني أو متصفح جوه تطبيق */
+function uaBrowser(){
+  var u=String(navigator.userAgent||'');
+  if(/FBAN|FBAV|FB_IAB|Instagram|Messenger/i.test(u)) return {name:'متصفح جوه تطبيق (فيسبوك/انستجرام)',inapp:true};
+  if(/WhatsApp/i.test(u)) return {name:'متصفح جوه واتساب',inapp:true};
+  if(/Line\//i.test(u)) return {name:'متصفح جوه لاين',inapp:true};
+  if(/TikTok|musical_ly|BytedanceWebview/i.test(u)) return {name:'متصفح جوه تيك توك',inapp:true};
+  if(/Snapchat/i.test(u)) return {name:'متصفح جوه سناب',inapp:true};
+  if(/SamsungBrowser/i.test(u)) return {name:'Samsung Internet',inapp:false};
+  if(/EdgA|EdgiOS|Edg\//i.test(u)) return {name:'Edge',inapp:false};
+  if(/OPR\/|Opera/i.test(u)) return {name:'Opera',inapp:false};
+  if(/FxiOS|Firefox/i.test(u)) return {name:'Firefox',inapp:false};
+  if(/CriOS|Chrome/i.test(u)) return {name:'Chrome',inapp:false};
+  if(/Safari/i.test(u)) return {name:'Safari',inapp:false};
+  return {name:'متصفح مش معروف',inapp:false};
+}
+function isStandalone(){
+  try{ return (window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches)||!!navigator.standalone; }catch(e){ return false; }
+}
+function chromeLink(){
+  try{
+    if(/iPhone|iPad|iPod/i.test(navigator.userAgent||'')) return 'googlechrome://alquds-manawat.github.io/quds-yawmia/';
+    return 'intent://alquds-manawat.github.io/quds-yawmia/#Intent;scheme=https;package=com.android.chrome;end';
+  }catch(e){ return 'https://alquds-manawat.github.io/quds-yawmia/'; }
+}
 function lockScreen(){
   var box=document.getElementById('ymLockBody');
   document.getElementById('ymLockErr').textContent='';
@@ -2077,6 +2102,8 @@ function lockScreen(){
   } else if(noAuth){
     box.innerHTML='<h2>مفيش كلمة سر على المتصفح ده</h2>'+
       '<p>المتصفح ده مفيهوش كلمة سر لليومية. لو كانت شغالة هنا قبل كده، ابدأ باسترجاع نسخة احتياطية.</p>'+
+      '<div class="ym-note-line" id="ymBrowserLine"></div>'+
+      '<div id="ymChromeWrap"></div>'+
       '<div id="ymNoBk"></div>'+
       '<div style="height:6px"></div>'+
       '<input id="ymBkPin" class="ym-pin" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="كلمة السر بتاعة النسخة">'+
@@ -2093,6 +2120,19 @@ function lockScreen(){
         '<input id="ymP2" class="ym-pin" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="تاني مرة">'+
         '<button class="ym-btn" id="ymCreate" type="button">اعملها</button>'+
       '</div>';
+    /* المتصفح: اليومية متخزنة جوه المتصفح ده بس — نقول له بأنهي متصفح هو فاتح */
+    var bl=document.getElementById('ymBrowserLine');
+    if(bl){
+      var bb=uaBrowser(), st=isStandalone();
+      var who = st ? ('التطبيق المثبّت — '+bb.name) : bb.name;
+      bl.innerHTML='اليومية بتتخزن جوه المتصفح اللي بتفتح منه بس — مش على حساب ولا على النت. '+
+        'المتصفح اللي فاتح منه دلوقتي: <b style="color:#fff">'+esc(who)+'</b>.'+
+        (bb.inapp?'<br><span style="color:#e8b04b">إنت جوه متصفح تابع لتطبيق تاني، وده تخزينه لوحده — بيانات اليومية مش هتلاقيها هنا. افتح اللينك من Chrome نفسه.</span>':'');
+      if(bb.inapp){
+        var cw=document.getElementById('ymChromeWrap');
+        if(cw) cw.innerHTML='<a class="ym-btn" style="display:block;text-decoration:none;box-sizing:border-box;margin-top:12px" href="'+chromeLink()+'">افتح اليومية في Chrome</a>';
+      }
+    }
     var nb=document.getElementById('ymNewBtn'), nbx=document.getElementById('ymNewBox');
     if(nb&&nbx){ nb.addEventListener('click',function(){ nbx.hidden=!nbx.hidden; if(!nbx.hidden){ var q=document.getElementById('ymP1'); if(q) q.focus(); } }); }
     var p2=document.getElementById('ymP2');
@@ -5450,6 +5490,7 @@ function init(){
       });
     }
   });
+  try{ askPersist(); }catch(e){}
   lockScreen();
   var saved=null;
   try{ saved=sessionStorage.getItem(LS_PIN); }catch(e){}
