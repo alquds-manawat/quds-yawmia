@@ -628,7 +628,8 @@ html,body{margin:0;min-height:100%;background:#0f1722}
       <div class="ym-card">
         <div class="ym-card-title">المحافظ والحسابات</div>
         <div id="ymChannelToggles"></div>
-        <div class="ym-note-line">المحافظ الإلكترونية بتجمع محافظك اللي تحت. انستاباي والمكن و ماي فوري كل واحد لوحده.</div>
+        <div class="ym-note-line">كل مكان هنا بيظهر في «رأس المال» برصيد لوحده، والمجموع بيتحسب لوحده. تقدر تغيّر اسم أي مكان، تضيف مكان جديد، أو تمسح اللي ضفته.</div>
+        <div class="ym-note-line">لو قفلت مكان فيه فلوس، الفلوس دي بتخرج من الموجود والفرق هيتغيّر — اقفله بس وهو على صفر.</div>
       </div>
       <div class="ym-card">
         <div class="ym-card-title">ليمت التحويل اليومي</div>
@@ -760,7 +761,8 @@ var CHANNELS=[
   {id:'insta',label:'انستاباي',def:true},
   {id:'fawry',label:'رصيد مكنة فوري',def:true},
   {id:'obay',label:'رصيد مكنة أوباي',def:true},
-  {id:'myfawry',label:'ماي فوري',def:true}
+  {id:'myfawry',label:'ماي فوري',def:true},
+  {id:'bills',label:'رصيد فواتير',def:true}
 ];
 /* الصفوف القديمة بتتجمّع في صف واحد، وأرصدتها بتتحوّل مش بتضيع */
 var OLD_WALLETS=['vf','et','ax','wal','orange'];
@@ -827,7 +829,8 @@ function chLabel(id){
   if(id&&String(id).indexOf('w:')===0){ var w=walletById(String(id).slice(2)); return w?walletLabel(w):'محفظة'; }
   if(id&&String(id).indexOf('insta:')===0){ var ia=instaAccFromCh(id); return ia?instaLabel(ia):'انستاباي'; }
   if(id==='insta'&&instaAccounts().length) return 'انستاباي قبل التقسيم';
-  for(var i=0;i<CHANNELS.length;i++){ if(CHANNELS[i].id===id) return CHANNELS[i].label; }
+  var all=allChannels();
+  for(var i=0;i<all.length;i++){ if(all[i].id===id) return all[i].label; }
   return id;
 }
 function leafChannels(){
@@ -899,19 +902,32 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-13k';
+var BUILD='2026-12-14b';
 var CAP_WALLETS_OPEN=false, EXP_OPEN=false;
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, OP_PICK_OPEN=false, SERVER_SRC=false, LEDGER=null;
 var OUT_KIND='shop', GOODS_FLAG=false, EXP_STATE='paid', WIZ={step:1,vals:{},wTotal:null,wOpen:false}, WIZ_STEPS=4;
 
 function blankJournal(){
   var chs={}; CHANNELS.forEach(function(c){ chs[c.id]=!!c.def; });
-  return {v:1, channels:chs, wallets:[], days:{}, capitalTarget:0};
+  return {v:1, channels:chs, chLabels:{}, chCustom:[], wallets:[], days:{}, capitalTarget:0};
+}
+/* الأماكن: الستة الأساسية + اللي هو ضافهم، والأسماء بتتغيّر من الإعدادات */
+function customPlaces(){ return (J&&J.chCustom)||[]; }
+function chName(id,fallback){
+  var m=(J&&J.chLabels)||{};
+  var v=m[id];
+  if(v!=null&&String(v).trim()) return String(v).trim();
+  return fallback;
+}
+function allChannels(){
+  var out=CHANNELS.map(function(c){ return {id:c.id,label:chName(c.id,c.label),def:c.def,builtin:true}; });
+  customPlaces().forEach(function(c){ out.push({id:c.id,label:chName(c.id,c.label||'مكان'),def:true,builtin:false}); });
+  return out;
 }
 function activeChannels(){
   var chs=(J&&J.channels)||{};
-  var out=CHANNELS.filter(function(c){ return chs[c.id]!==false; });
-  if(!out.length) out=[CHANNELS[0]];
+  var out=allChannels().filter(function(c){ return chs[c.id]!==false; });
+  if(!out.length){ var f=allChannels()[0]||{id:'cash',label:'النقدية',builtin:true}; out=[f]; }
   return out;
 }
 function dayRec(iso,create){
@@ -1622,7 +1638,7 @@ function saveJournal(){
   SAVE_SEQ++;
   if(!KEY||!J) return Promise.resolve(false);
   var iv=rnd(12);
-  var plain=new TextEncoder().encode(JSON.stringify({v:J.v,channels:J.channels,wallets:(J.wallets||[]),days:J.days,owed:(OWED||{amount:0,note:''}),oldApp:(J.oldApp||{}),capitalTarget:Number(J.capitalTarget)||0,profitBase:Number(J.profitBase)||0,baseNote:!!J.baseNote,awagel:(J.awagel||null),ledgerPw:(J.ledgerPw||null),insta:(J.insta||null),instaBaseTs:Number(J.instaBaseTs)||0,instaApplied:(J.instaApplied||null),dailyLimit:(J.dailyLimit||null),calDay:(J.calDay?1:0),stock:(J.stock||[]),stockSyncedAt:Number(J.stockSyncedAt)||0,goods:Number(J.goods)||0,payouts:(J.payouts||[]),expPending:(J.expPending||[]),oldRead:(J.oldRead||null),houseRent:(J.houseRent==null?null:Number(J.houseRent)||0)}));
+  var plain=new TextEncoder().encode(JSON.stringify({v:J.v,channels:J.channels,wallets:(J.wallets||[]),days:J.days,owed:(OWED||{amount:0,note:''}),oldApp:(J.oldApp||{}),capitalTarget:Number(J.capitalTarget)||0,profitBase:Number(J.profitBase)||0,baseNote:!!J.baseNote,awagel:(J.awagel||null),ledgerPw:(J.ledgerPw||null),insta:(J.insta||null),instaBaseTs:Number(J.instaBaseTs)||0,instaApplied:(J.instaApplied||null),dailyLimit:(J.dailyLimit||null),calDay:(J.calDay?1:0),stock:(J.stock||[]),stockSyncedAt:Number(J.stockSyncedAt)||0,goods:Number(J.goods)||0,payouts:(J.payouts||[]),expPending:(J.expPending||[]),oldRead:(J.oldRead||null),houseRent:(J.houseRent==null?null:Number(J.houseRent)||0),chLabels:(J.chLabels||{}),chCustom:(J.chCustom||[])}));
   return crypto.subtle.encrypt({name:'AES-GCM',iv:iv},KEY,plain).then(function(ct){
     var rec={v:1,iter:ITER,salt:J._saltB64,iv:b64(iv),ct:b64(new Uint8Array(ct)),at:Date.now()};
     try{ localStorage.setItem(LS_J,JSON.stringify(rec)); return true; }catch(e){ return false; }
@@ -2061,6 +2077,31 @@ function repairAuth(){
     }).catch(function(){});
   }catch(e){}
 }
+/* المتصفح اللي هو فاتح منه — عشان يبان لو كان متصفح تاني أو متصفح جوه تطبيق */
+function uaBrowser(){
+  var u=String(navigator.userAgent||'');
+  if(/FBAN|FBAV|FB_IAB|Instagram|Messenger/i.test(u)) return {name:'متصفح جوه تطبيق (فيسبوك/انستجرام)',inapp:true};
+  if(/WhatsApp/i.test(u)) return {name:'متصفح جوه واتساب',inapp:true};
+  if(/Line\//i.test(u)) return {name:'متصفح جوه لاين',inapp:true};
+  if(/TikTok|musical_ly|BytedanceWebview/i.test(u)) return {name:'متصفح جوه تيك توك',inapp:true};
+  if(/Snapchat/i.test(u)) return {name:'متصفح جوه سناب',inapp:true};
+  if(/SamsungBrowser/i.test(u)) return {name:'Samsung Internet',inapp:false};
+  if(/EdgA|EdgiOS|Edg\//i.test(u)) return {name:'Edge',inapp:false};
+  if(/OPR\/|Opera/i.test(u)) return {name:'Opera',inapp:false};
+  if(/FxiOS|Firefox/i.test(u)) return {name:'Firefox',inapp:false};
+  if(/CriOS|Chrome/i.test(u)) return {name:'Chrome',inapp:false};
+  if(/Safari/i.test(u)) return {name:'Safari',inapp:false};
+  return {name:'متصفح مش معروف',inapp:false};
+}
+function isStandalone(){
+  try{ return (window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches)||!!navigator.standalone; }catch(e){ return false; }
+}
+function chromeLink(){
+  try{
+    if(/iPhone|iPad|iPod/i.test(navigator.userAgent||'')) return 'googlechrome://alquds-manawat.github.io/quds-yawmia/';
+    return 'intent://alquds-manawat.github.io/quds-yawmia/#Intent;scheme=https;package=com.android.chrome;end';
+  }catch(e){ return 'https://alquds-manawat.github.io/quds-yawmia/'; }
+}
 function lockScreen(){
   var box=document.getElementById('ymLockBody');
   document.getElementById('ymLockErr').textContent='';
@@ -2077,6 +2118,8 @@ function lockScreen(){
   } else if(noAuth){
     box.innerHTML='<h2>مفيش كلمة سر على المتصفح ده</h2>'+
       '<p>المتصفح ده مفيهوش كلمة سر لليومية. لو كانت شغالة هنا قبل كده، ابدأ باسترجاع نسخة احتياطية.</p>'+
+      '<div class="ym-note-line" id="ymBrowserLine"></div>'+
+      '<div id="ymChromeWrap"></div>'+
       '<div id="ymNoBk"></div>'+
       '<div style="height:6px"></div>'+
       '<input id="ymBkPin" class="ym-pin" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="كلمة السر بتاعة النسخة">'+
@@ -2093,6 +2136,19 @@ function lockScreen(){
         '<input id="ymP2" class="ym-pin" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="تاني مرة">'+
         '<button class="ym-btn" id="ymCreate" type="button">اعملها</button>'+
       '</div>';
+    /* المتصفح: اليومية متخزنة جوه المتصفح ده بس — نقول له بأنهي متصفح هو فاتح */
+    var bl=document.getElementById('ymBrowserLine');
+    if(bl){
+      var bb=uaBrowser(), st=isStandalone();
+      var who = st ? ('التطبيق المثبّت — '+bb.name) : bb.name;
+      bl.innerHTML='اليومية بتتخزن جوه المتصفح اللي بتفتح منه بس — مش على حساب ولا على النت. '+
+        'المتصفح اللي فاتح منه دلوقتي: <b style="color:#fff">'+esc(who)+'</b>.'+
+        (bb.inapp?'<br><span style="color:#e8b04b">إنت جوه متصفح تابع لتطبيق تاني، وده تخزينه لوحده — بيانات اليومية مش هتلاقيها هنا. افتح اللينك من Chrome نفسه.</span>':'');
+      if(bb.inapp){
+        var cw=document.getElementById('ymChromeWrap');
+        if(cw) cw.innerHTML='<a class="ym-btn" style="display:block;text-decoration:none;box-sizing:border-box;margin-top:12px" href="'+chromeLink()+'">افتح اليومية في Chrome</a>';
+      }
+    }
     var nb=document.getElementById('ymNewBtn'), nbx=document.getElementById('ymNewBox');
     if(nb&&nbx){ nb.addEventListener('click',function(){ nbx.hidden=!nbx.hidden; if(!nbx.hidden){ var q=document.getElementById('ymP1'); if(q) q.focus(); } }); }
     var p2=document.getElementById('ymP2');
@@ -2209,7 +2265,7 @@ function lockRestore(rec){
       J={v:d.v||1,channels:d.channels||blankJournal().channels,wallets:(d.wallets||[]),days:d.days,
          oldApp:(d.oldApp||{}),capitalTarget:Number(d.capitalTarget)||0,
          profitBase:(d.profitBase==null?undefined:Number(d.profitBase)||0),baseNote:!!d.baseNote,
-         awagel:(d.awagel||null),ledgerPw:(d.ledgerPw||null),payouts:(d.payouts||[]),expPending:(d.expPending||[]),oldRead:(d.oldRead||null),houseRent:(d.houseRent==null?undefined:Number(d.houseRent)||0),_saltB64:rec.salt};
+         awagel:(d.awagel||null),ledgerPw:(d.ledgerPw||null),payouts:(d.payouts||[]),expPending:(d.expPending||[]),oldRead:(d.oldRead||null),houseRent:(d.houseRent==null?undefined:Number(d.houseRent)||0),chLabels:(d.chLabels||{}),chCustom:(d.chCustom||[]),_saltB64:rec.salt};
       migrateJournal();
       return checkOf(pin,rec.salt).then(function(chk){
         try{ localStorage.setItem(LS_AUTH,JSON.stringify({v:1,salt:rec.salt,chk:chk,at:Date.now()})); }catch(e){}
@@ -2363,6 +2419,8 @@ function unlockWith(pin,fresh){
        expPending:(srv.payload.expPending||[]),
        oldRead:(srv.payload.oldRead||null),
        houseRent:(srv.payload.houseRent==null?undefined:Number(srv.payload.houseRent)||0),
+       chLabels:(srv.payload.chLabels||{}),
+       chCustom:(srv.payload.chCustom||[]),
        _saltB64:srv.rec.salt};
     migrateJournal();
     SERVER_SRC=true;
@@ -2776,7 +2834,7 @@ function migrateJournal(){
   if(!J.dailyLimit.w||typeof J.dailyLimit.w!=='object'){ J.dailyLimit.w={}; }
   if(chs){
     var keep={};
-    CHANNELS.forEach(function(c){ keep[c.id]=(chs[c.id]!==false); });
+    allChannels().forEach(function(c){ keep[c.id]=(chs[c.id]!==false); });
     OLD_WALLETS.forEach(function(id){ if(chs[id]!==undefined) changed=true; });
     J.channels=keep;
   } else { J.channels=blankJournal().channels; changed=true; }
@@ -3840,11 +3898,57 @@ function awagelOpenFromInput(){
 }
 function paintChannelToggles(){
   var el=document.getElementById('ymChannelToggles');
-  el.innerHTML=CHANNELS.map(function(c){
-    var on=(J.channels[c.id]!==false);
-    return '<div class="ym-row"><span>'+esc(c.label)+'</span>'+
-      '<button class="ym-chip'+(on?' on':'')+'" type="button" data-tog="'+c.id+'">'+(on?'شغّال':'مقفول')+'</button></div>';
-  }).join('');
+  if(!el||!J) return;
+  var chs=J.channels||{};
+  el.innerHTML=allChannels().map(function(c){
+    var on=(chs[c.id]!==false);
+    return '<div class="ym-row"><span style="flex:1;min-width:0"><input class="ym-input ym-ch-name" data-cid="'+esc(c.id)+'" value="'+esc(c.label)+'" aria-label="اسم المكان"></span>'+
+      '<span style="display:flex;gap:6px;align-items:center;flex:0 0 auto">'+
+        '<button class="ym-chip'+(on?' on':'')+'" type="button" data-tog="'+esc(c.id)+'">'+(on?'شغّال':'مقفول')+'</button>'+
+        (c.builtin?'':'<button class="ym-chip" type="button" data-delch="'+esc(c.id)+'">امسح</button>')+
+      '</span></div>';
+  }).join('')+
+  '<div class="ym-row"><span style="flex:1;min-width:0"><input class="ym-input" id="ymNewPlaceName" placeholder="اسم المكان الجديد" aria-label="اسم المكان الجديد"></span>'+
+  '<button class="ym-chip" id="ymAddPlace" type="button">ضيف مكان</button></div>';
+  var add=document.getElementById('ymAddPlace');
+  if(add) add.addEventListener('click',addPlace);
+  var ni=document.getElementById('ymNewPlaceName');
+  if(ni) ni.addEventListener('keydown',function(ev){ if(ev.key==='Enter') addPlace(); });
+}
+function addPlace(){
+  var inp=document.getElementById('ymNewPlaceName');
+  var name=String((inp&&inp.value)||'').trim();
+  if(!name){ if(inp){ inp.focus(); } return; }
+  var id='c'+Date.now().toString(36);
+  J.chCustom=J.chCustom||[]; J.chLabels=J.chLabels||{}; J.channels=J.channels||{};
+  J.chCustom.push({id:id,label:name});
+  J.chLabels[id]=name;
+  J.channels[id]=true;
+  saveJournal().then(function(){
+    if(inp) inp.value='';
+    paintChannelToggles(); paintCap();
+    try{ paintDay(); }catch(e){}
+  });
+}
+function renamePlace(id,val){
+  if(!J||!id) return;
+  var v=String(val==null?'':val).trim();
+  if(!v){ paintChannelToggles(); return; }
+  if(v===chName(id,'')) return;
+  J.chLabels=J.chLabels||{};
+  J.chLabels[id]=v;
+  saveJournal().then(function(){ paintChannelToggles(); paintCap(); try{ paintDay(); }catch(e){} });
+}
+function delPlace(id){
+  if(!J||!id) return;
+  var bal=0; try{ bal=currentCash(id); }catch(e){}
+  var msg='تمسح المكان «'+chName(id,'')+'»؟';
+  if(Math.abs(bal)>0.004) msg+=' رصيده دلوقتي '+money(bal)+' وهيتشال من الموجود، فالفرق هيتغيّر.';
+  if(!confirm(msg)) return;
+  J.chCustom=(J.chCustom||[]).filter(function(c){ return c.id!==id; });
+  if(J.chLabels) delete J.chLabels[id];
+  if(J.channels) delete J.channels[id];
+  saveJournal().then(function(){ paintChannelToggles(); paintCap(); try{ paintDay(); }catch(e){} });
 }
 
 /* ---------- أحداث ---------- */
@@ -4812,7 +4916,7 @@ function restoreFrom(rec){
     var hadOwed=!!(d.owed&&typeof d.owed.amount==='number');
     var prevJ=J, prevKey=KEY, prevOwed=OWED;
     KEY=usedKey;
-    J={v:d.v||1,channels:d.channels||blankJournal().channels,wallets:(d.wallets||[]),days:d.days,capitalTarget:Number(d.capitalTarget)||0,profitBase:(d.profitBase==null?undefined:Number(d.profitBase)||0),baseNote:!!d.baseNote,awagel:(d.awagel||null),ledgerPw:(d.ledgerPw||null),payouts:(d.payouts||[]),houseRent:(d.houseRent==null?undefined:Number(d.houseRent)||0),goods:(d.goods==null?undefined:Number(d.goods)||0),_saltB64:rec.salt};
+    J={v:d.v||1,channels:d.channels||blankJournal().channels,wallets:(d.wallets||[]),days:d.days,capitalTarget:Number(d.capitalTarget)||0,profitBase:(d.profitBase==null?undefined:Number(d.profitBase)||0),baseNote:!!d.baseNote,awagel:(d.awagel||null),ledgerPw:(d.ledgerPw||null),payouts:(d.payouts||[]),houseRent:(d.houseRent==null?undefined:Number(d.houseRent)||0),goods:(d.goods==null?undefined:Number(d.goods)||0),chLabels:(d.chLabels||{}),chCustom:(d.chCustom||[]),_saltB64:rec.salt};
     migrateJournal();
     if(hadOwed){ OWED={amount:Number(d.owed.amount)||0,note:String(d.owed.note||'')}; }
     return saveJournal().then(function(saved){
@@ -5012,6 +5116,7 @@ function init(){
   document.addEventListener('change',function(e){
     var t=e.target;
     if(!t||!t.getAttribute) return;
+    if(t.classList&&t.classList.contains('ym-ch-name')){ renamePlace(t.getAttribute('data-cid'), t.value); return; }
     var iid=t.getAttribute('data-opinsta');
     if(iid){
       var di=dayRec(DAY||todayIso(),false);
@@ -5343,7 +5448,9 @@ function init(){
       return;
     }
     var tog=t.getAttribute('data-tog');
-    if(tog){ J.channels[tog]=(J.channels[tog]===false); saveJournal().then(paintDay); return; }
+    if(tog){ J.channels[tog]=(J.channels[tog]===false); saveJournal().then(function(){ paintChannelToggles(); paintCap(); paintDay(); }); return; }
+    var delch=t.getAttribute('data-delch');
+    if(delch){ delPlace(delch); return; }
     if(t.classList.contains('ym-del')){
       var id=t.getAttribute('data-id'), d=dayRec(DAY||todayIso(),false);
       if(!d) return;
@@ -5450,6 +5557,7 @@ function init(){
       });
     }
   });
+  try{ askPersist(); }catch(e){}
   lockScreen();
   var saved=null;
   try{ saved=sessionStorage.getItem(LS_PIN); }catch(e){}
