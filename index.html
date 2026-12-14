@@ -470,6 +470,7 @@ html,body{margin:0;min-height:100%;background:#0f1722}
           <button id="ymOpSearchX" class="ym-btn-ghost" type="button" style="white-space:nowrap;flex:0 0 auto;width:auto;padding:10px 14px">امسح</button>
         </div>
         <div class="ym-note-line" id="ymOpSearchInfo" hidden></div>
+        <div class="ym-card" id="ymNumSum" hidden></div>
         <div id="ymOpList"></div>
         <div class="ym-row strong"><span id="ymOpProfitLbl">مجموع أرباح اليوم</span><b id="ymOpProfit">0</b></div>
       </div>
@@ -902,7 +903,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-14b';
+var BUILD='2026-12-14c';
 var CAP_WALLETS_OPEN=false, EXP_OPEN=false;
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, OP_PICK_OPEN=false, SERVER_SRC=false, LEDGER=null;
 var OUT_KIND='shop', GOODS_FLAG=false, EXP_STATE='paid', WIZ={step:1,vals:{},wTotal:null,wOpen:false}, WIZ_STEPS=4;
@@ -4517,6 +4518,94 @@ function paintOpBalance(){
   var fld=document.getElementById('ymOpWalletField');
   if(fld) fld.value=w?walletLabel(w):'';
 }
+/* ---------- ملخص رقم المحفظة عبر فترة ---------- */
+var NUM_PERIOD='month';
+var NUM_PERIODS=[['today','النهاردة'],['yest','أمس'],['w7','آخر ٧ أيام'],['month','الشهر'],['all','الكل']];
+function numStartOfDay(d){ return new Date(d.getFullYear(),d.getMonth(),d.getDate()).getTime(); }
+function numPeriodRange(p){
+  var now=new Date(), end=Date.now()+1;
+  if(p==='today') return {from:numStartOfDay(now),to:end};
+  if(p==='yest'){ var y=new Date(now.getTime()-86400000); return {from:numStartOfDay(y),to:numStartOfDay(now)}; }
+  if(p==='w7'){ var s=new Date(now.getTime()-6*86400000); return {from:numStartOfDay(s),to:end}; }
+  if(p==='month') return {from:new Date(now.getFullYear(),now.getMonth(),1).getTime(),to:end};
+  return {from:0,to:end};
+}
+function numOfWallet(w){ return w?fbDigits(w.number||''):''; }
+function opOnWallet(o,wk,num){
+  if(!o) return null;
+  if(o.wallet&&o.wallet===wk) return 'key';
+  if(num&&num.length>=6){
+    var n=fbDigits(o.num||'');
+    if(!n) n=fbDigits(String(o.label||''));
+    if(n&&n.indexOf(num)>=0) return 'num';
+  }
+  return null;
+}
+function numSumFor(w,period){
+  var wk=wKey(w.id), num=numOfWallet(w), r=numPeriodRange(period);
+  var out={wd:0,wdN:0,dp:0,dpN:0,last:null,byNum:0,other:[]};
+  Object.keys((J&&J.days)||{}).forEach(function(k){
+    var d=J.days[k]; if(!d||!d.ops) return;
+    d.ops.forEach(function(o){
+      var ts=Number(o&&o.ts)||0; if(ts<r.from||ts>=r.to) return;
+      var m=opOnWallet(o,wk,num); if(!m) return;
+      if(m==='num') out.byNum++;
+      var amt=Number(o.transferred)||0;
+      if(o.kind==='withdraw'){ out.wd+=amt; out.wdN++; } else { out.dp+=amt; out.dpN++; }
+      if(!out.last||ts>out.last.ts) out.last={ts:ts,kind:o.kind,amt:amt};
+    });
+  });
+  if(num&&typeof instaAccounts==='function'){
+    instaAccounts().forEach(function(a){
+      if(fbDigits(a.number||'')!==num) return;
+      var s2={label:'انستاباي · '+instaLabel(a),wd:0,wdN:0,dp:0,dpN:0};
+      Object.keys((J&&J.days)||{}).forEach(function(k){
+        var d=J.days[k]; if(!d||!d.ops) return;
+        d.ops.forEach(function(o){
+          var ts=Number(o&&o.ts)||0; if(ts<r.from||ts>=r.to) return;
+          if(!o||o.insta!==a.id) return;
+          var amt=Number(o.transferred)||0;
+          if(o.kind==='withdraw'){ s2.wd+=amt; s2.wdN++; } else { s2.dp+=amt; s2.dpN++; }
+        });
+      });
+      if(s2.wdN||s2.dpN) out.other.push(s2);
+    });
+  }
+  return out;
+}
+function paintNumSum(){
+  var el=document.getElementById('ymNumSum');
+  if(!el||!J) return;
+  var ws=activeWallets();
+  var target=null, i;
+  var q=fbDigits(OPS_Q||'');
+  if(q&&q.length>=6){
+    for(i=0;i<ws.length;i++){ if(fbDigits(ws[i].number||'').indexOf(q)>=0){ target=ws[i]; break; } }
+  }
+  if(!target){ for(i=0;i<ws.length;i++){ if(wKey(ws[i].id)===OP_WALLET){ target=ws[i]; break; } } }
+  if(!target){ el.hidden=true; el.innerHTML=''; return; }
+  var st=numSumFor(target,NUM_PERIOD);
+  var net=st.dp-st.wd;
+  var chips=NUM_PERIODS.map(function(p){
+    return '<button class="ym-chip'+(NUM_PERIOD===p[0]?' on':'')+'" type="button" data-numper="'+p[0]+'">'+p[1]+'</button>';
+  }).join('');
+  var last=st.last
+    ? (dayLabel(isoOf(new Date(st.last.ts)))+' · '+(st.last.kind==='withdraw'?'سحب':'إيداع')+' · '+money(st.last.amt))
+    : 'مفيش حركة في الفترة دي';
+  var other=st.other.map(function(x){
+    return '<div class="ym-row sub"><span>'+esc(x.label)+'</span><b>سحب '+fmt(x.wd)+' ('+x.wdN+') · إيداع '+fmt(x.dp)+' ('+x.dpN+')</b></div>';
+  }).join('');
+  el.hidden=false;
+  el.innerHTML='<div class="ym-card-title">ملخص الرقم — '+esc(walletLabel(target))+'</div>'+
+    '<div class="ym-chips" style="margin:8px 0 10px">'+chips+'</div>'+
+    '<div class="ym-row"><span>سحب (خرج من المحفظة)</span><b>'+money(st.wd)+' · '+st.wdN+' حركة</b></div>'+
+    '<div class="ym-row"><span>إيداع (دخل المحفظة)</span><b>'+money(st.dp)+' · '+st.dpN+' حركة</b></div>'+
+    '<div class="ym-row"><span>الصافي</span><b style="color:'+(net>=0?'#7fe0a3':'#ff9b9b')+'">'+(net>=0?'+':'−')+money(Math.abs(net))+'</b></div>'+
+    '<div class="ym-row sub"><span>آخر حركة</span><b>'+esc(last)+'</b></div>'+
+    (st.byNum?'<div class="ym-note-line">منها '+st.byNum+' حركة اتطابقت برقم المحفظة (مش مربوطة بالمحفظة من القائمة).</div>':'')+
+    (other?'<div class="ym-sec-lbl" style="margin-top:12px">نفس الرقم على حسابات تانية</div>'+other:'')+
+    '<div class="ym-note-line">الحساب من الحركات اللي في اليومية بس. السحب والإيداع بالمبلغ المحول، و«آجل» مابتغيّرش حركة المحفظة.</div>';
+}
 function paintOps(iso){
   paintOpsSum(iso);
   var d=dayRec(iso,false);
@@ -4588,6 +4677,7 @@ function paintOps(iso){
   if(wd){ wd.className=(OP_KIND==='withdraw'?'on':''); }
   if(dp){ dp.className=(OP_KIND==='deposit'?'on out':''); }
   paintOpPreview();
+  try{ paintNumSum(); }catch(e){}
 }
 function paintOpPreview(){
   var el=document.getElementById('ymOpPreview');
@@ -5447,6 +5537,8 @@ function init(){
       saveJournal().then(function(){ paintDay(); instaMsg('اتمسح رقم '+acc.number); });
       return;
     }
+    var numper=t.getAttribute('data-numper');
+    if(numper){ NUM_PERIOD=numper; paintNumSum(); return; }
     var tog=t.getAttribute('data-tog');
     if(tog){ J.channels[tog]=(J.channels[tog]===false); saveJournal().then(function(){ paintChannelToggles(); paintCap(); paintDay(); }); return; }
     var delch=t.getAttribute('data-delch');
