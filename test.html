@@ -4558,7 +4558,7 @@ function numSumFor(w,period){
   if(num&&typeof instaAccounts==='function'){
     instaAccounts().forEach(function(a){
       if(fbDigits(a.number||'')!==num) return;
-      var s2={label:'انستاباي '+instaLabel(a),wd:0,wdN:0,dp:0,dpN:0};
+      var s2={label:'انستاباي · '+instaLabel(a),wd:0,wdN:0,dp:0,dpN:0};
       Object.keys((J&&J.days)||{}).forEach(function(k){
         var d=J.days[k]; if(!d||!d.ops) return;
         d.ops.forEach(function(o){
