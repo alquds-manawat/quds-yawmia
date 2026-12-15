@@ -622,7 +622,7 @@ html,body{margin:0;min-height:100%;background:#0f1722}
       <div class="ym-card">
         <div class="ym-card-title">قراءة التطبيق القديم</div>
         <div class="ym-note-line" id="ymReadsLine"></div>
-        <div class="ym-note-line">القراءة التلقائية بقت مرتين في اليوم بس: 9 الصبح و11 بالليل. وفي أي وقت تدوس «زامن من التطبيق القديم» في تاب اليوم، وبيقرا الجديد بس.</div>
+        <div class="ym-note-line">القراءة التلقائية بقت مرتين في اليوم بس: 9 الصبح و11 بالليل. وفي أي وقت تدوس «زامن من التطبيق القديم» في تاب اليوم — بيقرا الحركات الجديدة وأرصدة المحافظ مع بعض. ولو عايز الأرصدة لوحدها بسرعة، فيه زر «تحديث أرصدة المحافظ دلوقتي» تحت المحافظ في تاب اليومية.</div>
         <button id="ymOldFull" class="ym-btn-ghost" type="button">مطابقة كاملة (تقرا اليوم كله)</button>
         <div class="ym-note-line">المطابقة الكاملة بتشيل كمان أي صف اتمسح من التطبيق القديم. قراءة أكبر بكتير، فاستعملها نادرًا.</div>
       </div>
@@ -903,7 +903,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-14c';
+var BUILD='2026-12-14d';
 var CAP_WALLETS_OPEN=false, EXP_OPEN=false;
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, OP_PICK_OPEN=false, SERVER_SRC=false, LEDGER=null;
 var OUT_KIND='shop', GOODS_FLAG=false, EXP_STATE='paid', WIZ={step:1,vals:{},wTotal:null,wOpen:false}, WIZ_STEPS=4;
@@ -1382,6 +1382,45 @@ function reconGhostOps(){
     return gone;
   }).catch(function(){ return 0; });
 }
+/* تحديث أرصدة المحافظ من التطبيق القديم فوراً — من غير شرط الـ12 ساعة.
+   بيقرا مجموعة wallet بس (22 مستند)، مش اليوم كله، فمش بياكل حصة كبيرة. */
+function ymHhmm(t){
+  var d=new Date(Number(t)||Date.now());
+  return ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2);
+}
+function refreshWalletBals(){
+  if(FB_BUSY) return;
+  if(!J||!KEY) return;
+  if(fbQuotaBlocked()){ oldMsg(FB_QUOTA_MSG); return; }
+  if(typeof navigator!=='undefined'&&navigator.onLine===false){ oldMsg('مفيش نت دلوقتي.'); return; }
+  FB_BUSY=true;
+  oldMsg('بجيب أرصدة المحافظ من التطبيق القديم…');
+  fbWallets().then(function(fwBal){
+    if(!fwBal){ FB_BUSY=false; oldMsg('التطبيق القديم مردّش الأرصدة. جرّب تاني.'); return; }
+    var iso=todayIso();
+    var d=dayRec(iso,false);
+    var ownAt={};
+    (J.wallets||[]).forEach(function(w){ ownAt[wKey(w.id)]=ownEffect(d,wKey(w.id)); });
+    if(!J.oldApp) J.oldApp={};
+    J.oldApp.wallets=fwBal;
+    J.oldApp.limit=WLIM;
+    J.oldApp.wAt=Date.now();
+    J.oldApp.ownAt=ownAt;
+    if(!J.oldApp.at) J.oldApp.at=Date.now();
+    J.oldApp.maxSvc=J.oldApp.maxSvc||'';
+    J.oldApp.maxBal=J.oldApp.maxBal||'';
+    J.oldApp.override=J.oldApp.override||{};
+    return saveJournal().then(function(){
+      FB_BUSY=false;
+      try{ paintCap(); }catch(e){}
+      try{ paintDay(); }catch(e){}
+      oldMsg('أرصدة المحافظ اتحدّثت من التطبيق القديم — آخر قراءة '+ymHhmm(J.oldApp.wAt));
+    });
+  }).catch(function(){
+    FB_BUSY=false;
+    oldMsg('مش قادر أجيب الأرصدة دلوقتي. جرّب تاني بعد شوية.');
+  });
+}
 function importOldApp(silent, full){
   if(FB_BUSY) return Promise.resolve(null);
   if(typeof navigator!=='undefined'&&navigator.onLine===false){ if(!silent) oldMsg('مفيش نت دلوقتي.'); return Promise.resolve(null); }
@@ -1399,6 +1438,8 @@ function importOldApp(silent, full){
   var noLim=!(J.oldApp&&J.oldApp.limit&&Object.keys(J.oldApp.limit).length);
   /* المحافظ تتقرا كل 12 ساعة بدل ساعتين */
   var wDue=noLim||!(J.oldApp&&J.oldApp.wAt&&(Date.now()-Number(J.oldApp.wAt))<12*60*60*1000);
+  /* الزامن اليدوي بيجيب أرصدة المحافظ معاه — مش الحركات بس */
+  if(!silent) wDue=true;
   /* الوضع العادي (زامن) بيقرا الجديد بس: الصفوف اللي بعد آخر صف عندنا.
      «مطابقة كاملة» هي اللي بتقرا اليوم كله وتشيل الممسوح. */
   var afterBal=full?null:((J.oldApp&&J.oldApp.maxBal)||null);
@@ -2682,6 +2723,7 @@ function paintCap(){
         else if(fbSnapshotFresh()) note='أرصدة المحافظ من التطبيق القديم، آخر قراءة '+hh;
         else note='الزامن قديم — آخر زامن مع التطبيق القديم '+hh+'. الأرقام دي آخر رصيد معروف + حركات اليومية، ومش بتتغير لوحدها. دوس «زامن من التطبيق القديم» لو فيه حركة جديدة هناك.';
         rows.push('<div class="ym-note-line">'+esc(note)+'</div>');
+        rows.push('<button class="ym-btn-ghost" type="button" id="ymWBalRefresh" style="margin:8px 0 2px;width:100%">تحديث أرصدة المحافظ دلوقتي</button>');
       }
       return;
     }
@@ -2746,6 +2788,8 @@ function paintCap(){
     '<div class="ym-row"><span>'+_dot+'الأرباح</span><b>'+fmtEx(_prof)+' ج.م</b></div>',
     '<div class="ym-row"><span>'+_dot+'الإجمالي</span><b>'+(target?fmtEx(_tot)+' ج.م':'—')+'</b></div>');
   document.getElementById('ymCapRows').innerHTML=rows.join('');
+  var _wbBtn=document.getElementById('ymWBalRefresh');
+  if(_wbBtn) _wbBtn.addEventListener('click',function(ev){ if(ev) ev.preventDefault(); refreshWalletBals(); });
   var tIso=todayIso();
   var pA=profitAccAll(), wA=withdrawAccAll(), exp=expectedNow();
   document.getElementById('ymCapTotal').innerHTML=(target?fmtEx(exp):'—')+' <small>ج.م</small>';
