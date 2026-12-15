@@ -335,7 +335,7 @@ html,body{margin:0;min-height:100%;background:#0f1722}
     <div id="ymViewProfits" hidden>
       <div class="ym-card">
         <div class="ym-card-title">ملخص الأرباح</div>
-        <div class="ym-row"><span>إجمالي الأرباح من أول ما بدأ</span><b id="ymProfAll">—</b></div>
+        <div class="ym-row"><span>إجمالي مكسب الأيام</span><b id="ymProfAll">—</b></div>
         <div class="ym-row sub"><span>متوسط مكسب اليوم</span><b id="ymProfAvg">—</b></div>
         <div class="ym-row sub"><span>عدد الأيام المقفولة</span><b id="ymProfClosed">—</b></div>
       </div>
@@ -346,11 +346,10 @@ html,body{margin:0;min-height:100%;background:#0f1722}
           <button class="ym-chip" data-prof="last" type="button">الشهر اللي فات</button>
           <button class="ym-chip" data-prof="all" type="button">الكل</button>
         </div>
-        <div class="ym-phead"><span>اليوم</span><span>مكسب</span><span>مصاريف</span><span>صافي</span></div>
+        <div class="ym-phead"><span>اليوم</span><span>مكسب</span></div>
         <div id="ymProfRows"></div>
-        <div class="ym-prow strong"><span>مجموع الفترة</span><b id="ymProfSumP">—</b><span id="ymProfSumE">—</span><b id="ymProfSumN">—</b></div>
-        <div class="ym-note-line" id="ymProfCheck"></div>
-        <div class="ym-note-line">الحساب نفسه اللي في شاشة رأس المال: مكسب كل يوم من حركاته (واليوم المقفول برقمه المثبت)، وأيام 1–9 ديسمبر داخلة كأساس مرة واحدة. الصافي هنا = المكسب − مصاريف اليوم.</div>
+        <div class="ym-prow strong"><span>مجموع الفترة</span><b id="ymProfSumP">—</b></div>
+        <div class="ym-note-line">مكسب كل يوم من حركاته لوحده، وأيام 1–9 ديسمبر بتتقرا من التطبيق القديم يوم بيوم. المصاريف ليها تابها لوحده.</div>
       </div>
     </div>
 
@@ -975,7 +974,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-14k';
+var BUILD='2026-12-14l';
 var CAP_WALLETS_OPEN=false, EXP_OPEN=false;
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, OP_PICK_OPEN=false, SERVER_SRC=false, LEDGER=null;
 var OUT_KIND='shop', GOODS_FLAG=false, EXP_STATE='paid', WIZ={step:1,vals:{},wTotal:null,wOpen:false}, WIZ_STEPS=4;
@@ -1655,31 +1654,21 @@ function paintProfits(){
   baseDaysInPeriod().forEach(function(iso){ if(keys.indexOf(iso)<0) keys.push(iso); });
   keys.sort();
   keys.slice().reverse().forEach(function(iso){
-    var p, e=expDayTotal(iso), n=0, isBase=inBase(iso);
+    var p, isBase=inBase(iso);
     if(isBase){
       var m=oldDayProfitMap();
       if(m[iso]==null){ missingBase.push(iso); p=null; } else { p=Number(m[iso])||0; }
     } else { p=profitOfDay(iso); }
     var d=dayRec(iso,false), closed=!!(d&&d.closedAt);
-    if(p!=null&&!isBase&&Math.abs(p)<0.005&&e<0.005&&!closed) return;
-    n=(p==null?0:p)-e;
-    sP+=(p==null?0:p); sE+=e; sN+=n;
-    var live=isBase?0:dayProfit(iso), stale=closed&&p!=null&&Math.abs(live-p)>0.005;
+    if(p!=null&&!isBase&&Math.abs(p)<0.005&&!closed) return;
+    sP+=(p==null?0:p);
     rows.push('<div class="ym-prow">'+
       '<span class="ym-pday">'+esc(dayName(iso))+' '+esc(dayLabel(iso))+(isBase?' <span style="color:#8fa4b8;font-size:10.5px">من القديم</span>':(closed?'':' <span style="color:#8fa4b8;font-size:10.5px">لسه مفتوح</span>'))+'</span>'+
-      (p==null?'<b class="ym-pv">…</b>':'<b class="ym-pv'+(p<0?' neg':'')+'">'+fmtEx(p)+'</b>')+
-      '<span class="ym-pe">'+(e>0?fmtEx(e):'—')+'</span>'+
-      '<b class="ym-pn'+(n<0?' neg':'')+'">'+fmtEx(n)+'</b></div>');
-    if(stale){
-      rows.push('<div class="ym-note-line" style="color:#e8b04b">اليوم ده مقفول ومكسبه متثبّت على '+fmtEx(p)+'، لكن حركاته دلوقتي بتطلع '+fmtEx(live)+' — فرق '+fmtEx(live-p)+'. '+
-        '<button class="ym-btn-sm" type="button" data-fixprofit="'+esc(iso)+'">حدّث مكسب اليوم</button></div>');
-    }
+      (p==null?'<b class="ym-pv">…</b>':'<b class="ym-pv'+(p<0?' neg':'')+'">'+fmtEx(p)+'</b>')+'</div>');
   });
   document.getElementById('ymProfRows').innerHTML=rows.length?rows.join(''):'<div class="ym-note-line">مفيش أيام فيها حركة في الفترة دي.</div>';
   if(missingBase.length) oldDayProfitLoad(missingBase);
   document.getElementById('ymProfSumP').textContent=fmtEx(sP);
-  document.getElementById('ymProfSumE').textContent=fmtEx(sE);
-  document.getElementById('ymProfSumN').textContent=fmtEx(sN);
   /* الملخص العام */
   var all=profAllKeys(), sumP=0, nDays=0, closedN=0;
   all.forEach(function(iso){
@@ -1689,18 +1678,10 @@ function paintProfits(){
     var p=profitOfDay(iso);
     if(Math.abs(p)>0.004){ sumP+=p; nDays++; }
   });
-  var total=profitAccAll();
+  var total=Math.round((profitBase()+sumP)*100)/100;
   document.getElementById('ymProfAll').textContent=money(total);
   document.getElementById('ymProfAvg').textContent=(nDays?money(sumP/nDays):'—');
   document.getElementById('ymProfClosed').textContent=String(closedN);
-  /* سطر التحقق */
-  var chk=Math.round((profitBase()+sumP-expAccAll()-payTotalAll())*100)/100;
-  var ok=Math.abs(chk-total)<0.02;
-  var el=document.getElementById('ymProfCheck');
-  if(el){
-    el.style.color=ok?'#8fa4b8':'#e0796b';
-    el.textContent=(ok?'✓ ':'⚠ ')+'مجموع الأيام + أرباح 1–9 ديسمبر ('+fmt(profitBase())+') − المصاريف ('+fmt(expAccAll())+') − التوزيعات ('+fmt(payTotalAll())+') = '+fmt(chk)+' = إجمالي الأرباح';
-  }
 }
 
 /* تحديث أرصدة المحافظ من التطبيق القديم فوراً — من غير شرط الـ12 ساعة.
@@ -5638,15 +5619,6 @@ function init(){
     document.addEventListener('click',function(ev){
       var t=ev.target;
       while(t&&t!==document){
-        var fp=t.getAttribute&&t.getAttribute('data-fixprofit');
-        if(fp){
-          var dd=dayRec(fp,false);
-          if(dd&&dd.closedAt){
-            dd.bookedProfit=Math.round(dayProfit(fp)*100)/100;
-            saveJournal().then(function(){ try{ paintProfits(); paintCap(); paintDay(); }catch(e){} });
-          }
-          return;
-        }
         var rs=t.getAttribute&&t.getAttribute('data-trashrestore');
         if(rs){
           var parts=String(rs).split('|');
