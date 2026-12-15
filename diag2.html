@@ -1,0 +1,91 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>فحص تخزين اليومية 2 — قراءة بس</title>
+<style>
+body{background:#0f1620;color:#e8eef5;font-family:-apple-system,system-ui,"Segoe UI",Tahoma,sans-serif;margin:0;padding:16px;line-height:1.7}
+h1{font-size:18px;margin:0 0 6px}
+h2{font-size:15px;margin:18px 0 6px;color:#d4a437}
+.note{color:#8fa4b8;font-size:12.5px}
+pre{background:#16202c;border:1px solid #24313f;border-radius:10px;padding:10px;white-space:pre-wrap;word-break:break-all;font-size:12px;margin:6px 0}
+button{background:#d4a437;color:#101820;border:0;border-radius:10px;padding:10px 14px;font-weight:700;font-size:14px;margin-top:14px}
+</style></head><body>
+<h1>فحص تخزين اليومية 2</h1>
+<div class="note">الصفحة دي بتقرأ بس — مش بتكتب ولا بتمسح أي حاجة، ومش بتسأل على كلمة سر. بتورينا كل حاجة محفوظة جوه التطبيق ده: التخزين المحلي، السيشن، قواعد IndexedDB (وفيها النسخ الاحتياطية)، وأسماء الكاشات.</div>
+<div id="out"></div>
+<button id="copy" type="button">انسخ النص كله</button>
+<script>
+function sizeStr(n){ n=Number(n)||0; if(n>1048576) return (n/1048576).toFixed(1)+' ميجا'; if(n>1024) return (n/1024).toFixed(1)+' كيلو'; return n+' بايت'; }
+function section(title, body){ var h=document.createElement('h2'); h.textContent=title; document.getElementById('out').appendChild(h);
+  var p=document.createElement('pre'); p.textContent=body; document.getElementById('out').appendChild(p); return p; }
+var ALL=[];
+(async function(){
+  var ls=[];
+  try{
+    ls.push('عدد المفاتيح: '+localStorage.length);
+    for(var i=0;i<localStorage.length;i++){ var k=localStorage.key(i), v=localStorage.getItem(k)||''; ls.push(k+' — '+v.length+' حرف'); }
+  }catch(e){ ls.push('خطأ: '+e.message); }
+  section('التخزين المحلي (localStorage)', ls.join('\n')); ALL.push('== localStorage\n'+ls.join('\n'));
+
+  var ss=[];
+  try{
+    ss.push('عدد المفاتيح: '+sessionStorage.length);
+    for(var j=0;j<sessionStorage.length;j++){ var k2=sessionStorage.key(j), v2=sessionStorage.getItem(k2)||''; ss.push(k2+' — '+v2.length+' حرف'); }
+  }catch(e){ ss.push('خطأ: '+e.message); }
+  section('تخزين الجلسة (sessionStorage)', ss.join('\n')); ALL.push('== sessionStorage\n'+ss.join('\n'));
+
+  var idb=[];
+  try{
+    if(indexedDB.databases){
+      var dbs=await indexedDB.databases(); idb.push('عدد القواعد: '+dbs.length);
+      for(var d=0; d<dbs.length; d++){
+        var nm=dbs[d].name, ver=dbs[d].version;
+        idb.push('— '+nm+' (إصدار '+ver+')');
+        var info=await new Promise(function(res){
+          var rq; try{ rq=indexedDB.open(nm); }catch(e){ return res('مش قادر أفتحها: '+e.message); }
+          rq.onerror=function(){ res('مش قادر أفتحها'); };
+          rq.onsuccess=function(){
+            var db=rq.result, names=[].slice.call(db.objectStoreNames||[]);
+            if(!names.length){ db.close(); return res('مفيش stores'); }
+            var tx=db.transaction(names,'readonly'), parts=[], left=names.length;
+            names.forEach(function(n){
+              var st=tx.objectStore(n), c=st.count();
+              c.onsuccess=function(){
+                var cnt=c.result, all=st.getAll();
+                all.onsuccess=function(){
+                  var bytes=0; try{ (all.result||[]).forEach(function(r){ bytes+=JSON.stringify(r).length; }); }catch(e){}
+                  parts.push('   store '+n+': '+cnt+' صف · حجم تقريبي '+sizeStr(bytes));
+                  if(--left===0){ db.close(); res(parts.join('\n')); }
+                };
+                all.onerror=function(){ parts.push('   store '+n+': '+cnt+' صف'); if(--left===0){ db.close(); res(parts.join('\n')); } };
+              };
+              c.onerror=function(){ parts.push('   store '+n+': مش قادر أعدّ'); if(--left===0){ db.close(); res(parts.join('\n')); } };
+            });
+          };
+        });
+        idb.push(info);
+      }
+    } else { idb.push('المتصفح ده مش بيدعم عدّ القواعد'); }
+  }catch(e){ idb.push('خطأ: '+e.message); }
+  section('قواعد IndexedDB (النسخ الاحتياطية بتتخزن هنا)', idb.join('\n')); ALL.push('== IndexedDB\n'+idb.join('\n'));
+
+  var cs=[];
+  try{
+    if(window.caches&&caches.keys){ var ks=await caches.keys(); cs.push('عدد الكاشات: '+ks.length); ks.forEach(function(n){ cs.push('— '+n); }); }
+    else cs.push('الكاش مش مدعوم');
+  }catch(e){ cs.push('خطأ: '+e.message); }
+  section('أسماء الكاشات (Cache Storage)', cs.join('\n')); ALL.push('== caches\n'+cs.join('\n'));
+
+  var env=[];
+  try{ if(navigator.storage&&navigator.storage.estimate){ var est=await navigator.storage.estimate(); env.push('المستخدم: '+sizeStr(est.usage)+' من '+sizeStr(est.quota)); } }catch(e){}
+  env.push('العنوان: '+location.origin+location.pathname);
+  env.push('مثبّت كتطبيق؟ '+(((window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone)?'أيوه':'لأ'));
+  env.push('المتصفح: '+navigator.userAgent);
+  section('بيانات عامة', env.join('\n')); ALL.push('== env\n'+env.join('\n'));
+
+  document.getElementById('copy').addEventListener('click',function(){
+    var t=ALL.join('\n\n');
+    try{ navigator.clipboard.writeText(t).then(function(){ document.getElementById('copy').textContent='اتنسخ ✓'; },function(){ document.getElementById('copy').textContent='مقدرتش أنسخ — علّم على النص وانسخه'; }); }catch(e){}
+  });
+})();
+</script>
+</body></html>
