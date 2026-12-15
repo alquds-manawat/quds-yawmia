@@ -975,7 +975,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-14i';
+var BUILD='2026-12-14j';
 var CAP_WALLETS_OPEN=false, EXP_OPEN=false;
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, OP_PICK_OPEN=false, SERVER_SRC=false, LEDGER=null;
 var OUT_KIND='shop', GOODS_FLAG=false, EXP_STATE='paid', WIZ={step:1,vals:{},wTotal:null,wOpen:false}, WIZ_STEPS=4;
@@ -1657,11 +1657,16 @@ function paintProfits(){
     var d=dayRec(iso,false), closed=!!(d&&d.closedAt);
     if(Math.abs(p)<0.005&&e<0.005&&!closed) return;
     sP+=p; sE+=e; sN+=n;
+    var live=dayProfit(iso), stale=closed&&Math.abs(live-p)>0.005;
     rows.push('<div class="ym-prow">'+
       '<span class="ym-pday">'+esc(dayName(iso))+' '+esc(dayLabel(iso))+(closed?'':' <span style="color:#8fa4b8;font-size:10.5px">لسه مفتوح</span>')+'</span>'+
       '<b class="ym-pv'+(p<0?' neg':'')+'">'+fmtEx(p)+'</b>'+
       '<span class="ym-pe">'+(e>0?fmtEx(e):'—')+'</span>'+
       '<b class="ym-pn'+(n<0?' neg':'')+'">'+fmtEx(n)+'</b></div>');
+    if(stale){
+      rows.push('<div class="ym-note-line" style="color:#e8b04b">اليوم ده مقفول ومكسبه متثبّت على '+fmtEx(p)+'، لكن حركاته دلوقتي بتطلع '+fmtEx(live)+' — فرق '+fmtEx(live-p)+'. '+
+        '<button class="ym-btn-sm" type="button" data-fixprofit="'+esc(iso)+'">حدّث مكسب اليوم</button></div>');
+    }
   });
   document.getElementById('ymProfRows').innerHTML=rows.length?rows.join(''):'<div class="ym-note-line">مفيش أيام فيها حركة في الفترة دي.</div>';
   document.getElementById('ymProfSumP').textContent=fmtEx(sP);
@@ -5591,6 +5596,15 @@ function init(){
     document.addEventListener('click',function(ev){
       var t=ev.target;
       while(t&&t!==document){
+        var fp=t.getAttribute&&t.getAttribute('data-fixprofit');
+        if(fp){
+          var dd=dayRec(fp,false);
+          if(dd&&dd.closedAt){
+            dd.bookedProfit=Math.round(dayProfit(fp)*100)/100;
+            saveJournal().then(function(){ try{ paintProfits(); paintCap(); paintDay(); }catch(e){} });
+          }
+          return;
+        }
         var rs=t.getAttribute&&t.getAttribute('data-trashrestore');
         if(rs){
           var parts=String(rs).split('|');
