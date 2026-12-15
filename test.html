@@ -324,6 +324,7 @@ html,body{margin:0;min-height:100%;background:#0f1722}
         <div class="ym-card-title">تطبيق الموظف القديم</div>
         <div class="ym-row sub"><span>قراءة بس — مفيش أي كتابة على التطبيق، ومش محتاج أي تسجيل دخول</span><b></b></div>
         <div class="ym-note-line" id="ymOldFresh"></div>
+        <div class="ym-note-line" id="ymPartialBanner" hidden style="color:#e8b04b;font-weight:700"></div>
         <button id="ymOldRefresh" class="ym-btn-ghost" type="button">زامن من التطبيق القديم</button>
         <button id="ymOldRetry" class="ym-btn-ghost" type="button">جرّب تاني</button>
         <div class="ym-note-line" id="ymOldMsg"></div>
@@ -682,6 +683,11 @@ html,body{margin:0;min-height:100%;background:#0f1722}
         <div id="ymTilesSet"></div>
       </div>
       <div class="ym-card">
+        <div class="ym-card-title">رجّع اللي اتشال</div>
+        <div class="ym-note-line">لو «المطابقة الكاملة» شالت أي صف، بيتحفظ هنا (آخر 200 صف). دوس «رجّعه» يرجع لليومه تاني. الحركات اللي بيكتبها بإيده مش بتتشال أصلاً.</div>
+        <div id="ymTrashList"></div>
+      </div>
+      <div class="ym-card">
         <div class="ym-card-title">قراءة التطبيق القديم</div>
         <div class="ym-note-line" id="ymReadsLine"></div>
         <div class="ym-note-line">القراءة التلقائية بقت مرتين في اليوم بس: 9 الصبح و11 بالليل. وفي أي وقت تدوس «زامن من التطبيق القديم» في تاب اليوم — بيقرا الحركات الجديدة وأرصدة المحافظ مع بعض. ولو عايز الأرصدة لوحدها بسرعة، فيه زر «تحديث أرصدة المحافظ دلوقتي» تحت المحافظ في تاب اليومية.</div>
@@ -969,7 +975,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-14f';
+var BUILD='2026-12-14g';
 var CAP_WALLETS_OPEN=false, EXP_OPEN=false;
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, OP_PICK_OPEN=false, SERVER_SRC=false, LEDGER=null;
 var OUT_KIND='shop', GOODS_FLAG=false, EXP_STATE='paid', WIZ={step:1,vals:{},wTotal:null,wOpen:false}, WIZ_STEPS=4;
@@ -1350,11 +1356,81 @@ function fbCount(n){
   q429Clear();
   return r;
 }
+
+/* ---------- قراءة بصفحات: اليوم الكبير يتقرا كامل بدل ما يتقطع ---------- */
+var FB_PAGE_SIZE=200, FB_MAX_PAGES=12;
+function fbDayRowsAll(iso, after){
+  var rows=[], guard=0, cur=after||null, prev=null;
+  function step(){
+    if(guard++>=FB_MAX_PAGES) return Promise.resolve({rows:rows,partial:true});
+    return fbDayRows(iso, cur).then(function(rs){
+      rows=rows.concat(rs);
+      if(rs.length<FB_PAGE_SIZE) return {rows:rows,partial:false};
+      var at=rs.length?String(rs[rs.length-1].at||''):'';
+      if(!at||at===prev) return {rows:rows,partial:true};
+      prev=at; cur=at;
+      return step();
+    });
+  }
+  return step();
+}
+function fbServiceRowsAll(iso, after){
+  var rows=[], guard=0, cur=after||null, prev=null;
+  function step(){
+    if(guard++>=FB_MAX_PAGES) return Promise.resolve({rows:rows,partial:true});
+    return fbServiceRows(iso, cur).then(function(rs){
+      rows=rows.concat(rs);
+      if(rs.length<FB_PAGE_SIZE) return {rows:rows,partial:false};
+      var at=rs.length?String(rs[rs.length-1].at||''):'';
+      if(!at||at===prev) return {rows:rows,partial:true};
+      prev=at; cur=at;
+      return step();
+    });
+  }
+  return step();
+}
+/* ---------- سلة المسح: رجّع اللي اتشال ---------- */
+function trashListAll(){
+  var out=[];
+  Object.keys((J&&J.days)||{}).forEach(function(iso){
+    var d=J.days[iso]; if(!d||!d.trash||!d.trash.length) return;
+    d.trash.forEach(function(t,i){ out.push({iso:iso,idx:i,t:t}); });
+  });
+  return out;
+}
+function restoreTrashed(iso, idx){
+  var d=J.days&&J.days[iso]; if(!d||!d.trash||!d.trash[idx]) return false;
+  var t=d.trash[idx];
+  var o=(t&&t.op)?t.op:{id:t&&t.id,label:t&&t.label,transferred:t&&t.transferred,paid:t&&t.paid,from:t&&t.from,ts:t&&t.ts};
+  if(!o||!o.id) return false;
+  if(d.closedAt) return false;
+  d.ops=d.ops||[];
+  var exists=false;
+  d.ops.forEach(function(x){ if(x&&x.id===o.id) exists=true; });
+  if(!exists) d.ops.push(o);
+  d.trash.splice(idx,1);
+  return true;
+}
+function paintTrashSet(){
+  var box=document.getElementById('ymTrashList'); if(!box||!J) return;
+  var all=trashListAll();
+  if(!all.length){ box.innerHTML='<div class="ym-note-line">مفيش صفوف اتشالت.</div>'; return; }
+  box.innerHTML=all.slice(-40).reverse().map(function(x){
+    var o=(x.t&&x.t.op)?x.t.op:x.t;
+    var amt=Number(o&&(o.paid||o.transferred))||0;
+    var ts=Number(o&&o.ts)||Number(x.t&&x.t.at)||Date.now();
+    var lbl=((o&&o.label)||'صف')+' · '+money(amt)+' · '+dayLabel(isoOf(new Date(ts)));
+    return '<div class="ym-row sub"><span>'+esc(lbl)+'</span>'+
+      '<button class="ym-btn-sm" type="button" data-trashrestore="'+esc(x.iso)+'|'+x.idx+'">رجّعه</button></div>';
+  }).join('');
+}
 function readsLine(){
   var r=readsRec();
   if(!r.at) return 'قراءات النهارده: 0 · مفيش استعلام لسه النهارده';
   var t=new Date(r.at);
-  return 'قراءات النهارده: '+fmt(r.reads)+' · آخر استعلام '+('0'+t.getHours()).slice(-2)+':'+('0'+t.getMinutes()).slice(-2)+' · عدد المرات '+fmt(r.calls);
+  var oa=(J&&J.oldApp)||{};
+  var st=oa.partialAt?(' · آخر قراءة من القديم: '+(oa.partial?'ناقصة':'كاملة')+' '+ymHhmm(oa.partialAt)):'';
+  return 'قراءات النهارده: '+fmt(r.reads)+' · آخر استعلام '+('0'+t.getHours()).slice(-2)+':'+('0'+t.getMinutes()).slice(-2)+' · عدد المرات '+fmt(r.calls)+st;
 }
 /* ---------- قراءة بميعاد: 9 الصبح و11 بالليل ---------- */
 var OLD_SLOTS=[{k:'am',m:9*60,label:'9 الصبح'},{k:'pm',m:23*60,label:'11 بالليل'}];
@@ -1676,8 +1752,9 @@ function importOldApp(silent, full){
   var afterSvc=full?null:((J.oldApp&&J.oldApp.maxSvc)||null);
   var incOnly=!full&&(!!afterBal||!!afterSvc);
   if(incOnly&&!wDue) wDue=false;
-  return Promise.all([fbDayRows(iso,afterBal),fbServiceRows(iso,afterSvc),wDue?fbWallets():Promise.resolve(null)]).then(function(res){
-    var balRows=res[0], svcRows=res[1], fwBal=res[2];
+  return Promise.all([fbDayRowsAll(iso,afterBal),fbServiceRowsAll(iso,afterSvc),wDue?fbWallets():Promise.resolve(null)]).then(function(res){
+    var balRows=res[0].rows, svcRows=res[1].rows, fwBal=res[2];
+    var readPartial=!!(res[0].partial||res[1].partial);
     var d=dayRec(iso,true);
     if(!d.ops) d.ops=[];
     var added=0, changed=0, svcMerged=0, balMerged=0;
@@ -1726,11 +1803,11 @@ function importOldApp(silent, full){
     var seen={}, gone=0;
     svcRows.forEach(function(r){ seen['fb:s:'+r.docId]=1; });
     balRows.forEach(function(r){ seen['fb:'+r.docId]=1; });
-    if(full&&d.ops&&d.ops.length){
-      var keepOps=[], trash=(d.trash||[]).slice(-40);
+    if(full&&!readPartial&&d.ops&&d.ops.length){
+      var keepOps=[], trash=(d.trash||[]).slice(-200);
       d.ops.forEach(function(o){
         if(o&&o.src==='old'&&(o.from==='bal'||o.from==='svc')&&!seen[o.id]&&bizIsoOfMs(o.ts)===iso){
-          trash.push({id:o.id,label:o.label,transferred:o.transferred,paid:o.paid,from:o.from,ts:o.ts,at:Date.now()});
+          trash.push({op:o,day:iso,at:Date.now()});
           gone++; return;
         }
         keepOps.push(o);
@@ -1741,7 +1818,7 @@ function importOldApp(silent, full){
        الأيام المقفولة مابتتلمسش خالص. */
     /* النقل بين الأيام ممنوع في القراءة العادية: بيحصل في الزامن اليدوي بس */
     var moved=0;
-    if(full){
+    if(full&&!readPartial){
       Object.keys(J.days||{}).forEach(function(k){
         if(k===iso) return;
         var rr=J.days[k]; if(!rr||rr.closedAt||!rr.ops) return;
@@ -1754,17 +1831,17 @@ function importOldApp(silent, full){
       });
     }
     d.reconAt=Date.now();
-    return (full?reconGhostOps():Promise.resolve(0)).then(function(g2){
+    return ((full&&!readPartial)?reconGhostOps():Promise.resolve(0)).then(function(g2){
     gone+=g2;
     var af=full?autoFawrySync(d,balRows):{added:0,updated:0,removed:0,note:null};
     d.autoNote=af.note||null;
     var ownAt={};
     (J.wallets||[]).forEach(function(w){ ownAt[wKey(w.id)]=ownEffect(d,wKey(w.id)); });
     if(fwBal){
-      J.oldApp={at:Date.now(),wAt:(gone?0:Date.now()),day:iso,wallets:fwBal,limit:WLIM,ownAt:ownAt,override:((prev&&prev.override)||{}),maxSvc:mxSvc,maxBal:mxBal,incAt:Date.now(),recAt:Date.now()};
+      J.oldApp={at:Date.now(),wAt:(gone?0:Date.now()),day:iso,wallets:fwBal,limit:WLIM,ownAt:ownAt,override:((prev&&prev.override)||{}),maxSvc:mxSvc,maxBal:mxBal,incAt:Date.now(),recAt:Date.now(),partial:readPartial,partialAt:Date.now()};
     } else {
       var keep=(prev||{});
-      J.oldApp={at:Date.now(),wAt:(gone?0:keep.wAt),day:iso,wallets:keep.wallets,limit:keep.limit||null,ownAt:keep.ownAt,override:keep.override||{},maxSvc:mxSvc,maxBal:mxBal,incAt:Date.now(),recAt:Date.now()};
+      J.oldApp={at:Date.now(),wAt:(gone?0:keep.wAt),day:iso,wallets:keep.wallets,limit:keep.limit||null,ownAt:keep.ownAt,override:keep.override||{},maxSvc:mxSvc,maxBal:mxBal,incAt:Date.now(),recAt:Date.now(),partial:readPartial,partialAt:Date.now()};
     }
     return saveJournal().then(function(){
       try{ paintCap(); }catch(e){}
@@ -3020,6 +3097,19 @@ function paintCap(){
     '<div class="ym-row"><span>'+_dot+'الإجمالي</span><b>'+(target?fmtEx(_tot)+' ج.م':'—')+'</b></div>');
   document.getElementById('ymCapRows').innerHTML=rows.join('');
   try{ paintTiles(); }catch(e){}
+  try{
+    var _pb=document.getElementById('ymPartialBanner'), _oa=(J&&J.oldApp)||{};
+    if(_pb){
+      if(_oa.partialAt&&_oa.partial){
+        _pb.hidden=false;
+        _pb.textContent='القراءة الأخيرة من التطبيق القديم كانت ناقصة ('+ymHhmm(_oa.partialAt)+') — عشان كده مفيش أي صف اتشال، والأرقام ممكن تكون أقل من الحقيقة. دوس «زامن» تاني لما النت يبقى أحسن.';
+      } else if(_oa.partialAt){
+        _pb.hidden=false;
+        _pb.style.color='#7fe0a3';
+        _pb.textContent='آخر قراءة من التطبيق القديم: كاملة · '+ymHhmm(_oa.partialAt);
+      } else { _pb.hidden=true; _pb.textContent=''; }
+    }
+  }catch(e){}
   var _wbBtn=document.getElementById('ymWBalRefresh');
   if(_wbBtn) _wbBtn.addEventListener('click',function(ev){ if(ev) ev.preventDefault(); refreshWalletBals(); });
   var tIso=todayIso();
@@ -4329,7 +4419,7 @@ function view(v){
   else if(VIEW==='stock') paintStock();
   else if(VIEW==='exp'){ paintExp(); fetchSelfDue(false).then(function(){ try{ paintExp(); }catch(e){} }); }
   else paintDay();
-  if(VIEW==='set'){ var rl=document.getElementById('ymReadsLine'); if(rl) rl.textContent=readsLine(); try{ bkPaint(); }catch(e){} try{ bioPaint(); }catch(e){} try{ paintTilesSet(); }catch(e){} }
+  if(VIEW==='set'){ var rl=document.getElementById('ymReadsLine'); if(rl) rl.textContent=readsLine(); try{ bkPaint(); }catch(e){} try{ bioPaint(); }catch(e){} try{ paintTilesSet(); }catch(e){} try{ paintTrashSet(); }catch(e){} }
 }
 function setType(t){
   ADD_TYPE=t;
@@ -5497,6 +5587,24 @@ function init(){
     document.addEventListener('click',function(ev){
       var t=ev.target;
       while(t&&t!==document){
+        var rs=t.getAttribute&&t.getAttribute('data-trashrestore');
+        if(rs){
+          var parts=String(rs).split('|');
+          var ok=restoreTrashed(parts[0], Number(parts[1]));
+          saveJournal().then(function(){
+            try{ paintTrashSet(); }catch(e){}
+            try{ paintCap(); paintDay(); }catch(e){}
+            var m=document.getElementById('ymTrashMsg');
+            if(m) m.textContent=ok?'رجّع الصف تاني.':'مقدرتش أرجّعه — يمكن اليوم مقفول.';
+          });
+          return;
+        }
+        t=t.parentNode;
+      }
+    });
+    document.addEventListener('click',function(ev){
+      var t=ev.target;
+      while(t&&t!==document){
         if(t.id==='ymPayGo'){ payOut(); return; }
         var pd=t.getAttribute&&t.getAttribute('data-paydel');
         if(pd){
@@ -5553,7 +5661,7 @@ function init(){
   if(oldRetry) oldRetry.addEventListener('click',function(){
     /* مسح علامة الحصة ونجرب قراءة واحدة — مفيدة أول ما حصة فايربيز ترجع */
     try{ localStorage.removeItem(LS_Q429); }catch(e){}
-    importOldApp(false,true);
+    importOldApp(false,false);
   });
   var oldBtn=document.getElementById('ymOldRefresh');
   if(oldBtn) oldBtn.addEventListener('click',function(){
