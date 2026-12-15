@@ -91,6 +91,26 @@ html,body{margin:0;min-height:100%;background:#0f1722}
 .ym-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
 .ym-chip{font-family:inherit;font-size:11.5px;font-weight:700;cursor:pointer;padding:6px 10px;border-radius:999px;border:1px solid #2a3a4c;background:#0f1722;color:#9fb3c6}
 .ym-chip.on{border-color:#d4a437;color:#e8b04b;background:#241f12}
+/* الكروت السريعة */
+.ym-tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:12px 14px 0}
+.ym-tile{font-family:inherit;text-align:right;cursor:pointer;background:#16222f;border:1px solid #2a3a4c;border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:2px;min-height:74px}
+.ym-tile:active{border-color:#d4a437}
+.ym-tile-lbl{font-size:12px;color:#9fb3c6;font-weight:700}
+.ym-tile-val{font-size:18px;color:#fff;font-weight:900;letter-spacing:-.2px}
+.ym-tile-sub{font-size:11px;color:#8fa4b8}
+/* جدول الأرباح */
+.ym-phead,.ym-prow{display:grid;grid-template-columns:1.5fr .9fr .8fr .9fr;gap:6px;align-items:center;padding:8px 2px;border-bottom:1px solid #1c2836;font-size:12.5px}
+.ym-phead{color:#8fa4b8;font-weight:800;border-bottom:1px solid #2a3a4c}
+.ym-phead span:nth-child(n+2),.ym-prow>*:nth-child(n+2){text-align:left}
+.ym-pday{color:#dbe6f0;font-weight:700}
+.ym-pv,.ym-pn{color:#e8eef5;font-weight:800}
+.ym-pe{color:#9fb3c6}
+.ym-pv.neg,.ym-pn.neg{color:#e0796f}
+.ym-prow.strong{background:#121d29;border-bottom:none;border-radius:10px;padding:9px 6px;margin-top:6px;font-weight:900}
+.ym-tileset-row{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid #1c2836}
+.ym-tileset-row .nm{flex:1 1 auto;font-weight:700;color:#dbe6f0;font-size:13.5px}
+.ym-tileset-row button{font-family:inherit;width:30px;height:30px;border-radius:8px;border:1px solid #2a3a4c;background:#0f1722;color:#c7d4e0;font-weight:800;cursor:pointer}
+.ym-tileset-row.off .nm{color:#6f8598}
 .ym-add{display:flex;gap:8px;margin-top:10px}
 .ym-add .ym-input{flex:0 0 92px;width:92px}
 .ym-add .ym-input.wide{flex:1 1 auto;width:100%;min-width:0}
@@ -269,6 +289,7 @@ html,body{margin:0;min-height:100%;background:#0f1722}
 
     <!-- ================= رأس المال ================= -->
     <div id="ymViewCap">
+      <div class="ym-tiles" id="ymTiles" hidden></div>
       <div class="ym-hero">
         <div class="ym-hero-label">المفروض يكون معاك</div>
         <div class="ym-hero-amt" id="ymCapTotal">— <small>ج.م</small></div>
@@ -305,6 +326,29 @@ html,body{margin:0;min-height:100%;background:#0f1722}
         <button id="ymOldRefresh" class="ym-btn-ghost" type="button">زامن من التطبيق القديم</button>
         <button id="ymOldRetry" class="ym-btn-ghost" type="button">جرّب تاني</button>
         <div class="ym-note-line" id="ymOldMsg"></div>
+      </div>
+    </div>
+
+    <!-- ================= الأرباح ================= -->
+    <div id="ymViewProfits" hidden>
+      <div class="ym-card">
+        <div class="ym-card-title">ملخص الأرباح</div>
+        <div class="ym-row"><span>إجمالي الأرباح من أول ما بدأ</span><b id="ymProfAll">—</b></div>
+        <div class="ym-row sub"><span>متوسط مكسب اليوم</span><b id="ymProfAvg">—</b></div>
+        <div class="ym-row sub"><span>عدد الأيام المقفولة</span><b id="ymProfClosed">—</b></div>
+      </div>
+      <div class="ym-card">
+        <div class="ym-card-title">الأرباح يوم بيوم</div>
+        <div class="ym-chips" id="ymProfChips">
+          <button class="ym-chip on" data-prof="month" type="button">الشهر الحالي</button>
+          <button class="ym-chip" data-prof="last" type="button">الشهر اللي فات</button>
+          <button class="ym-chip" data-prof="all" type="button">الكل</button>
+        </div>
+        <div class="ym-phead"><span>اليوم</span><span>مكسب</span><span>مصاريف</span><span>صافي</span></div>
+        <div id="ymProfRows"></div>
+        <div class="ym-prow strong"><span>مجموع الفترة</span><b id="ymProfSumP">—</b><span id="ymProfSumE">—</span><b id="ymProfSumN">—</b></div>
+        <div class="ym-note-line" id="ymProfCheck"></div>
+        <div class="ym-note-line">الحساب نفسه اللي في شاشة رأس المال: مكسب كل يوم من حركاته (واليوم المقفول برقمه المثبت)، وأيام 1–9 ديسمبر داخلة كأساس مرة واحدة. الصافي هنا = المكسب − مصاريف اليوم.</div>
       </div>
     </div>
 
@@ -620,6 +664,11 @@ html,body{margin:0;min-height:100%;background:#0f1722}
 
     <div id="ymViewSet" hidden>
       <div class="ym-card">
+        <div class="ym-card-title">الكروت السريعة (فوق اليومية)</div>
+        <div class="ym-note-line">دوس ▲ ▼ لترتيب الكروت، وشيل العلامة عشان تخفي كارت. اللي تشيله مش بيتمسح — بترجّعه بنفس الضغطة.</div>
+        <div id="ymTilesSet"></div>
+      </div>
+      <div class="ym-card">
         <div class="ym-card-title">قراءة التطبيق القديم</div>
         <div class="ym-note-line" id="ymReadsLine"></div>
         <div class="ym-note-line">القراءة التلقائية بقت مرتين في اليوم بس: 9 الصبح و11 بالليل. وفي أي وقت تدوس «زامن من التطبيق القديم» في تاب اليوم — بيقرا الحركات الجديدة وأرصدة المحافظ مع بعض. ولو عايز الأرصدة لوحدها بسرعة، فيه زر «تحديث أرصدة المحافظ دلوقتي» تحت المحافظ في تاب اليومية.</div>
@@ -733,6 +782,10 @@ html,body{margin:0;min-height:100%;background:#0f1722}
       <button class="ym-navbtn" data-view="day" type="button" aria-label="اليوم">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
         <span>اليوم</span>
+      </button>
+      <button class="ym-navbtn" data-view="profits" type="button" aria-label="الأرباح">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg>
+        <span>الأرباح</span>
       </button>
       <button class="ym-navbtn" data-view="exp" type="button" aria-label="مصاريف">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 2.5h12v19l-3-2-3 2-3-2-3 2z"/><path d="M9 7h6M9 11h6"/></svg>
@@ -903,7 +956,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-14d';
+var BUILD='2026-12-14e';
 var CAP_WALLETS_OPEN=false, EXP_OPEN=false;
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, OP_PICK_OPEN=false, SERVER_SRC=false, LEDGER=null;
 var OUT_KIND='shop', GOODS_FLAG=false, EXP_STATE='paid', WIZ={step:1,vals:{},wTotal:null,wOpen:false}, WIZ_STEPS=4;
@@ -1382,6 +1435,170 @@ function reconGhostOps(){
     return gone;
   }).catch(function(){ return 0; });
 }
+
+/* ---------- الكروت السريعة ---------- */
+var TILE_DEFS=[
+  {id:'awagel',label:'الأواجل',view:'awagel'},
+  {id:'mprofit',label:'أرباح الشهر',view:'profits'},
+  {id:'wallets',label:'المحافظ',view:'cap'},
+  {id:'lock',label:'القفل',view:'day'},
+  {id:'cash',label:'النقدية',view:'cap'},
+  {id:'exp',label:'مصاريف الشهر',view:'exp'}
+];
+function tileDef(id){ var d=null; TILE_DEFS.forEach(function(t){ if(t.id===id) d=t; }); return d; }
+function tilesState(){
+  if(!J) return [];
+  if(!J.tiles||!J.tiles.length) J.tiles=['awagel','mprofit','wallets','lock'];
+  return J.tiles.filter(function(id){ return !!tileDef(id); });
+}
+function tileValues(){
+  var o={}, oa=(J&&J.oldApp)||{}, wt=Number(oa.wAt||oa.at)||0;
+  var credit=(LEDGER&&typeof LEDGER.remaining==='number')?Number(LEDGER.remaining):null;
+  var shopDue=shopDueAmt();
+  o.awagel={v:(credit===null?'—':money(credit)),s:(credit!==null&&shopDue>0?('الصافي '+money(credit-shopDue)):'من دفتر الأواجل')};
+  var ym=todayIso().slice(0,7), mn=AR_MONTHS[Number(ym.slice(5,7))-1];
+  o.mprofit={v:money(monthProfit(ym)),s:'مكسب '+mn};
+  o.wallets={v:money(walletTotal(todayIso())),s:(wt?('آخر قراءة '+ymHhmm(wt)):'لسه مقريتش')};
+  var d=dayRec(todayIso(),false), closed=!!(d&&d.closedAt);
+  o.lock={v:(closed?'مقفول':'مفتوح'),s:(closed?'اليوم اتقفل':'اليوم لسه شغال')};
+  o.cash={v:money(currentCash('cash')),s:'في الدرج'};
+  o.exp={v:money(monthExp(ym).total),s:'مصاريف '+mn};
+  return o;
+}
+function paintTiles(){
+  var box=document.getElementById('ymTiles'); if(!box) return;
+  var list=tilesState();
+  if(!list.length){ box.hidden=true; box.innerHTML=''; return; }
+  var vals=tileValues();
+  box.hidden=false;
+  box.innerHTML=list.map(function(id){
+    var def=tileDef(id), v=vals[id]||{v:'—',s:''};
+    return '<button class="ym-tile" type="button" data-tile="'+esc(id)+'">'+
+      '<span class="ym-tile-lbl">'+esc(def.label)+'</span>'+
+      '<b class="ym-tile-val">'+esc(v.v)+'</b>'+
+      '<span class="ym-tile-sub">'+esc(v.s||'')+'</span></button>';
+  }).join('');
+  var bs=box.querySelectorAll('[data-tile]');
+  for(var i=0;i<bs.length;i++){
+    (function(b){ b.addEventListener('click',function(){ var d=tileDef(b.getAttribute('data-tile')); if(d) view(d.view); }); })(bs[i]);
+  }
+}
+function paintTilesSet(){
+  var box=document.getElementById('ymTilesSet'); if(!box||!J) return;
+  var on=tilesState();
+  var all=TILE_DEFS.slice().sort(function(a,b){
+    var ia=on.indexOf(a.id), ib=on.indexOf(b.id);
+    if(ia<0&&ib<0) return 0; if(ia<0) return 1; if(ib<0) return -1; return ia-ib;
+  });
+  box.innerHTML=all.map(function(t){
+    var isOn=on.indexOf(t.id)>=0;
+    return '<div class="ym-tileset-row'+(isOn?'':' off')+'" data-tileid="'+esc(t.id)+'">'+
+      '<button type="button" data-move="-1" aria-label="فوق">▲</button>'+
+      '<button type="button" data-move="1" aria-label="تحت">▼</button>'+
+      '<span class="nm">'+esc(t.label)+'</span>'+
+      '<button type="button" data-toggle="1" aria-label="'+(isOn?'اخفي':'اظهر')+'">'+(isOn?'✓':'+')+'</button>'+
+      '</div>';
+  }).join('');
+  var rows=box.querySelectorAll('[data-tileid]');
+  for(var i=0;i<rows.length;i++){
+    (function(row){
+      var id=row.getAttribute('data-tileid');
+      var mv=row.querySelectorAll('[data-move]');
+      for(var j=0;j<mv.length;j++){
+        (function(b){ b.addEventListener('click',function(){ tileMove(id,Number(b.getAttribute('data-move'))); }); })(mv[j]);
+      }
+      var tg=row.querySelector('[data-toggle]');
+      if(tg) tg.addEventListener('click',function(){ tileToggle(id); });
+    })(rows[i]);
+  }
+}
+function tileSave(){
+  return saveJournal().then(function(){ try{ paintTiles(); }catch(e){} try{ paintTilesSet(); }catch(e){} });
+}
+function tileMove(id,dir){
+  var list=tilesState().slice();
+  var i=list.indexOf(id); if(i<0) return;
+  var j=i+dir; if(j<0||j>=list.length) return;
+  list[i]=list[j]; list[j]=id;
+  J.tiles=list; tileSave();
+}
+function tileToggle(id){
+  var list=tilesState().slice();
+  var i=list.indexOf(id);
+  if(i>=0){ if(list.length<=1) return; list.splice(i,1); }
+  else list.push(id);
+  J.tiles=list; tileSave();
+}
+
+/* ---------- تاب الأرباح ---------- */
+var PROF_PERIOD='month';
+function profAllKeys(){
+  var seen={};
+  Object.keys((J&&J.days)||{}).forEach(function(k){ seen[k]=1; });
+  Object.keys(opsIndex()).forEach(function(k){ seen[k]=1; });
+  return Object.keys(seen).sort();
+}
+function profPeriodKeys(){
+  var all=profAllKeys();
+  var ym=todayIso().slice(0,7);
+  if(PROF_PERIOD==='month') return all.filter(function(k){ return k.slice(0,7)===ym; });
+  if(PROF_PERIOD==='last'){
+    var d=new Date(); d.setDate(1); d.setMonth(d.getMonth()-1);
+    var pm=d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2);
+    return all.filter(function(k){ return k.slice(0,7)===pm; });
+  }
+  return all;
+}
+function profBindChips(){
+  var chips=document.querySelectorAll('#ymProfChips .ym-chip');
+  for(var i=0;i<chips.length;i++){
+    (function(b){ b.addEventListener('click',function(){ PROF_PERIOD=b.getAttribute('data-prof')||'month'; paintProfits(); }); })(chips[i]);
+  }
+}
+function paintProfits(){
+  if(!J) return;
+  LEDGER=readLedgerSummary();
+  var chips=document.querySelectorAll('#ymProfChips .ym-chip');
+  for(var c=0;c<chips.length;c++){ chips[c].classList.toggle('on', chips[c].getAttribute('data-prof')===PROF_PERIOD); }
+  var keys=profPeriodKeys(), rows=[], sP=0, sE=0, sN=0;
+  keys.slice().reverse().forEach(function(iso){
+    var p=profitOfDay(iso), e=expDayTotal(iso), n=p-e;
+    var d=dayRec(iso,false), closed=!!(d&&d.closedAt);
+    if(Math.abs(p)<0.005&&e<0.005&&!closed) return;
+    sP+=p; sE+=e; sN+=n;
+    rows.push('<div class="ym-prow">'+
+      '<span class="ym-pday">'+esc(dayName(iso))+' '+esc(dayLabel(iso))+(closed?'':' <span style="color:#8fa4b8;font-size:10.5px">لسه مفتوح</span>')+'</span>'+
+      '<b class="ym-pv'+(p<0?' neg':'')+'">'+fmtEx(p)+'</b>'+
+      '<span class="ym-pe">'+(e>0?fmtEx(e):'—')+'</span>'+
+      '<b class="ym-pn'+(n<0?' neg':'')+'">'+fmtEx(n)+'</b></div>');
+  });
+  document.getElementById('ymProfRows').innerHTML=rows.length?rows.join(''):'<div class="ym-note-line">مفيش أيام فيها حركة في الفترة دي.</div>';
+  document.getElementById('ymProfSumP').textContent=fmtEx(sP);
+  document.getElementById('ymProfSumE').textContent=fmtEx(sE);
+  document.getElementById('ymProfSumN').textContent=fmtEx(sN);
+  /* الملخص العام */
+  var all=profAllKeys(), sumP=0, nDays=0, closedN=0;
+  all.forEach(function(iso){
+    var d=dayRec(iso,false);
+    if(d&&d.closedAt) closedN++;
+    if(inBase(iso)) return;
+    var p=profitOfDay(iso);
+    if(Math.abs(p)>0.004){ sumP+=p; nDays++; }
+  });
+  var total=profitAccAll();
+  document.getElementById('ymProfAll').textContent=money(total);
+  document.getElementById('ymProfAvg').textContent=(nDays?money(sumP/nDays):'—');
+  document.getElementById('ymProfClosed').textContent=String(closedN);
+  /* سطر التحقق */
+  var chk=Math.round((profitBase()+sumP-expAccAll()-payTotalAll())*100)/100;
+  var ok=Math.abs(chk-total)<0.02;
+  var el=document.getElementById('ymProfCheck');
+  if(el){
+    el.style.color=ok?'#8fa4b8':'#e0796b';
+    el.textContent=(ok?'✓ ':'⚠ ')+'مجموع الأيام + أرباح 1–9 ديسمبر ('+fmt(profitBase())+') − المصاريف ('+fmt(expAccAll())+') − التوزيعات ('+fmt(payTotalAll())+') = '+fmt(chk)+' = إجمالي الأرباح';
+  }
+}
+
 /* تحديث أرصدة المحافظ من التطبيق القديم فوراً — من غير شرط الـ12 ساعة.
    بيقرا مجموعة wallet بس (22 مستند)، مش اليوم كله، فمش بياكل حصة كبيرة. */
 function ymHhmm(t){
@@ -1680,7 +1897,7 @@ function saveJournal(){
   SAVE_SEQ++;
   if(!KEY||!J) return Promise.resolve(false);
   var iv=rnd(12);
-  var plain=new TextEncoder().encode(JSON.stringify({v:J.v,channels:J.channels,wallets:(J.wallets||[]),days:J.days,owed:(OWED||{amount:0,note:''}),oldApp:(J.oldApp||{}),capitalTarget:Number(J.capitalTarget)||0,profitBase:Number(J.profitBase)||0,baseNote:!!J.baseNote,awagel:(J.awagel||null),ledgerPw:(J.ledgerPw||null),insta:(J.insta||null),instaBaseTs:Number(J.instaBaseTs)||0,instaApplied:(J.instaApplied||null),dailyLimit:(J.dailyLimit||null),calDay:(J.calDay?1:0),stock:(J.stock||[]),stockSyncedAt:Number(J.stockSyncedAt)||0,goods:Number(J.goods)||0,payouts:(J.payouts||[]),expPending:(J.expPending||[]),oldRead:(J.oldRead||null),houseRent:(J.houseRent==null?null:Number(J.houseRent)||0),chLabels:(J.chLabels||{}),chCustom:(J.chCustom||[])}));
+  var plain=new TextEncoder().encode(JSON.stringify({v:J.v,channels:J.channels,wallets:(J.wallets||[]),days:J.days,owed:(OWED||{amount:0,note:''}),oldApp:(J.oldApp||{}),capitalTarget:Number(J.capitalTarget)||0,profitBase:Number(J.profitBase)||0,baseNote:!!J.baseNote,awagel:(J.awagel||null),ledgerPw:(J.ledgerPw||null),insta:(J.insta||null),instaBaseTs:Number(J.instaBaseTs)||0,instaApplied:(J.instaApplied||null),dailyLimit:(J.dailyLimit||null),calDay:(J.calDay?1:0),stock:(J.stock||[]),stockSyncedAt:Number(J.stockSyncedAt)||0,goods:Number(J.goods)||0,payouts:(J.payouts||[]),expPending:(J.expPending||[]),oldRead:(J.oldRead||null),houseRent:(J.houseRent==null?null:Number(J.houseRent)||0),chLabels:(J.chLabels||{}),chCustom:(J.chCustom||[]),tiles:(J.tiles||null)}));
   return crypto.subtle.encrypt({name:'AES-GCM',iv:iv},KEY,plain).then(function(ct){
     var rec={v:1,iter:ITER,salt:J._saltB64,iv:b64(iv),ct:b64(new Uint8Array(ct)),at:Date.now()};
     try{ localStorage.setItem(LS_J,JSON.stringify(rec)); return true; }catch(e){ return false; }
@@ -2463,6 +2680,7 @@ function unlockWith(pin,fresh){
        houseRent:(srv.payload.houseRent==null?undefined:Number(srv.payload.houseRent)||0),
        chLabels:(srv.payload.chLabels||{}),
        chCustom:(srv.payload.chCustom||[]),
+       tiles:(srv.payload.tiles||null),
        _saltB64:srv.rec.salt};
     migrateJournal();
     SERVER_SRC=true;
@@ -2788,6 +3006,7 @@ function paintCap(){
     '<div class="ym-row"><span>'+_dot+'الأرباح</span><b>'+fmtEx(_prof)+' ج.م</b></div>',
     '<div class="ym-row"><span>'+_dot+'الإجمالي</span><b>'+(target?fmtEx(_tot)+' ج.م':'—')+'</b></div>');
   document.getElementById('ymCapRows').innerHTML=rows.join('');
+  try{ paintTiles(); }catch(e){}
   var _wbBtn=document.getElementById('ymWBalRefresh');
   if(_wbBtn) _wbBtn.addEventListener('click',function(ev){ if(ev) ev.preventDefault(); refreshWalletBals(); });
   var tIso=todayIso();
@@ -4000,7 +4219,7 @@ function delPlace(id){
 var VIEW='cap';
 function view(v){
   VIEW=v||'cap';
-  var map={cap:'ymViewCap',sales:'ymViewSales',day:'ymViewDay',set:'ymViewSet',awagel:'ymViewAwagel',stock:'ymViewStock',exp:'ymViewExp'};
+  var map={cap:'ymViewCap',sales:'ymViewSales',day:'ymViewDay',set:'ymViewSet',awagel:'ymViewAwagel',stock:'ymViewStock',exp:'ymViewExp',profits:'ymViewProfits'};
   Object.keys(map).forEach(function(k){
     var el=document.getElementById(map[k]);
     if(el) el.hidden=(k!==VIEW);
@@ -4009,11 +4228,12 @@ function view(v){
   for(var i=0;i<btns.length;i++){ btns[i].classList.toggle('is-on', btns[i].getAttribute('data-view')===VIEW); }
   try{ window.scrollTo(0,0); }catch(e){}
   if(VIEW==='cap') paintCap();
+  else if(VIEW==='profits') paintProfits();
   else if(VIEW==='awagel'){ paintAwagel(); awagelRead(false); }
   else if(VIEW==='stock') paintStock();
   else if(VIEW==='exp'){ paintExp(); fetchSelfDue(false).then(function(){ try{ paintExp(); }catch(e){} }); }
   else paintDay();
-  if(VIEW==='set'){ var rl=document.getElementById('ymReadsLine'); if(rl) rl.textContent=readsLine(); try{ bkPaint(); }catch(e){} try{ bioPaint(); }catch(e){} }
+  if(VIEW==='set'){ var rl=document.getElementById('ymReadsLine'); if(rl) rl.textContent=readsLine(); try{ bkPaint(); }catch(e){} try{ bioPaint(); }catch(e){} try{ paintTilesSet(); }catch(e){} }
 }
 function setType(t){
   ADD_TYPE=t;
@@ -5728,7 +5948,7 @@ setInterval(ymUpdateCheck,2*60*1000);
 document.addEventListener('visibilitychange',function(){ if(!document.hidden){ ymUpdateCheck(); } });
 addEventListener('load',function(){ ymPaintBuild(); });
 if('serviceWorker' in navigator){ addEventListener('load',function(){ navigator.serviceWorker.register('sw.js',{scope:'./',updateViaCache:'none'}).catch(function(){}); setTimeout(ymUpdateCheck,5000); }); }
-document.addEventListener('DOMContentLoaded',init);
+document.addEventListener('DOMContentLoaded',function(){ try{ profBindChips(); }catch(e){} init(); });
 </script>
 <div class="ym-wiz" id="ymWiz" hidden>
   <div class="ym-wiz-box">
