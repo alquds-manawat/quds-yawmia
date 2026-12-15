@@ -975,7 +975,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-14g';
+var BUILD='2026-12-14h';
 var CAP_WALLETS_OPEN=false, EXP_OPEN=false;
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, OP_PICK_OPEN=false, SERVER_SRC=false, LEDGER=null;
 var OUT_KIND='shop', GOODS_FLAG=false, EXP_STATE='paid', WIZ={step:1,vals:{},wTotal:null,wOpen:false}, WIZ_STEPS=4;
@@ -1203,7 +1203,7 @@ function fbWallets(){
 function fbDayRows(iso, after){
   var base=new Date(iso+'T12:00:00');
   var nxt=isoOf(new Date(base.getTime()+86400000));
-  var f1=after?{fieldFilter:{field:{fieldPath:'dateOfSale'},op:'GREATER_THAN',value:{stringValue:after}}}
+  var f1=after?{fieldFilter:{field:{fieldPath:'dateOfSale'},op:'GREATER_THAN_OR_EQUAL',value:{stringValue:after}}}
               :{fieldFilter:{field:{fieldPath:'dateOfSale'},op:'GREATER_THAN_OR_EQUAL',value:{stringValue:iso+'T00:00:00'}}};
   var q={structuredQuery:{from:[{collectionId:'balance'}],
     where:{compositeFilter:{op:'AND',filters:[
@@ -1226,7 +1226,7 @@ function fbDayRows(iso, after){
 function fbServiceRows(iso, after){
   var base=new Date(iso+'T12:00:00');
   var nxt=isoOf(new Date(base.getTime()+86400000));
-  var f1=after?{fieldFilter:{field:{fieldPath:'serviceDate'},op:'GREATER_THAN',value:{stringValue:after}}}
+  var f1=after?{fieldFilter:{field:{fieldPath:'serviceDate'},op:'GREATER_THAN_OR_EQUAL',value:{stringValue:after}}}
               :{fieldFilter:{field:{fieldPath:'serviceDate'},op:'GREATER_THAN_OR_EQUAL',value:{stringValue:iso+'T00:00:00'}}};
   var q={structuredQuery:{from:[{collectionId:'service'}],
     where:{compositeFilter:{op:'AND',filters:[
@@ -1360,14 +1360,15 @@ function fbCount(n){
 /* ---------- قراءة بصفحات: اليوم الكبير يتقرا كامل بدل ما يتقطع ---------- */
 var FB_PAGE_SIZE=200, FB_MAX_PAGES=12;
 function fbDayRowsAll(iso, after){
-  var rows=[], guard=0, cur=after||null, prev=null;
+  var rows=[], seen={}, guard=0, cur=after||null, prev=null;
   function step(){
     if(guard++>=FB_MAX_PAGES) return Promise.resolve({rows:rows,partial:true});
     return fbDayRows(iso, cur).then(function(rs){
-      rows=rows.concat(rs);
+      var fresh=0;
+      rs.forEach(function(r){ if(!seen[r.docId]){ seen[r.docId]=1; rows.push(r); fresh++; } });
       if(rs.length<FB_PAGE_SIZE) return {rows:rows,partial:false};
       var at=rs.length?String(rs[rs.length-1].at||''):'';
-      if(!at||at===prev) return {rows:rows,partial:true};
+      if(!fresh||!at||at===prev) return {rows:rows,partial:true};
       prev=at; cur=at;
       return step();
     });
@@ -1375,14 +1376,15 @@ function fbDayRowsAll(iso, after){
   return step();
 }
 function fbServiceRowsAll(iso, after){
-  var rows=[], guard=0, cur=after||null, prev=null;
+  var rows=[], seen={}, guard=0, cur=after||null, prev=null;
   function step(){
     if(guard++>=FB_MAX_PAGES) return Promise.resolve({rows:rows,partial:true});
     return fbServiceRows(iso, cur).then(function(rs){
-      rows=rows.concat(rs);
+      var fresh=0;
+      rs.forEach(function(r){ if(!seen[r.docId]){ seen[r.docId]=1; rows.push(r); fresh++; } });
       if(rs.length<FB_PAGE_SIZE) return {rows:rows,partial:false};
       var at=rs.length?String(rs[rs.length-1].at||''):'';
-      if(!at||at===prev) return {rows:rows,partial:true};
+      if(!fresh||!at||at===prev) return {rows:rows,partial:true};
       prev=at; cur=at;
       return step();
     });
@@ -1860,6 +1862,7 @@ function importOldApp(silent, full){
     });
   }).catch(function(e){
     var msg=String((e&&e.message)||'');
+    try{ J.oldApp=J.oldApp||{}; J.oldApp.partial=true; J.oldApp.partialAt=Date.now(); }catch(e2){}
     if(msg.indexOf('429')>=0){
       q429Set(iso);
       oldMsg(FB_QUOTA_MSG);
@@ -1977,6 +1980,7 @@ function incOldApp(){
     });
   }).catch(function(e){
     var msg=String((e&&e.message)||'');
+    try{ J.oldApp=J.oldApp||{}; J.oldApp.partial=true; J.oldApp.partialAt=Date.now(); }catch(e2){}
     if(msg.indexOf('429')>=0){ q429Set(iso); oldMsg(FB_QUOTA_MSG); }
     return null;
   }).then(function(x){ INC_BUSY=false; return x; });
