@@ -638,6 +638,18 @@ html,body{margin:0;min-height:100%;background:#0f1722}
       </div>
 
       <div class="ym-card">
+        <div class="ym-card-title">إيجار الشهر</div>
+        <div class="ym-note-line" id="ymRentState"></div>
+        <div class="ym-add">
+          <div class="ym-fld"><span class="ym-fld-lbl">مبلغ الإيجار</span><input id="ymRentAmt" class="ym-input" inputmode="numeric" placeholder="0" aria-label="مبلغ الإيجار"></div>
+          <div class="ym-fld"><span class="ym-fld-lbl">التاريخ</span><input id="ymRentDate" class="ym-input" type="date" aria-label="تاريخ الإيجار"></div>
+        </div>
+        <button id="ymRentAdd" class="ym-btn-ghost" type="button">سجّل إيجار الشهر</button>
+        <div class="ym-note-line" id="ymRentMsg"></div>
+        <div class="ym-note-line">بيتسجل مصروف «إيجار» في اليوم اللي تختاره، وبيتخصم من أرباح الشهر زي أي مصروف. لو الشهر ده متسجل قبل كده، الزرار بيعدّل المبلغ بدل ما يكرره. المبلغ بيفضل محفوظ عشان الشهر الجاي ضغطة واحدة.</div>
+      </div>
+
+      <div class="ym-card">
         <div class="ym-card-title">سجّل مصروف</div>
         <div class="ym-note-line">اختار البند، اكتب المبلغ، وحدّد اليوم اللي دفعته فيه. المصروف بيتخصم من مصاريف الشهر.</div>
         <div class="ym-chips" id="ymExpCatChips"></div>
@@ -957,7 +969,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-14e';
+var BUILD='2026-12-14f';
 var CAP_WALLETS_OPEN=false, EXP_OPEN=false;
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, OP_PICK_OPEN=false, SERVER_SRC=false, LEDGER=null;
 var OUT_KIND='shop', GOODS_FLAG=false, EXP_STATE='paid', WIZ={step:1,vals:{},wTotal:null,wOpen:false}, WIZ_STEPS=4;
@@ -3196,7 +3208,7 @@ function shopTotal(iso){
   return t;
 }
 /* ---------- مصاريف المحل (بتتحسب على الشهر) ---------- */
-var EXP_CATS=[{id:'damage',label:'هالك'},{id:'misc',label:'نثريات'},{id:'power',label:'كهربا'},{id:'salaries',label:'مرتبات'},{id:'net',label:'نت'},{id:'transport',label:'مواصلات'},{id:'other',label:'أخرى'}];
+var EXP_CATS=[{id:'damage',label:'هالك'},{id:'rent',label:'إيجار'},{id:'power',label:'كهربا'},{id:'salaries',label:'مرتبات'},{id:'net',label:'نت'},{id:'transport',label:'مواصلات'},{id:'misc',label:'نثريات'},{id:'other',label:'أخرى'}];
 var MEXP_YM=null, MEXP_CAT='misc', MEXP_CH='cash';
 function expCatLabel(id){ for(var i=0;i<EXP_CATS.length;i++){ if(EXP_CATS[i].id===id) return EXP_CATS[i].label; } return 'أخرى'; }
 function isExpenseEntry(e){ return !!e&&e.type==='out'&&e.kind!=='personal'&&e.kind!=='payout'&&!isPurchase(e); }
@@ -3206,6 +3218,7 @@ function expCatOf(e){
   var n=String((e&&e.note)||'');
   if(/هالك/.test(n)) return 'damage';
   if(/كهرب/.test(n)) return 'power';
+  if(/إيجار|ايجار/.test(n)) return 'rent';
   if(/مرتب|رواتب/.test(n)) return 'salaries';
   if(/نت|نترنت/.test(n)) return 'net';
   if(/مواصلات|بنزين/.test(n)) return 'transport';
@@ -3242,6 +3255,7 @@ function ymLabel(ym){ if(!ym) return ''; var p=String(ym).split('-'); if(!p[0]||
 function addMonths(ym,d){ var p=String(ym).split('-'); var dt=new Date(Number(p[0]),Number(p[1])-1+d,1); return isoOf(dt).slice(0,7); }
 function ymLastDay(ym){ var p=String(ym).split('-'); var dt=new Date(Number(p[0]),Number(p[1]),0); return isoOf(dt); }
 function expPaintChips(){
+  try{ paintRentCard(); }catch(e){}
   var cw=document.getElementById('ymExpCatChips');
   if(cw) cw.innerHTML=EXP_CATS.map(function(c){ return '<button class="ym-chip'+(c.id===MEXP_CAT?' on':'')+'" type="button" data-expcat="'+c.id+'">'+esc(c.label)+'</button>'; }).join('');
   var sel=document.getElementById('ymExpChSel');
@@ -3458,6 +3472,87 @@ function payExpense(id){
   d.entries.push({id:String(now)+'-'+Math.random().toString(36).slice(2,7),type:'out',amount:Number(p.amount)||0,channel:ch,kind:'shop',cat:p.cat,note:(p.note||''),paid:1,ts:(iso===todayIso()?now:(Date.parse(iso+'T12:00:00')||now))});
   J.expPending=pl.filter(function(x){ return x.id!==id; });
   saveJournal().then(function(){ paintExp(); try{ paintCap(); paintDay(); }catch(e){} });
+}
+
+/* ---------- إيجار الشهر ---------- */
+function rentEntryIn(ym){
+  var found=null;
+  Object.keys((J&&J.days)||{}).forEach(function(iso){
+    if(String(iso).slice(0,7)!==String(ym)) return;
+    var dd=J.days[iso]; if(!dd||!dd.entries) return;
+    dd.entries.forEach(function(e){ if(isExpenseEntry(e)&&expCatOf(e)==='rent'&&!found) found={iso:iso,entry:e}; });
+  });
+  return found;
+}
+function lastRentAmount(){
+  var best=null;
+  Object.keys((J&&J.days)||{}).sort().reverse().forEach(function(iso){
+    var dd=J.days[iso]; if(!dd||!dd.entries) return;
+    dd.entries.forEach(function(e){ if(!best&&isExpenseEntry(e)&&expCatOf(e)==='rent') best=Number(e.amount)||0; });
+  });
+  if(best!=null) return best;
+  return (J&&J.houseRent!=null)?Number(J.houseRent)||0:0;
+}
+function paintRentCard(){
+  var ym=MEXP_YM||ymNow();
+  var st=document.getElementById('ymRentState');
+  var amt=document.getElementById('ymRentAmt');
+  var dt=document.getElementById('ymRentDate');
+  var btn=document.getElementById('ymRentAdd');
+  var found=rentEntryIn(ym);
+  if(st){
+    if(found){
+      st.style.color='#7fe0a3';
+      st.textContent='إيجار '+ymLabel(ym)+' متسجل: '+money(found.entry.amount)+' · '+dayLabel(found.iso);
+    } else {
+      st.style.color='#e8b04b';
+      st.textContent='إيجار '+ymLabel(ym)+' لسه متسجلش.';
+    }
+  }
+  if(amt&&!amt.value) amt.value=(found?String(Number(found.entry.amount)||0):(lastRentAmount()?String(lastRentAmount()):''));
+  if(dt&&!dt.value) dt.value=(found?found.iso:todayIso());
+  if(btn) btn.textContent=(found?'عدّل إيجار '+ymLabel(ym):'سجّل إيجار الشهر');
+}
+function rentSave(){
+  var amtEl=document.getElementById('ymRentAmt'), dateEl=document.getElementById('ymRentDate'), msg=document.getElementById('ymRentMsg');
+  if(!amtEl||!msg) return;
+  var amt=num(amtEl.value);
+  msg.style.color=''; msg.textContent='';
+  if(!(amt>0)){ msg.textContent='اكتب مبلغ الإيجار الأول'; try{ amtEl.focus(); }catch(e){} return; }
+  var iso=String((dateEl&&dateEl.value)||'').trim()||todayIso();
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(iso)){ msg.textContent='التاريخ مش مظبوط'; return; }
+  if(iso>todayIso()){ msg.textContent='التاريخ في المستقبل'; return; }
+  var ym=iso.slice(0,7);
+  var found=rentEntryIn(ym);
+  if(found){
+    var dd=J.days[found.iso];
+    if(dd&&dd.closedAt&&found.iso!==iso){ msg.textContent='اليوم ده مقفول. افتحه من تاب «اليوم» الأول.'; return; }
+    found.entry.amount=amt;
+    found.entry.note=found.entry.note||'إيجار الشهر';
+    if(found.iso!==iso){
+      dd.entries=dd.entries.filter(function(e){ return e!==found.entry; });
+      var nd=dayRec(iso,true);
+      if(nd.closedAt){ msg.textContent='اليوم الجديد مقفول. افتحه من تاب «اليوم» الأول.'; return; }
+      found.entry.ts=(iso===todayIso()?Date.now():(Date.parse(iso+'T12:00:00')||Date.now()));
+      nd.entries.push(found.entry);
+    }
+    J.houseRent=amt;
+    saveJournal().then(function(){
+      MEXP_YM=ym; paintExp(); try{ paintCap(); paintDay(); }catch(e){}
+      msg.style.color='#7fe0a3'; msg.textContent='اتعدّل: إيجار '+ymLabel(ym)+' '+money(amt)+' · '+dayLabel(iso);
+    });
+    return;
+  }
+  var d=dayRec(iso,true);
+  if(d.closedAt){ msg.textContent='اليوم ده مقفول. افتحه من تاب «اليوم» الأول.'; return; }
+  var now=Date.now();
+  d.entries.push({id:String(now)+'-rent',type:'out',amount:amt,channel:MEXP_CH,kind:'shop',cat:'rent',note:'إيجار الشهر',ts:(iso===todayIso()?now:(Date.parse(iso+'T12:00:00')||now))});
+  J.houseRent=amt;
+  saveJournal().then(function(){
+    MEXP_YM=ym; paintExp(); try{ paintCap(); paintDay(); }catch(e){}
+    msg.style.color='#7fe0a3'; msg.textContent='اتسجل: إيجار '+ymLabel(ym)+' '+money(amt)+' · '+dayLabel(iso);
+    setTimeout(function(){ if(msg.textContent) msg.textContent=''; },3000);
+  });
 }
 function expSave(){
   var amtEl=document.getElementById('ymExpAmt'), noteEl=document.getElementById('ymExpNote'), dateEl=document.getElementById('ymExpDate'), msg=document.getElementById('ymExpMsg');
@@ -5397,6 +5492,8 @@ function init(){
     });
     var ea=document.getElementById('ymExpAdd');
     if(ea) ea.addEventListener('click',expSave);
+    var ra=document.getElementById('ymRentAdd');
+    if(ra) ra.addEventListener('click',rentSave);
     document.addEventListener('click',function(ev){
       var t=ev.target;
       while(t&&t!==document){
