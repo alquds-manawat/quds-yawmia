@@ -324,6 +324,7 @@ html,body{margin:0;min-height:100%;background:#0f1722}
         <div class="ym-card-title">تطبيق الموظف القديم</div>
         <div class="ym-row sub"><span>قراءة بس — مفيش أي كتابة على التطبيق، ومش محتاج أي تسجيل دخول</span><b></b></div>
         <div class="ym-note-line" id="ymOldFresh"></div>
+        <div class="ym-note-line" id="ymPartialBanner" hidden style="color:#e8b04b;font-weight:700"></div>
         <button id="ymOldRefresh" class="ym-btn-ghost" type="button">زامن من التطبيق القديم</button>
         <button id="ymOldRetry" class="ym-btn-ghost" type="button">جرّب تاني</button>
         <div class="ym-note-line" id="ymOldMsg"></div>
@@ -334,7 +335,7 @@ html,body{margin:0;min-height:100%;background:#0f1722}
     <div id="ymViewProfits" hidden>
       <div class="ym-card">
         <div class="ym-card-title">ملخص الأرباح</div>
-        <div class="ym-row"><span>إجمالي الأرباح من أول ما بدأ</span><b id="ymProfAll">—</b></div>
+        <div class="ym-row"><span>إجمالي مكسب الأيام</span><b id="ymProfAll">—</b></div>
         <div class="ym-row sub"><span>متوسط مكسب اليوم</span><b id="ymProfAvg">—</b></div>
         <div class="ym-row sub"><span>عدد الأيام المقفولة</span><b id="ymProfClosed">—</b></div>
       </div>
@@ -345,11 +346,10 @@ html,body{margin:0;min-height:100%;background:#0f1722}
           <button class="ym-chip" data-prof="last" type="button">الشهر اللي فات</button>
           <button class="ym-chip" data-prof="all" type="button">الكل</button>
         </div>
-        <div class="ym-phead"><span>اليوم</span><span>مكسب</span><span>مصاريف</span><span>صافي</span></div>
+        <div class="ym-phead"><span>اليوم</span><span>مكسب</span></div>
         <div id="ymProfRows"></div>
-        <div class="ym-prow strong"><span>مجموع الفترة</span><b id="ymProfSumP">—</b><span id="ymProfSumE">—</span><b id="ymProfSumN">—</b></div>
-        <div class="ym-note-line" id="ymProfCheck"></div>
-        <div class="ym-note-line">الحساب نفسه اللي في شاشة رأس المال: مكسب كل يوم من حركاته (واليوم المقفول برقمه المثبت)، وأيام 1–9 ديسمبر داخلة كأساس مرة واحدة. الصافي هنا = المكسب − مصاريف اليوم.</div>
+        <div class="ym-prow strong"><span>مجموع الفترة</span><b id="ymProfSumP">—</b></div>
+        <div class="ym-note-line">مكسب كل يوم من حركاته لوحده، وأيام 1–9 ديسمبر بتتقرا من التطبيق القديم يوم بيوم. المصاريف ليها تابها لوحده.</div>
       </div>
     </div>
 
@@ -638,6 +638,18 @@ html,body{margin:0;min-height:100%;background:#0f1722}
       </div>
 
       <div class="ym-card">
+        <div class="ym-card-title">إيجار الشهر</div>
+        <div class="ym-note-line" id="ymRentState"></div>
+        <div class="ym-add">
+          <div class="ym-fld"><span class="ym-fld-lbl">مبلغ الإيجار</span><input id="ymRentAmt" class="ym-input" inputmode="numeric" placeholder="0" aria-label="مبلغ الإيجار"></div>
+          <div class="ym-fld"><span class="ym-fld-lbl">التاريخ</span><input id="ymRentDate" class="ym-input" type="date" aria-label="تاريخ الإيجار"></div>
+        </div>
+        <button id="ymRentAdd" class="ym-btn-ghost" type="button">سجّل إيجار الشهر</button>
+        <div class="ym-note-line" id="ymRentMsg"></div>
+        <div class="ym-note-line">بيتسجل مصروف «إيجار» في اليوم اللي تختاره، وبيتخصم من أرباح الشهر زي أي مصروف. لو الشهر ده متسجل قبل كده، الزرار بيعدّل المبلغ بدل ما يكرره. المبلغ بيفضل محفوظ عشان الشهر الجاي ضغطة واحدة.</div>
+      </div>
+
+      <div class="ym-card">
         <div class="ym-card-title">سجّل مصروف</div>
         <div class="ym-note-line">اختار البند، اكتب المبلغ، وحدّد اليوم اللي دفعته فيه. المصروف بيتخصم من مصاريف الشهر.</div>
         <div class="ym-chips" id="ymExpCatChips"></div>
@@ -668,6 +680,11 @@ html,body{margin:0;min-height:100%;background:#0f1722}
         <div class="ym-card-title">الكروت السريعة (فوق اليومية)</div>
         <div class="ym-note-line">دوس ▲ ▼ لترتيب الكروت، وشيل العلامة عشان تخفي كارت. اللي تشيله مش بيتمسح — بترجّعه بنفس الضغطة.</div>
         <div id="ymTilesSet"></div>
+      </div>
+      <div class="ym-card">
+        <div class="ym-card-title">رجّع اللي اتشال</div>
+        <div class="ym-note-line">لو «المطابقة الكاملة» شالت أي صف، بيتحفظ هنا (آخر 200 صف). دوس «رجّعه» يرجع لليومه تاني. الحركات اللي بيكتبها بإيده مش بتتشال أصلاً.</div>
+        <div id="ymTrashList"></div>
       </div>
       <div class="ym-card">
         <div class="ym-card-title">قراءة التطبيق القديم</div>
@@ -957,7 +974,7 @@ function checkOf(pin,salt){
 }
 
 /* ---------- الحالة ---------- */
-var BUILD='2026-12-14e';
+var BUILD='2026-12-14l';
 var CAP_WALLETS_OPEN=false, EXP_OPEN=false;
 var KEY=null, PIN=null, J=null, OWED=null, DAY=null, ADD_TYPE='in', ADD_CH='cash', MOV_FROM='cash', MOV_TO='wallets', MOV_MODE='move', OP_KIND='withdraw', OP_WALLET=null, OP_PICK_OPEN=false, SERVER_SRC=false, LEDGER=null;
 var OUT_KIND='shop', GOODS_FLAG=false, EXP_STATE='paid', WIZ={step:1,vals:{},wTotal:null,wOpen:false}, WIZ_STEPS=4;
@@ -1185,7 +1202,7 @@ function fbWallets(){
 function fbDayRows(iso, after){
   var base=new Date(iso+'T12:00:00');
   var nxt=isoOf(new Date(base.getTime()+86400000));
-  var f1=after?{fieldFilter:{field:{fieldPath:'dateOfSale'},op:'GREATER_THAN',value:{stringValue:after}}}
+  var f1=after?{fieldFilter:{field:{fieldPath:'dateOfSale'},op:'GREATER_THAN_OR_EQUAL',value:{stringValue:after}}}
               :{fieldFilter:{field:{fieldPath:'dateOfSale'},op:'GREATER_THAN_OR_EQUAL',value:{stringValue:iso+'T00:00:00'}}};
   var q={structuredQuery:{from:[{collectionId:'balance'}],
     where:{compositeFilter:{op:'AND',filters:[
@@ -1208,7 +1225,7 @@ function fbDayRows(iso, after){
 function fbServiceRows(iso, after){
   var base=new Date(iso+'T12:00:00');
   var nxt=isoOf(new Date(base.getTime()+86400000));
-  var f1=after?{fieldFilter:{field:{fieldPath:'serviceDate'},op:'GREATER_THAN',value:{stringValue:after}}}
+  var f1=after?{fieldFilter:{field:{fieldPath:'serviceDate'},op:'GREATER_THAN_OR_EQUAL',value:{stringValue:after}}}
               :{fieldFilter:{field:{fieldPath:'serviceDate'},op:'GREATER_THAN_OR_EQUAL',value:{stringValue:iso+'T00:00:00'}}};
   var q={structuredQuery:{from:[{collectionId:'service'}],
     where:{compositeFilter:{op:'AND',filters:[
@@ -1338,11 +1355,83 @@ function fbCount(n){
   q429Clear();
   return r;
 }
+
+/* ---------- قراءة بصفحات: اليوم الكبير يتقرا كامل بدل ما يتقطع ---------- */
+var FB_PAGE_SIZE=200, FB_MAX_PAGES=12;
+function fbDayRowsAll(iso, after){
+  var rows=[], seen={}, guard=0, cur=after||null, prev=null;
+  function step(){
+    if(guard++>=FB_MAX_PAGES) return Promise.resolve({rows:rows,partial:true});
+    return fbDayRows(iso, cur).then(function(rs){
+      var fresh=0;
+      rs.forEach(function(r){ if(!seen[r.docId]){ seen[r.docId]=1; rows.push(r); fresh++; } });
+      if(rs.length<FB_PAGE_SIZE) return {rows:rows,partial:false};
+      var at=rs.length?String(rs[rs.length-1].at||''):'';
+      if(!fresh||!at||at===prev) return {rows:rows,partial:true};
+      prev=at; cur=at;
+      return step();
+    });
+  }
+  return step();
+}
+function fbServiceRowsAll(iso, after){
+  var rows=[], seen={}, guard=0, cur=after||null, prev=null;
+  function step(){
+    if(guard++>=FB_MAX_PAGES) return Promise.resolve({rows:rows,partial:true});
+    return fbServiceRows(iso, cur).then(function(rs){
+      var fresh=0;
+      rs.forEach(function(r){ if(!seen[r.docId]){ seen[r.docId]=1; rows.push(r); fresh++; } });
+      if(rs.length<FB_PAGE_SIZE) return {rows:rows,partial:false};
+      var at=rs.length?String(rs[rs.length-1].at||''):'';
+      if(!fresh||!at||at===prev) return {rows:rows,partial:true};
+      prev=at; cur=at;
+      return step();
+    });
+  }
+  return step();
+}
+/* ---------- سلة المسح: رجّع اللي اتشال ---------- */
+function trashListAll(){
+  var out=[];
+  Object.keys((J&&J.days)||{}).forEach(function(iso){
+    var d=J.days[iso]; if(!d||!d.trash||!d.trash.length) return;
+    d.trash.forEach(function(t,i){ out.push({iso:iso,idx:i,t:t}); });
+  });
+  return out;
+}
+function restoreTrashed(iso, idx){
+  var d=J.days&&J.days[iso]; if(!d||!d.trash||!d.trash[idx]) return false;
+  var t=d.trash[idx];
+  var o=(t&&t.op)?t.op:{id:t&&t.id,label:t&&t.label,transferred:t&&t.transferred,paid:t&&t.paid,from:t&&t.from,ts:t&&t.ts};
+  if(!o||!o.id) return false;
+  if(d.closedAt) return false;
+  d.ops=d.ops||[];
+  var exists=false;
+  d.ops.forEach(function(x){ if(x&&x.id===o.id) exists=true; });
+  if(!exists) d.ops.push(o);
+  d.trash.splice(idx,1);
+  return true;
+}
+function paintTrashSet(){
+  var box=document.getElementById('ymTrashList'); if(!box||!J) return;
+  var all=trashListAll();
+  if(!all.length){ box.innerHTML='<div class="ym-note-line">مفيش صفوف اتشالت.</div>'; return; }
+  box.innerHTML=all.slice(-40).reverse().map(function(x){
+    var o=(x.t&&x.t.op)?x.t.op:x.t;
+    var amt=Number(o&&(o.paid||o.transferred))||0;
+    var ts=Number(o&&o.ts)||Number(x.t&&x.t.at)||Date.now();
+    var lbl=((o&&o.label)||'صف')+' · '+money(amt)+' · '+dayLabel(isoOf(new Date(ts)));
+    return '<div class="ym-row sub"><span>'+esc(lbl)+'</span>'+
+      '<button class="ym-btn-sm" type="button" data-trashrestore="'+esc(x.iso)+'|'+x.idx+'">رجّعه</button></div>';
+  }).join('');
+}
 function readsLine(){
   var r=readsRec();
   if(!r.at) return 'قراءات النهارده: 0 · مفيش استعلام لسه النهارده';
   var t=new Date(r.at);
-  return 'قراءات النهارده: '+fmt(r.reads)+' · آخر استعلام '+('0'+t.getHours()).slice(-2)+':'+('0'+t.getMinutes()).slice(-2)+' · عدد المرات '+fmt(r.calls);
+  var oa=(J&&J.oldApp)||{};
+  var st=oa.partialAt?(' · آخر قراءة من القديم: '+(oa.partial?'ناقصة':'كاملة')+' '+ymHhmm(oa.partialAt)):'';
+  return 'قراءات النهارده: '+fmt(r.reads)+' · آخر استعلام '+('0'+t.getHours()).slice(-2)+':'+('0'+t.getMinutes()).slice(-2)+' · عدد المرات '+fmt(r.calls)+st;
 }
 /* ---------- قراءة بميعاد: 9 الصبح و11 بالليل ---------- */
 var OLD_SLOTS=[{k:'am',m:9*60,label:'9 الصبح'},{k:'pm',m:23*60,label:'11 بالليل'}];
@@ -1561,22 +1650,25 @@ function paintProfits(){
   LEDGER=readLedgerSummary();
   var chips=document.querySelectorAll('#ymProfChips .ym-chip');
   for(var c=0;c<chips.length;c++){ chips[c].classList.toggle('on', chips[c].getAttribute('data-prof')===PROF_PERIOD); }
-  var keys=profPeriodKeys(), rows=[], sP=0, sE=0, sN=0;
+  var keys=profPeriodKeys(), rows=[], sP=0, sE=0, sN=0, missingBase=[];
+  baseDaysInPeriod().forEach(function(iso){ if(keys.indexOf(iso)<0) keys.push(iso); });
+  keys.sort();
   keys.slice().reverse().forEach(function(iso){
-    var p=profitOfDay(iso), e=expDayTotal(iso), n=p-e;
+    var p, isBase=inBase(iso);
+    if(isBase){
+      var m=oldDayProfitMap();
+      if(m[iso]==null){ missingBase.push(iso); p=null; } else { p=Number(m[iso])||0; }
+    } else { p=profitOfDay(iso); }
     var d=dayRec(iso,false), closed=!!(d&&d.closedAt);
-    if(Math.abs(p)<0.005&&e<0.005&&!closed) return;
-    sP+=p; sE+=e; sN+=n;
+    if(p!=null&&!isBase&&Math.abs(p)<0.005&&!closed) return;
+    sP+=(p==null?0:p);
     rows.push('<div class="ym-prow">'+
-      '<span class="ym-pday">'+esc(dayName(iso))+' '+esc(dayLabel(iso))+(closed?'':' <span style="color:#8fa4b8;font-size:10.5px">لسه مفتوح</span>')+'</span>'+
-      '<b class="ym-pv'+(p<0?' neg':'')+'">'+fmtEx(p)+'</b>'+
-      '<span class="ym-pe">'+(e>0?fmtEx(e):'—')+'</span>'+
-      '<b class="ym-pn'+(n<0?' neg':'')+'">'+fmtEx(n)+'</b></div>');
+      '<span class="ym-pday">'+esc(dayName(iso))+' '+esc(dayLabel(iso))+(isBase?' <span style="color:#8fa4b8;font-size:10.5px">من القديم</span>':(closed?'':' <span style="color:#8fa4b8;font-size:10.5px">لسه مفتوح</span>'))+'</span>'+
+      (p==null?'<b class="ym-pv">…</b>':'<b class="ym-pv'+(p<0?' neg':'')+'">'+fmtEx(p)+'</b>')+'</div>');
   });
   document.getElementById('ymProfRows').innerHTML=rows.length?rows.join(''):'<div class="ym-note-line">مفيش أيام فيها حركة في الفترة دي.</div>';
+  if(missingBase.length) oldDayProfitLoad(missingBase);
   document.getElementById('ymProfSumP').textContent=fmtEx(sP);
-  document.getElementById('ymProfSumE').textContent=fmtEx(sE);
-  document.getElementById('ymProfSumN').textContent=fmtEx(sN);
   /* الملخص العام */
   var all=profAllKeys(), sumP=0, nDays=0, closedN=0;
   all.forEach(function(iso){
@@ -1586,18 +1678,10 @@ function paintProfits(){
     var p=profitOfDay(iso);
     if(Math.abs(p)>0.004){ sumP+=p; nDays++; }
   });
-  var total=profitAccAll();
+  var total=Math.round((profitBase()+sumP)*100)/100;
   document.getElementById('ymProfAll').textContent=money(total);
   document.getElementById('ymProfAvg').textContent=(nDays?money(sumP/nDays):'—');
   document.getElementById('ymProfClosed').textContent=String(closedN);
-  /* سطر التحقق */
-  var chk=Math.round((profitBase()+sumP-expAccAll()-payTotalAll())*100)/100;
-  var ok=Math.abs(chk-total)<0.02;
-  var el=document.getElementById('ymProfCheck');
-  if(el){
-    el.style.color=ok?'#8fa4b8':'#e0796b';
-    el.textContent=(ok?'✓ ':'⚠ ')+'مجموع الأيام + أرباح 1–9 ديسمبر ('+fmt(profitBase())+') − المصاريف ('+fmt(expAccAll())+') − التوزيعات ('+fmt(payTotalAll())+') = '+fmt(chk)+' = إجمالي الأرباح';
-  }
 }
 
 /* تحديث أرصدة المحافظ من التطبيق القديم فوراً — من غير شرط الـ12 ساعة.
@@ -1664,8 +1748,9 @@ function importOldApp(silent, full){
   var afterSvc=full?null:((J.oldApp&&J.oldApp.maxSvc)||null);
   var incOnly=!full&&(!!afterBal||!!afterSvc);
   if(incOnly&&!wDue) wDue=false;
-  return Promise.all([fbDayRows(iso,afterBal),fbServiceRows(iso,afterSvc),wDue?fbWallets():Promise.resolve(null)]).then(function(res){
-    var balRows=res[0], svcRows=res[1], fwBal=res[2];
+  return Promise.all([fbDayRowsAll(iso,afterBal),fbServiceRowsAll(iso,afterSvc),wDue?fbWallets():Promise.resolve(null)]).then(function(res){
+    var balRows=res[0].rows, svcRows=res[1].rows, fwBal=res[2];
+    var readPartial=!!(res[0].partial||res[1].partial);
     var d=dayRec(iso,true);
     if(!d.ops) d.ops=[];
     var added=0, changed=0, svcMerged=0, balMerged=0;
@@ -1714,11 +1799,11 @@ function importOldApp(silent, full){
     var seen={}, gone=0;
     svcRows.forEach(function(r){ seen['fb:s:'+r.docId]=1; });
     balRows.forEach(function(r){ seen['fb:'+r.docId]=1; });
-    if(full&&d.ops&&d.ops.length){
-      var keepOps=[], trash=(d.trash||[]).slice(-40);
+    if(full&&!readPartial&&d.ops&&d.ops.length){
+      var keepOps=[], trash=(d.trash||[]).slice(-200);
       d.ops.forEach(function(o){
         if(o&&o.src==='old'&&(o.from==='bal'||o.from==='svc')&&!seen[o.id]&&bizIsoOfMs(o.ts)===iso){
-          trash.push({id:o.id,label:o.label,transferred:o.transferred,paid:o.paid,from:o.from,ts:o.ts,at:Date.now()});
+          trash.push({op:o,day:iso,at:Date.now()});
           gone++; return;
         }
         keepOps.push(o);
@@ -1729,7 +1814,7 @@ function importOldApp(silent, full){
        الأيام المقفولة مابتتلمسش خالص. */
     /* النقل بين الأيام ممنوع في القراءة العادية: بيحصل في الزامن اليدوي بس */
     var moved=0;
-    if(full){
+    if(full&&!readPartial){
       Object.keys(J.days||{}).forEach(function(k){
         if(k===iso) return;
         var rr=J.days[k]; if(!rr||rr.closedAt||!rr.ops) return;
@@ -1742,17 +1827,17 @@ function importOldApp(silent, full){
       });
     }
     d.reconAt=Date.now();
-    return (full?reconGhostOps():Promise.resolve(0)).then(function(g2){
+    return ((full&&!readPartial)?reconGhostOps():Promise.resolve(0)).then(function(g2){
     gone+=g2;
     var af=full?autoFawrySync(d,balRows):{added:0,updated:0,removed:0,note:null};
     d.autoNote=af.note||null;
     var ownAt={};
     (J.wallets||[]).forEach(function(w){ ownAt[wKey(w.id)]=ownEffect(d,wKey(w.id)); });
     if(fwBal){
-      J.oldApp={at:Date.now(),wAt:(gone?0:Date.now()),day:iso,wallets:fwBal,limit:WLIM,ownAt:ownAt,override:((prev&&prev.override)||{}),maxSvc:mxSvc,maxBal:mxBal,incAt:Date.now(),recAt:Date.now()};
+      J.oldApp={at:Date.now(),wAt:(gone?0:Date.now()),day:iso,wallets:fwBal,limit:WLIM,ownAt:ownAt,override:((prev&&prev.override)||{}),maxSvc:mxSvc,maxBal:mxBal,incAt:Date.now(),recAt:Date.now(),partial:readPartial,partialAt:Date.now()};
     } else {
       var keep=(prev||{});
-      J.oldApp={at:Date.now(),wAt:(gone?0:keep.wAt),day:iso,wallets:keep.wallets,limit:keep.limit||null,ownAt:keep.ownAt,override:keep.override||{},maxSvc:mxSvc,maxBal:mxBal,incAt:Date.now(),recAt:Date.now()};
+      J.oldApp={at:Date.now(),wAt:(gone?0:keep.wAt),day:iso,wallets:keep.wallets,limit:keep.limit||null,ownAt:keep.ownAt,override:keep.override||{},maxSvc:mxSvc,maxBal:mxBal,incAt:Date.now(),recAt:Date.now(),partial:readPartial,partialAt:Date.now()};
     }
     return saveJournal().then(function(){
       try{ paintCap(); }catch(e){}
@@ -1771,6 +1856,7 @@ function importOldApp(silent, full){
     });
   }).catch(function(e){
     var msg=String((e&&e.message)||'');
+    try{ J.oldApp=J.oldApp||{}; J.oldApp.partial=true; J.oldApp.partialAt=Date.now(); }catch(e2){}
     if(msg.indexOf('429')>=0){
       q429Set(iso);
       oldMsg(FB_QUOTA_MSG);
@@ -1888,6 +1974,7 @@ function incOldApp(){
     });
   }).catch(function(e){
     var msg=String((e&&e.message)||'');
+    try{ J.oldApp=J.oldApp||{}; J.oldApp.partial=true; J.oldApp.partialAt=Date.now(); }catch(e2){}
     if(msg.indexOf('429')>=0){ q429Set(iso); oldMsg(FB_QUOTA_MSG); }
     return null;
   }).then(function(x){ INC_BUSY=false; return x; });
@@ -1898,7 +1985,7 @@ function saveJournal(){
   SAVE_SEQ++;
   if(!KEY||!J) return Promise.resolve(false);
   var iv=rnd(12);
-  var plain=new TextEncoder().encode(JSON.stringify({v:J.v,channels:J.channels,wallets:(J.wallets||[]),days:J.days,owed:(OWED||{amount:0,note:''}),oldApp:(J.oldApp||{}),capitalTarget:Number(J.capitalTarget)||0,profitBase:Number(J.profitBase)||0,baseNote:!!J.baseNote,awagel:(J.awagel||null),ledgerPw:(J.ledgerPw||null),insta:(J.insta||null),instaBaseTs:Number(J.instaBaseTs)||0,instaApplied:(J.instaApplied||null),dailyLimit:(J.dailyLimit||null),calDay:(J.calDay?1:0),stock:(J.stock||[]),stockSyncedAt:Number(J.stockSyncedAt)||0,goods:Number(J.goods)||0,payouts:(J.payouts||[]),expPending:(J.expPending||[]),oldRead:(J.oldRead||null),houseRent:(J.houseRent==null?null:Number(J.houseRent)||0),chLabels:(J.chLabels||{}),chCustom:(J.chCustom||[]),tiles:(J.tiles||null)}));
+  var plain=new TextEncoder().encode(JSON.stringify({v:J.v,channels:J.channels,wallets:(J.wallets||[]),days:J.days,owed:(OWED||{amount:0,note:''}),oldApp:(J.oldApp||{}),capitalTarget:Number(J.capitalTarget)||0,profitBase:Number(J.profitBase)||0,baseNote:!!J.baseNote,awagel:(J.awagel||null),ledgerPw:(J.ledgerPw||null),insta:(J.insta||null),instaBaseTs:Number(J.instaBaseTs)||0,instaApplied:(J.instaApplied||null),dailyLimit:(J.dailyLimit||null),calDay:(J.calDay?1:0),stock:(J.stock||[]),stockSyncedAt:Number(J.stockSyncedAt)||0,goods:Number(J.goods)||0,payouts:(J.payouts||[]),expPending:(J.expPending||[]),oldRead:(J.oldRead||null),houseRent:(J.houseRent==null?null:Number(J.houseRent)||0),chLabels:(J.chLabels||{}),chCustom:(J.chCustom||[]),tiles:(J.tiles||null),oldDayProfit:(J.oldDayProfit||null)}));
   return crypto.subtle.encrypt({name:'AES-GCM',iv:iv},KEY,plain).then(function(ct){
     var rec={v:1,iter:ITER,salt:J._saltB64,iv:b64(iv),ct:b64(new Uint8Array(ct)),at:Date.now()};
     try{ localStorage.setItem(LS_J,JSON.stringify(rec)); return true; }catch(e){ return false; }
@@ -3008,6 +3095,19 @@ function paintCap(){
     '<div class="ym-row"><span>'+_dot+'الإجمالي</span><b>'+(target?fmtEx(_tot)+' ج.م':'—')+'</b></div>');
   document.getElementById('ymCapRows').innerHTML=rows.join('');
   try{ paintTiles(); }catch(e){}
+  try{
+    var _pb=document.getElementById('ymPartialBanner'), _oa=(J&&J.oldApp)||{};
+    if(_pb){
+      if(_oa.partialAt&&_oa.partial){
+        _pb.hidden=false;
+        _pb.textContent='القراءة الأخيرة من التطبيق القديم كانت ناقصة ('+ymHhmm(_oa.partialAt)+') — عشان كده مفيش أي صف اتشال، والأرقام ممكن تكون أقل من الحقيقة. دوس «زامن» تاني لما النت يبقى أحسن.';
+      } else if(_oa.partialAt){
+        _pb.hidden=false;
+        _pb.style.color='#7fe0a3';
+        _pb.textContent='آخر قراءة من التطبيق القديم: كاملة · '+ymHhmm(_oa.partialAt);
+      } else { _pb.hidden=true; _pb.textContent=''; }
+    }
+  }catch(e){}
   var _wbBtn=document.getElementById('ymWBalRefresh');
   if(_wbBtn) _wbBtn.addEventListener('click',function(ev){ if(ev) ev.preventDefault(); refreshWalletBals(); });
   var tIso=todayIso();
@@ -3196,7 +3296,7 @@ function shopTotal(iso){
   return t;
 }
 /* ---------- مصاريف المحل (بتتحسب على الشهر) ---------- */
-var EXP_CATS=[{id:'damage',label:'هالك'},{id:'misc',label:'نثريات'},{id:'power',label:'كهربا'},{id:'salaries',label:'مرتبات'},{id:'net',label:'نت'},{id:'transport',label:'مواصلات'},{id:'other',label:'أخرى'}];
+var EXP_CATS=[{id:'damage',label:'هالك'},{id:'rent',label:'إيجار'},{id:'power',label:'كهربا'},{id:'salaries',label:'مرتبات'},{id:'net',label:'نت'},{id:'transport',label:'مواصلات'},{id:'misc',label:'نثريات'},{id:'other',label:'أخرى'}];
 var MEXP_YM=null, MEXP_CAT='misc', MEXP_CH='cash';
 function expCatLabel(id){ for(var i=0;i<EXP_CATS.length;i++){ if(EXP_CATS[i].id===id) return EXP_CATS[i].label; } return 'أخرى'; }
 function isExpenseEntry(e){ return !!e&&e.type==='out'&&e.kind!=='personal'&&e.kind!=='payout'&&!isPurchase(e); }
@@ -3206,6 +3306,7 @@ function expCatOf(e){
   var n=String((e&&e.note)||'');
   if(/هالك/.test(n)) return 'damage';
   if(/كهرب/.test(n)) return 'power';
+  if(/إيجار|ايجار/.test(n)) return 'rent';
   if(/مرتب|رواتب/.test(n)) return 'salaries';
   if(/نت|نترنت/.test(n)) return 'net';
   if(/مواصلات|بنزين/.test(n)) return 'transport';
@@ -3242,6 +3343,7 @@ function ymLabel(ym){ if(!ym) return ''; var p=String(ym).split('-'); if(!p[0]||
 function addMonths(ym,d){ var p=String(ym).split('-'); var dt=new Date(Number(p[0]),Number(p[1])-1+d,1); return isoOf(dt).slice(0,7); }
 function ymLastDay(ym){ var p=String(ym).split('-'); var dt=new Date(Number(p[0]),Number(p[1]),0); return isoOf(dt); }
 function expPaintChips(){
+  try{ paintRentCard(); }catch(e){}
   var cw=document.getElementById('ymExpCatChips');
   if(cw) cw.innerHTML=EXP_CATS.map(function(c){ return '<button class="ym-chip'+(c.id===MEXP_CAT?' on':'')+'" type="button" data-expcat="'+c.id+'">'+esc(c.label)+'</button>'; }).join('');
   var sel=document.getElementById('ymExpChSel');
@@ -3459,6 +3561,87 @@ function payExpense(id){
   J.expPending=pl.filter(function(x){ return x.id!==id; });
   saveJournal().then(function(){ paintExp(); try{ paintCap(); paintDay(); }catch(e){} });
 }
+
+/* ---------- إيجار الشهر ---------- */
+function rentEntryIn(ym){
+  var found=null;
+  Object.keys((J&&J.days)||{}).forEach(function(iso){
+    if(String(iso).slice(0,7)!==String(ym)) return;
+    var dd=J.days[iso]; if(!dd||!dd.entries) return;
+    dd.entries.forEach(function(e){ if(isExpenseEntry(e)&&expCatOf(e)==='rent'&&!found) found={iso:iso,entry:e}; });
+  });
+  return found;
+}
+function lastRentAmount(){
+  var best=null;
+  Object.keys((J&&J.days)||{}).sort().reverse().forEach(function(iso){
+    var dd=J.days[iso]; if(!dd||!dd.entries) return;
+    dd.entries.forEach(function(e){ if(!best&&isExpenseEntry(e)&&expCatOf(e)==='rent') best=Number(e.amount)||0; });
+  });
+  if(best!=null) return best;
+  return (J&&J.houseRent!=null)?Number(J.houseRent)||0:0;
+}
+function paintRentCard(){
+  var ym=MEXP_YM||ymNow();
+  var st=document.getElementById('ymRentState');
+  var amt=document.getElementById('ymRentAmt');
+  var dt=document.getElementById('ymRentDate');
+  var btn=document.getElementById('ymRentAdd');
+  var found=rentEntryIn(ym);
+  if(st){
+    if(found){
+      st.style.color='#7fe0a3';
+      st.textContent='إيجار '+ymLabel(ym)+' متسجل: '+money(found.entry.amount)+' · '+dayLabel(found.iso);
+    } else {
+      st.style.color='#e8b04b';
+      st.textContent='إيجار '+ymLabel(ym)+' لسه متسجلش.';
+    }
+  }
+  if(amt&&!amt.value) amt.value=(found?String(Number(found.entry.amount)||0):(lastRentAmount()?String(lastRentAmount()):''));
+  if(dt&&!dt.value) dt.value=(found?found.iso:todayIso());
+  if(btn) btn.textContent=(found?'عدّل إيجار '+ymLabel(ym):'سجّل إيجار الشهر');
+}
+function rentSave(){
+  var amtEl=document.getElementById('ymRentAmt'), dateEl=document.getElementById('ymRentDate'), msg=document.getElementById('ymRentMsg');
+  if(!amtEl||!msg) return;
+  var amt=num(amtEl.value);
+  msg.style.color=''; msg.textContent='';
+  if(!(amt>0)){ msg.textContent='اكتب مبلغ الإيجار الأول'; try{ amtEl.focus(); }catch(e){} return; }
+  var iso=String((dateEl&&dateEl.value)||'').trim()||todayIso();
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(iso)){ msg.textContent='التاريخ مش مظبوط'; return; }
+  if(iso>todayIso()){ msg.textContent='التاريخ في المستقبل'; return; }
+  var ym=iso.slice(0,7);
+  var found=rentEntryIn(ym);
+  if(found){
+    var dd=J.days[found.iso];
+    if(dd&&dd.closedAt&&found.iso!==iso){ msg.textContent='اليوم ده مقفول. افتحه من تاب «اليوم» الأول.'; return; }
+    found.entry.amount=amt;
+    found.entry.note=found.entry.note||'إيجار الشهر';
+    if(found.iso!==iso){
+      dd.entries=dd.entries.filter(function(e){ return e!==found.entry; });
+      var nd=dayRec(iso,true);
+      if(nd.closedAt){ msg.textContent='اليوم الجديد مقفول. افتحه من تاب «اليوم» الأول.'; return; }
+      found.entry.ts=(iso===todayIso()?Date.now():(Date.parse(iso+'T12:00:00')||Date.now()));
+      nd.entries.push(found.entry);
+    }
+    J.houseRent=amt;
+    saveJournal().then(function(){
+      MEXP_YM=ym; paintExp(); try{ paintCap(); paintDay(); }catch(e){}
+      msg.style.color='#7fe0a3'; msg.textContent='اتعدّل: إيجار '+ymLabel(ym)+' '+money(amt)+' · '+dayLabel(iso);
+    });
+    return;
+  }
+  var d=dayRec(iso,true);
+  if(d.closedAt){ msg.textContent='اليوم ده مقفول. افتحه من تاب «اليوم» الأول.'; return; }
+  var now=Date.now();
+  d.entries.push({id:String(now)+'-rent',type:'out',amount:amt,channel:MEXP_CH,kind:'shop',cat:'rent',note:'إيجار الشهر',ts:(iso===todayIso()?now:(Date.parse(iso+'T12:00:00')||now))});
+  J.houseRent=amt;
+  saveJournal().then(function(){
+    MEXP_YM=ym; paintExp(); try{ paintCap(); paintDay(); }catch(e){}
+    msg.style.color='#7fe0a3'; msg.textContent='اتسجل: إيجار '+ymLabel(ym)+' '+money(amt)+' · '+dayLabel(iso);
+    setTimeout(function(){ if(msg.textContent) msg.textContent=''; },3000);
+  });
+}
 function expSave(){
   var amtEl=document.getElementById('ymExpAmt'), noteEl=document.getElementById('ymExpNote'), dateEl=document.getElementById('ymExpDate'), msg=document.getElementById('ymExpMsg');
   if(!amtEl||!dateEl||!msg) return;
@@ -3502,7 +3685,41 @@ function isGoodsNote(note){ return /مشتريات/.test(String(note||'')); }
 function isPurchase(e){ return !!(e&&(e.goods||e.cat==='goods')) || isGoodsNote(e&&e.note); }
 
 /* ---------- الأرباح المتراكمة والسحب المتراكم ---------- */
-function profitBase(){ return Number(J&&J.profitBase)||0; }
+function oldDayProfitMap(){ return (J&&J.oldDayProfit)||{}; }
+function profitBase(){
+  var m=oldDayProfitMap(), bu=String(BASE_UNTIL), bm=bu.slice(0,7), bd=Number(bu.slice(8,10));
+  var want=0, have=0, t=0;
+  for(var d=1; d<=bd; d++){ want++; var iso=bm+'-'+('0'+d).slice(-2); if(m[iso]!=null){ have++; t+=Number(m[iso])||0; } }
+  if(want&&have===want) return Math.round(t*100)/100;
+  return Number(J&&J.profitBase)||0;
+}
+/* أيام ما قبل اليومية: بتتقرا من التطبيق القديم يوم بيوم وتتخزن */
+function baseDaysInPeriod(){
+  var out=[], keys=profPeriodKeys(); if(!keys.length) return out;
+  var ym=keys[0].slice(0,7), last;
+  if(ym===todayIso().slice(0,7)) last=Number(todayIso().slice(8,10));
+  else last=new Date(Number(ym.slice(0,4)),Number(ym.slice(5,7)),0).getDate();
+  for(var d=1; d<=last; d++){ var iso=ym+'-'+('0'+d).slice(-2); if(inBase(iso)) out.push(iso); }
+  return out;
+}
+var OLDDP_BUSY=false;
+function oldDayProfitLoad(list){
+  if(OLDDP_BUSY||!list||!list.length||!J) return;
+  OLDDP_BUSY=true;
+  var iso=list[0], rest=list.slice(1);
+  Promise.all([fbDayRowsAll(iso,null),fbServiceRowsAll(iso,null)]).then(function(res){
+    var s=0;
+    (res[0].rows||[]).forEach(function(r){ s+=(Number(r.price)||0)-(Number(r.cost)||0); });
+    (res[1].rows||[]).forEach(function(r){ s+=(Number(r.money)||0)-(Number(r.cost)||0); });
+    J.oldDayProfit=J.oldDayProfit||{};
+    J.oldDayProfit[iso]=Math.round(s*100)/100;
+    return saveJournal();
+  }).catch(function(){}).then(function(){
+    OLDDP_BUSY=false;
+    if(rest.length){ oldDayProfitLoad(rest); return; }
+    try{ paintProfits(); paintCap(); }catch(e){}
+  });
+}
 function bookedProfitOf(iso){ var d=dayRec(iso,false); return (d&&d.bookedProfit!=null)?Number(d.bookedProfit):null; }
 /* مكسب اليوم: بيتحسب في الأرباح لحظيًا مع كل حركة، مش مستني الإقفال.
    كل يوم بيتحسب مرة واحدة بس: يا مثبت (bookedProfit وقت الإقفال) يا حي (لسه مفتوح). */
@@ -4234,7 +4451,7 @@ function view(v){
   else if(VIEW==='stock') paintStock();
   else if(VIEW==='exp'){ paintExp(); fetchSelfDue(false).then(function(){ try{ paintExp(); }catch(e){} }); }
   else paintDay();
-  if(VIEW==='set'){ var rl=document.getElementById('ymReadsLine'); if(rl) rl.textContent=readsLine(); try{ bkPaint(); }catch(e){} try{ bioPaint(); }catch(e){} try{ paintTilesSet(); }catch(e){} }
+  if(VIEW==='set'){ var rl=document.getElementById('ymReadsLine'); if(rl) rl.textContent=readsLine(); try{ bkPaint(); }catch(e){} try{ bioPaint(); }catch(e){} try{ paintTilesSet(); }catch(e){} try{ paintTrashSet(); }catch(e){} }
 }
 function setType(t){
   ADD_TYPE=t;
@@ -5397,6 +5614,26 @@ function init(){
     });
     var ea=document.getElementById('ymExpAdd');
     if(ea) ea.addEventListener('click',expSave);
+    var ra=document.getElementById('ymRentAdd');
+    if(ra) ra.addEventListener('click',rentSave);
+    document.addEventListener('click',function(ev){
+      var t=ev.target;
+      while(t&&t!==document){
+        var rs=t.getAttribute&&t.getAttribute('data-trashrestore');
+        if(rs){
+          var parts=String(rs).split('|');
+          var ok=restoreTrashed(parts[0], Number(parts[1]));
+          saveJournal().then(function(){
+            try{ paintTrashSet(); }catch(e){}
+            try{ paintCap(); paintDay(); }catch(e){}
+            var m=document.getElementById('ymTrashMsg');
+            if(m) m.textContent=ok?'رجّع الصف تاني.':'مقدرتش أرجّعه — يمكن اليوم مقفول.';
+          });
+          return;
+        }
+        t=t.parentNode;
+      }
+    });
     document.addEventListener('click',function(ev){
       var t=ev.target;
       while(t&&t!==document){
@@ -5456,7 +5693,7 @@ function init(){
   if(oldRetry) oldRetry.addEventListener('click',function(){
     /* مسح علامة الحصة ونجرب قراءة واحدة — مفيدة أول ما حصة فايربيز ترجع */
     try{ localStorage.removeItem(LS_Q429); }catch(e){}
-    importOldApp(false,true);
+    importOldApp(false,false);
   });
   var oldBtn=document.getElementById('ymOldRefresh');
   if(oldBtn) oldBtn.addEventListener('click',function(){
@@ -5922,6 +6159,9 @@ function init(){
 }
 function ymUpdateCheck(){
   if(!navigator.onLine) return;
+  /* فحص التحديث للصفحة الحيّة بس — صفحة تجربة (test.html) ليها رقم بناء مختلف فمكانش يعمل reload لنفسه */
+  var _fn=String(location.pathname||'').split('/').pop();
+  if(_fn&&_fn!=='index.html') return;
   var ae=document.activeElement;
   if(ae&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName||'')) return;
   fetch('index.html?cb='+Date.now(),{cache:'no-store'}).then(function(r){ return r.ok?r.text():null; }).then(function(t){
